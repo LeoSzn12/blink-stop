@@ -1,7 +1,7 @@
-import { checkBlink, setBlinkThreshold, resetBlinkState, getBlinkThreshold, getBlinkLine } from './blinkDetection.js';
+import { checkBlink, setBlinkThreshold, resetBlinkState, getBlinkThreshold, getBlinkLine, setFaceBaseline } from './blinkDetection.js';
 import { audioManager } from './audioManager.js';
 
-import { createFaceLossTracker, createCalibrationTracker, createTrackingFreshness, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE } from './gameRules.mjs';
+import { createFaceLossTracker, createCalibrationTracker, createTrackingFreshness, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createFaceBaseline } from './gameRules.mjs';
 import { createSerializedInference } from './inference.mjs';
 import { appendScore } from './leaderboard.mjs';
 import { cameraErrorMessage, graphicsAvailable, noGraphicsError, NO_GRAPHICS_MESSAGE } from './cameraHelp.mjs';
@@ -11,7 +11,8 @@ import { createSurpriseRound, createRewardedDemo } from './surprise.mjs';
 import { createSocialUI } from './social.mjs';
 import { SKINS, SKIN_STORAGE_KEY, resolveSkin, storedSkinValue, drawSkinOverlay, composeSelfie, selfieCaption, BRAND_LOGO_SRC, tableChallenge, mediaShareText } from './skins.mjs';
 import { createVersusMatch, largestFace } from './versus.mjs';
-import { parseNames, createParty, createDeck, forfeitCards, jokeCards } from './party.mjs';
+import { parseNames, createParty, createDeck, forfeitCards, jokeCards, savePartySnapshot, loadPartySnapshot, clearPartySnapshot } from './party.mjs';
+import { dateKey, dailyNumber, dailyRandom, readDaily, writeDaily, recordDaily, currentStreak, dailyCardText, dailyShareText, DAILY_URL } from './daily.mjs';
 import { drawReel } from './reel.mjs';
 import { createBalloonRound, drawBalloons, BALLOON_MISSES, balloonColors, balloonLevel } from './balloons.mjs';
 import { createFlashRound, FLASH_TIMEOUT_MS } from './flash.mjs';
@@ -20,6 +21,7 @@ import { clipSupported, createClipBuffer, encodeClip, pickClipType, clipExtensio
 import { pumpDollars, pumpMiss, formatDollars, PUMP_TARGET } from './pump.mjs';
 import { createHaptics, confetti, drawCallout, countUp, prefersReducedMotion } from './feedback.mjs';
 import { setupAppBanner } from './appBanner.mjs';
+import { createDebugTrace, wantsDebugTrace } from './debugTrace.mjs';
 
 // DOM Elements
 const videoElement = document.getElementsByClassName('input_video')[0];
@@ -570,6 +572,30 @@ function setEyeLight(state, text) {
     if (eyeLight.textContent !== text) eyeLight.textContent = text;
 }
 const tracking = createTrackingFreshness();
+// The player's calm mouth (recorded during calibration) so a laugh isn't taken for a blink.
+const faceBaseline = createFaceBaseline();
+// Hidden tuning tool for the laugh guard: open the game with #debug in the address and a
+// small button saves the last few minutes of eye and mouth numbers as a CSV on this device.
+// Nothing is recorded without #debug, and nothing is ever sent.
+const debugTrace = wantsDebugTrace(location) ? createDebugTrace() : null;
+let debugButton = null;
+function updateDebugButton() {
+    if (!debugTrace) return;
+    if (!debugButton) {
+        debugButton = document.createElement('button');
+        debugButton.type = 'button';
+        debugButton.className = 'debug-trace-btn';
+        debugButton.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([debugTrace.csv()], { type: 'text/csv' }));
+            link.download = `blink-trace-${Date.now()}.csv`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+        });
+        document.body.appendChild(debugButton);
+    }
+    if (debugTrace.size % 15 === 0) debugButton.textContent = `Save trace (${debugTrace.size})`;
+}
 function beginChallenge(challenge) {
     // A friend challenge mid-party would wipe the party's standings.
     if (party || !['MENU', 'GAME_OVER'].includes(gameState)) return;
@@ -872,7 +898,9 @@ modeBtns.forEach(btn => {
         armTapGuard();
         hideCameraProblem();
         activeChallenge = null;
-        pickSkinNext = SKIN_PICK_MODES.includes(mode);
+        dailyRun = false;
+        if (pendingParty) hidePartyResume(); // starting something else turns down the resume offer
+        pickSkinNext = SKIN_PICK_MODES.includes(mode === 'DAILY_POP' ? 'BALLOON' : mode);
 
         if (mode === 'CLASSIC') {
             startGame('CLASSIC');
@@ -891,6 +919,10 @@ modeBtns.forEach(btn => {
             startGame('VERSUS');
         } else if (mode === 'DISTRACT') {
             startGame('DISTRACT');
+        } else if (mode === 'DAILY_POP') {
+            dailyRun = true;
+            dailyDay = dateKey();
+            startGame('BALLOON');
         } else if (mode === 'BALLOON' || mode === 'FLASH' || mode === 'BEAT') {
             startGame(mode);
         } else if (mode === 'OLYMPICS') {
@@ -1401,9 +1433,56 @@ function bumpBalloonScore(score) {
     scoreDisplay.classList?.add('bump');
 }
 
+// ---------- Daily Balloon Pop ----------
+// Same balloons for everyone on the same date (a seeded run), a streak for days in a row,
+// and a short line to share. Kept on this device only.
+let dailyRun = false;          // this Balloon round is today's daily run
+let dailyDay = dateKey();      // the date the daily run started on (a run past midnight keeps it)
+let dailyShare = null;         // { text, url } for the last daily result
+const dailyCard = document.getElementById('daily-card');
+const dailyBox = document.getElementById('daily-box');
+const dailyLine = document.getElementById('daily-line');
+const dailyShareBtn = document.getElementById('daily-share-btn');
+function renderDailyCard() {
+    if (dailyCard) dailyCard.textContent = dailyCardText(readDaily(localStorage), dateKey());
+}
+function showDailyResult(score) {
+    const outcome = recordDaily(readDaily(localStorage), dailyDay, score);
+    writeDaily(localStorage, outcome.state);
+    dailyShare = dailyShareText({ key: dailyDay, score, streak: outcome.streak });
+    const streakText = outcome.streak >= 2 ? `🔥 ${outcome.streak}-day streak` : 'Day 1 of your streak';
+    dailyLine.textContent = `Daily #${dailyNumber(dailyDay)} · ${streakText} · Best today ${outcome.best}`;
+    dailyBox.classList.remove('hidden');
+    dailyShareBtn.innerText = "SHARE TODAY'S SCORE";
+    gameOverTitle.innerText = outcome.isNewBest ? 'NEW DAILY BEST!' : `DAILY #${dailyNumber(dailyDay)}`;
+}
+dailyShareBtn?.addEventListener('click', async () => {
+    if (!dailyShare) return;
+    const text = `${dailyShare.text}\n${dailyShare.url}`;
+    if (window.Capacitor?.isNativePlatform?.()) {
+        try {
+            const { shareNativeScore } = await import('./deviceActions.mjs');
+            await shareNativeScore({ title: 'Blink Stop Daily', text });
+        } catch (error) { console.log('Native share cancelled or unavailable:', error); }
+        return;
+    }
+    if (navigator.share) {
+        try { await navigator.share({ title: 'Blink Stop Daily', text }); return; } catch (error) {
+            if (error?.name === 'AbortError') return;
+        }
+    }
+    try {
+        if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(text);
+        dailyShareBtn.innerText = 'COPIED! PASTE IT IN YOUR CHAT';
+    } catch {
+        dailyShareBtn.innerText = 'COULD NOT COPY. TRY AGAIN';
+    }
+});
+
 function startBalloonRound() {
     gameState = 'BALLOON';
-    balloonRound = createBalloonRound();
+    balloonRound = createBalloonRound(dailyRun ? { random: dailyRandom(dailyDay) } : {});
     tapBlink.reset();
     tapAwayReset();
     balloonEnd = null;
@@ -1417,7 +1496,8 @@ function startBalloonRound() {
     livesDisplay.classList.remove('hidden');
     renderBalloonLives();
     faceStatus.classList.remove('hidden', 'not-detected');
-    faceStatusText.innerText = party && partyTurn ? `${party.current()}'s turn: blink when a balloon is in the zone!` : 'Pop as many as you can! Blink when one is in the zone';
+    faceStatusText.innerText = party && partyTurn ? `${party.current()}'s turn: blink when a balloon is in the zone!`
+        : dailyRun ? `Daily #${dailyNumber(dailyDay)}: same balloons for everyone today!` : 'Pop as many as you can! Blink when one is in the zone';
     updateBalloonLoop();
 }
 
@@ -1800,7 +1880,38 @@ partyReelBtn.addEventListener('click', async () => {
     if (result === 'cancelled') partyReelStatus.textContent = 'Sharing cancelled. Your reel is still here.';
 });
 
+// ---------- Resume a party after a reload ----------
+// iOS can reload the page to free memory, Safari can drop a background tab, and someone can
+// pull to refresh. A party saved in the last few hours is offered back on the home screen.
+const partyResume = document.getElementById('party-resume');
+const partyResumeText = document.getElementById('party-resume-text');
+let pendingParty = null;
+function hidePartyResume() { pendingParty = null; partyResume?.classList.add('hidden'); }
+function offerPartyResume() {
+    pendingParty = loadPartySnapshot(localStorage);
+    if (!pendingParty || !partyResume) { partyResume?.classList.add('hidden'); return; }
+    const done = pendingParty.standings().length;
+    const lead = pendingParty.standings()[0];
+    partyResumeText.textContent = `${pendingParty.players.join(', ')}. ${done} of ${pendingParty.players.length} turns played${lead ? `, ${lead.name} leads` : ''}.`;
+    partyResume.classList.remove('hidden');
+}
+document.getElementById('party-resume-btn')?.addEventListener('click', () => {
+    const saved = pendingParty;
+    if (!saved || party || gameState !== 'MENU') return hidePartyResume();
+    hidePartyResume();
+    party = saved;
+    partyReel = []; reelUrl = ''; reelFile = null; dareDeck = null;
+    if (party.champion()) showPartyScreen('CHAMPION');
+    else if (party.turnsDone()) showPartyScreen('FINAL');
+    else showPartyScreen('NEXT_TURN');
+});
+document.getElementById('party-resume-no')?.addEventListener('click', () => {
+    hidePartyResume();
+    clearPartySnapshot(localStorage);
+});
+
 function endParty() {
+    if (party) clearPartySnapshot(localStorage);
     party = null; partyStage = null; partyTurn = false; versusNames = null;
     partyReel = []; reelUrl = ''; reelFile = null; dareTarget = '';
 }
@@ -1844,6 +1955,9 @@ function renderStandings() {
 const championCrown = document.getElementById('champion-crown');
 function showPartyScreen(stage) {
     partyStage = stage;
+    // Every landing on the party screen is a settled point: keep it, in case the page reloads.
+    savePartySnapshot(localStorage, party);
+    hidePartyResume();
     championCrown?.classList.add('hidden');
     gameState = 'PARTY';
     partyTurn = false;
@@ -2075,6 +2189,11 @@ function endVersus(outcome) {
 
 function startGame(mode) {
     closeShareSheet();
+    if (mode !== 'BALLOON' || party || activeChallenge) dailyRun = false;
+    // Play Again after midnight starts the new day's run.
+    if (dailyRun) dailyDay = dateKey();
+    dailyShare = null;
+    dailyBox?.classList.add('hidden');
     const pickSkin = pickSkinNext && !party;
     pickSkinNext = false;
     if (gameState === 'AD_DEMO') return;
@@ -2168,7 +2287,14 @@ function startGame(mode) {
             console.error("Camera error:", err);
             loadingMsg.style.display = 'none';
 
-            if (party) { endParty(); retryMode = null; }
+            // Mid-party, a camera problem on one turn must not end the party or wipe the
+            // standings: go back to the party screen with the reason, and the turn can be retried.
+            if (party) {
+                const who = partyTurn && party.current() ? `${party.current()}'s turn` : 'This round';
+                returnToParty();
+                partyMessage.textContent = `${who} couldn't start. ${cameraErrorMessage(err)} The scores so far are safe.`;
+                return;
+            }
             showMenu();
             showCameraProblem(cameraErrorMessage(err));
         });
@@ -2187,7 +2313,7 @@ function roundTipFor(mode) {
         case 'DAILY': return `Today's twist: ${dailyTwist().name}. Don't blink!`;
         case 'SURPRISE': return "Something may startle you. Don't blink!";
         case 'DISTRACT': return "Jokes are coming. Don't blink!";
-        case 'BALLOON': return 'Blink when a balloon is in the zone and it turns green.';
+        case 'BALLOON': return dailyRun ? `Daily #${dailyNumber(dailyDay)}: everyone gets the same balloons today. Blink when one is in the zone.` : 'Blink when a balloon is in the zone and it turns green.';
         case 'FLASH': return 'Wait for green, then blink as fast as you can.';
         case 'BEAT': return 'Notes slide down to the line with the beat. Blink as each one hits it.';
         case 'VERSUS': return 'First to blink loses.';
@@ -2262,6 +2388,8 @@ function startCalibration() {
     faceLoss.reset();
     resetBlinkState();
     calibration.reset();
+    faceBaseline.reset();
+    setFaceBaseline(null);
     tracking.reset();
     calibrationStartTime = clock();
     calibrationLastFrame = null;
@@ -2444,6 +2572,7 @@ function measureBaseline() {
         const avg = sum / (validData.length > 0 ? validData.length : calibrationData.length);
         
         baselineEAR = avg;
+        setFaceBaseline(faceBaseline.value());
         // A fixed 0.18 floor could exceed a person's open-eye baseline and
         // immediately end a round. Keep the threshold relative to their eyes.
         setBlinkThreshold(Math.min(avg * (learnedLine ?? DEFAULT_LINE), 0.35));
@@ -2558,6 +2687,8 @@ function updateEnduranceLoop() {
 
 function showMenu() {
     closeShareSheet();
+    renderDailyCard();
+    dailyBox?.classList.add('hidden');
     resetGlance();
     social.reset();
     activeChallenge = null;
@@ -2654,6 +2785,7 @@ function onResults(results, session) {
         return;
     }
     const eye = landmarks ? checkBlink(landmarks, now, videoElement.videoWidth, videoElement.videoHeight) : null;
+    if (debugTrace) { debugTrace.push(now, gameState, eye, getBlinkLine()); updateDebugButton(); }
     if (gameState === 'BALLOON') {
         handleBalloonEye(eye, now);
         canvasCtx.restore();
@@ -2668,6 +2800,8 @@ function onResults(results, session) {
         calibrationLastFrame = now;
         calibrationLastEye = eye && Number.isFinite(eye.minEar) && eye.minEar > 0 ? eye.minEar : null;
         calibration.observe(calibrationLastEye ?? NaN, now);
+        // The calm mouth, from the same open-eyed frames, for telling laughs from blinks.
+        if (calibrationLastEye !== null && calibrationLastEye >= 0.14 && calibrationLastEye <= 0.6) faceBaseline.observe(eye);
     }
     if (eye && Number.isFinite(eye.minEar) && eye.minEar > 0 && eye.minEar <= 1) {
         if ((gameState === 'PLAYING' || gameState === 'ENDURANCE') && awaySince !== null) tracking.reset(now);
@@ -2994,6 +3128,21 @@ function endGame(reason = 'BLINK') {
         lastScore = reason === 'DISQUALIFIED' || noResult ? null : scoreToSave;
         if (lastScore !== null && ['ENDURANCE', 'SURPRISE'].includes(currentMode)) lastScore = Math.min(30, lastScore);
         lastResult = lastScore === null ? null : { mode: currentMode, score: lastScore, elapsed, target: precisionTarget };
+        // The party result is recorded first, before the photo, clip and effects below, so a
+        // failure in any of those can never skip it and make a player retake the turn.
+        let partyName = null;
+        if (party && partyTurn) {
+            partyName = party.current();
+            party.record(lastScore ?? 0);
+            savePartySnapshot(localStorage, party);
+            partyTurn = false;
+            gameOverScreen.classList.add('party-turn');
+            partyNextBtn.textContent = party.turnsDone() ? 'SEE WHO MADE THE FINAL' : `NEXT UP: ${party.current().toUpperCase()}`;
+            partyNextBtn.classList.remove('hidden');
+        }
+        if (dailyRun && currentMode === 'BALLOON' && reason === 'BALLOON_OVER' && balloonEnd) {
+            try { showDailyResult(balloonEnd.score); } catch (err) { console.warn('Daily result skipped:', err); }
+        }
         // Your best in this mode, saved on this device; Precision's best is the smallest miss.
         const bestScoreEl = document.getElementById('best-score');
         let newBest = false;
@@ -3005,7 +3154,7 @@ function endGame(reason = 'BLINK') {
             bestScoreEl.classList.toggle('new-best', isNew);
             bestScoreEl.classList.toggle('hidden', !bestScoreEl.innerText);
         } else bestScoreEl.classList.add('hidden');
-        social.render(lastResult, activeChallenge, currentSkin);
+        try { social.render(lastResult, activeChallenge, currentSkin); } catch (err) { console.warn('Share card skipped:', err); }
         finalScoreVal.innerText = finalScoreText;
         // Whole-number scores count up on the results screen.
         if (lastResult && (currentMode === 'BALLOON' || currentMode === 'BEAT') && Number.isInteger(lastScore)) countUp(finalScoreVal, lastScore);
@@ -3019,19 +3168,19 @@ function endGame(reason = 'BLINK') {
         // Shareable photo: the last camera frame (with the skin's hat) in a themed frame.
         shareLine = inviteLine(lastResult, currentSkin);
         shareUrl = lastResult ? challengeUrl(lastResult, currentSkin) : PUBLIC_PLAY_URL;
-        startClip(reason, elapsed, scoreToSave);
-        const photo = makeSelfie(selfieCaption({ reason, mode: currentMode, elapsed, target: precisionTarget, score: scoreToSave }));
+        if (dailyRun && currentMode === 'BALLOON' && lastResult) {
+            // A daily clip or photo points friends at today's run, not a random balloon round.
+            shareLine = `Daily #${dailyNumber(dailyDay)}: I popped ${lastScore}. Same balloons for everyone today.`;
+            shareUrl = DAILY_URL;
+        }
+        try { startClip(reason, elapsed, scoreToSave); } catch (err) { console.warn('Clip skipped:', err); }
+        let photo = null;
+        try { photo = makeSelfie(selfieCaption({ reason, mode: currentMode, elapsed, target: precisionTarget, score: scoreToSave })); } catch (err) { console.warn('Photo skipped:', err); }
         let namePrefill = '';
-        if (party && partyTurn) {
-            // Party turn: record the stare (a lost face counts as zero), keep the photo for the reel.
-            const name = party.current();
-            party.record(lastScore ?? 0);
-            addToReel(photo, name);
-            partyTurn = false;
-            gameOverScreen.classList.add('party-turn');
-            namePrefill = name.toUpperCase().slice(0, 10);
-            partyNextBtn.textContent = party.turnsDone() ? 'SEE WHO MADE THE FINAL' : `NEXT UP: ${party.current().toUpperCase()}`;
-            partyNextBtn.classList.remove('hidden');
+        if (partyName) {
+            // Party turn (already recorded above): keep the photo for the reel.
+            addToReel(photo, partyName);
+            namePrefill = partyName.toUpperCase().slice(0, 10);
         }
         // Red flash on the frozen camera view behind Game Over.
         try {
@@ -3083,4 +3232,14 @@ try {
     }
 } catch (err) {
     console.warn('Theme preference unavailable:', err);
+}
+
+// Home screen on load: today's daily card, a party to resume after a reload, and a
+// playblinkstop.com/#daily link (from a shared daily score) points straight at the daily.
+renderDailyCard();
+offerPartyResume();
+if (/^#daily\b/.test(window.location?.hash || '')) {
+    const dailyBtn = document.querySelector('[data-mode="DAILY_POP"]');
+    dailyBtn?.classList.add('daily-linked');
+    try { dailyBtn?.scrollIntoView?.({ block: 'center' }); dailyBtn?.focus?.({ preventScroll: true }); } catch { /* display only */ }
 }

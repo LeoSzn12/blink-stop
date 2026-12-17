@@ -7,7 +7,7 @@
     <!-- iPhone Safari: Apple's own "Open in the App Store" banner. Ignored everywhere else. -->
     <meta name="apple-itunes-app" content="app-id=6822026817">
     <title>Blink Stop - Don't Blink Challenge</title>
-    <link rel="stylesheet" href="src/style.css?v=27">
+    <link rel="stylesheet" href="src/style.css?v=28">
 
     <link rel="manifest" href="manifest.json">
 
@@ -73,11 +73,20 @@
                         <button id="challenge-banner-dismiss" class="neon-btn-small" type="button">Not now</button>
                     </section>
 
+                    <!-- Shown after a reload mid-party (see offerPartyResume in main.js) -->
+                    <section id="party-resume" class="party-resume hidden" aria-live="polite" aria-label="Resume party">
+                        <p class="party-resume-kicker">YOUR PARTY IS STILL HERE</p>
+                        <p id="party-resume-text" class="party-resume-text"></p>
+                        <button id="party-resume-btn" class="neon-btn party-resume-btn" type="button">RESUME PARTY</button>
+                        <button id="party-resume-no" class="neon-btn-small" type="button">No thanks</button>
+                    </section>
+
                     <p class="camera-promise">Uses your camera to see blinks. Nothing leaves your phone.</p>
                     <p id="eye-tracking-status" class="eye-tracking-status" role="status" aria-live="polite"></p>
 
                     <div class="mode-selection">
                         <button class="neon-btn mode-btn main-mode-btn play-hero" data-mode="BALLOON"><span class="mode-icon" aria-hidden="true">🎈</span> BALLOON POP<span class="btn-sub">Blink to pop. How many can you get?</span></button>
+                        <button class="neon-btn mode-btn main-mode-btn daily-btn" data-mode="DAILY_POP"><span class="mode-icon" aria-hidden="true">📅</span> DAILY BALLOON<span id="daily-card" class="btn-sub">Same balloons for everyone today</span></button>
                         <button class="neon-btn mode-btn main-mode-btn stare-btn" data-mode="CLASSIC"><span class="mode-icon" aria-hidden="true">👁️</span> DON'T BLINK<span class="btn-sub">Keep your eyes open longest</span></button>
                         <button class="neon-btn mode-btn main-mode-btn precision-btn" data-mode="PRECISION"><span class="mode-icon" aria-hidden="true">🎯</span> PRECISION<span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></button>
                         <button class="neon-btn mode-btn main-mode-btn olympics-btn" data-mode="OLYMPICS"><span class="mode-icon" aria-hidden="true">⚡</span> MORE GAMES<span class="btn-sub">Flash, Blink Beat, Stare-Down, Jokes</span></button>
@@ -333,6 +342,11 @@
                     <button id="party-next-btn" class="neon-btn hidden" type="button">NEXT PLAYER</button>
 
                     <p id="challenge-outcome" class="challenge-outcome" role="status"></p>
+                    <!-- Daily Balloon Pop: streak and a text line to share (no photo, no name) -->
+                    <section id="daily-box" class="daily-box hidden" aria-label="Daily result">
+                        <p id="daily-line" class="daily-line" role="status"></p>
+                        <button id="daily-share-btn" class="neon-btn daily-share-btn" type="button">SHARE TODAY'S SCORE</button>
+                    </section>
                     <div class="game-over-btns">
                         <button id="restart-btn" class="neon-btn play-again-btn">PLAY AGAIN</button>
                         <button id="share-open-btn" class="neon-btn share-open-btn" type="button" aria-haspopup="dialog" aria-controls="share-sheet">SHARE</button>
@@ -427,7 +441,7 @@
         <a href="https://apps.apple.com/app/blink-stop/id6822026817" class="footer-link app-store-footer hidden" rel="noopener">Get the iPhone app</a>
     </footer>
 
-    <script type="module" src="src/main.js?v=90"></script>
+    <script type="module" src="src/main.js?v=91"></script>
 </body>
 
 </html>

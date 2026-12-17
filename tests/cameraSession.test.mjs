@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
-import { createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE } from '../src/gameRules.mjs';
+import { createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createFaceBaseline } from '../src/gameRules.mjs';
+import * as daily from '../src/daily.mjs';
+import * as debugTraceModule from '../src/debugTrace.mjs';
 import { createSerializedInference } from '../src/inference.mjs';
 import { createSurpriseRound, createRewardedDemo } from '../src/surprise.mjs';
 import * as skins from '../src/skins.mjs';
@@ -52,15 +54,15 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
   class FaceMesh { constructor() { this.closes = 0; meshes.push(this); } onResults(fn) { this.resultHandler = fn; } setOptions() {} send() { return new Promise(resolve => { const emit = () => this.resultHandler({ image: {}, multiFaceLandmarks: [{}] }); pending.push(() => { lastDelivered = emit; emit(); resolve(); }); }); } close() { this.closes++; } }
   const context = { document, window: { innerWidth: 500, addEventListener() {}, ...win }, navigator: { clipboard, mediaDevices: { getUserMedia: () => permission || Promise.resolve(stream()) }, ...nav },
     FaceMesh, console: { log() {}, warn: (...a) => process.env.HARNESS_LOG && process.stderr.write(a.join(' ') + '\n'), error() {} }, performance: { now: () => clock }, Date,
-    createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createSerializedInference, createSurpriseRound, createRewardedDemo, ...skins, ...versus, ...party, ...reel, ...balloons, ...flash, ...beat, ...clipModule, ...pump, ...feedback, ...appBanner, formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, PUBLIC_PLAY_URL,
-    checkBlink: () => eyeValue === null ? null : ({ minEar: eyeValue, ear: eyeValue, blinking }), setBlinkThreshold(value) { threshold = value; }, resetBlinkState() {}, getBlinkThreshold: () => threshold, getBlinkLine: () => threshold,
+    createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createFaceBaseline, ...daily, ...debugTraceModule, createSerializedInference, createSurpriseRound, createRewardedDemo, ...skins, ...versus, ...party, ...reel, ...balloons, ...flash, ...beat, ...clipModule, ...pump, ...feedback, ...appBanner, formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, PUBLIC_PLAY_URL,
+    checkBlink: () => eyeValue === null ? null : ({ minEar: eyeValue, ear: eyeValue, blinking }), setBlinkThreshold(value) { threshold = value; }, resetBlinkState() {}, setFaceBaseline() {}, location: { hash: '', search: '' }, getBlinkThreshold: () => threshold, getBlinkLine: () => threshold,
     audioManager: { startDrone() {}, stopDrone() {}, playGlitch() {}, playWin() {}, playHeartbeat() {}, playSurprise() {} },
     appendScore() {}, cameraErrorMessage: () => '', graphicsAvailable: () => true, noGraphicsError: () => new Error('no graphics'), NO_GRAPHICS_MESSAGE: '', createGameOverCameraStop: fn => ({ cancel() {}, schedule() {} }), sharePayload() {}, shareClipboardText() {}, createSocialUI: () => ({ reset() {}, render() {} }),
     localStorage: storage,
     setInterval: fn => { const n = ++id; intervals.set(n, fn); return n; }, clearInterval: n => intervals.delete(n), setTimeout: fn => { const n = ++id; timers.set(n, fn); return n; }, clearTimeout: n => timers.delete(n),
     Image: class { set src(value) { this._src = value; queueMicrotask(() => this.onload?.()); } get src() { return this._src; } },
     requestAnimationFrame: fn => { const n = ++id; raf.set(n, fn); return n; }, cancelAnimationFrame: n => raf.delete(n), confirm: () => true, ...extra };
-  vm.runInNewContext(source + '\n globalThis.debug = { startGame, showMenu, startCalibration, endGame, startDemoAd, finishDemoAd, updateDemoAd, calibration, inference, Leaderboard, getState: () => gameState };', context);
+  vm.runInNewContext(source + '\n globalThis.debug = { startGame, showMenu, startCalibration, endGame, startDemoAd, finishDemoAd, updateDemoAd, calibration, inference, Leaderboard, getState: () => gameState, startDaily: () => { dailyRun = true; dailyDay = dateKey(); startGame("BALLOON"); } };', context);
   return { debug: context.debug, el, setEye: value => { eyeValue = value; }, setBlinking: value => { blinking = value; }, threshold: () => threshold, click: key => listeners.get(`${key}:click`)(), jpegCount: () => jpegCount, tracks, meshes, document, visibility: () => documentEvents.get('visibilitychange')(), deferPermission() { let resolve; permission = new Promise(r => { resolve = r; }); return () => resolve(stream()); }, setClock: n => { clock = n; }, deliver: () => pending.shift()(), lateCallback: () => lastDelivered(), pendingSend: () => pending.length, tickInference() { for (const fn of intervals.values()) fn(); }, async settle() { for (let i = 0; i < 10; i++) await Promise.resolve(); }, async timers() { for (const [n,fn] of [...timers]) { timers.delete(n); fn(); } await this.settle(); }, raf() { for (const [n,fn] of [...raf]) { raf.delete(n); fn(); } }, pendingRaf: () => raf.size };
 }
 
@@ -412,6 +414,74 @@ test('party needs two names, and backgrounding mid-turn keeps the party', async 
   assert.equal(h.debug.getState(), 'PARTY');
   assert.match(h.el('party-message').textContent, /Turn 1 of 2: Ana/);
   assert.equal(h.tracks[0].stops, 1);
+});
+
+function memoryStorage() {
+  const data = new Map();
+  return { getItem: k => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)), removeItem: k => data.delete(k), data };
+}
+
+test('party: a camera error on one turn keeps the party and its scores', async () => {
+  let fail = false;
+  const track = () => ({ getTracks: () => [{ stop() {}, addEventListener() {} }] });
+  const h = harness(undefined, undefined, { nav: { mediaDevices: { getUserMedia: () => (fail ? Promise.reject(Object.assign(new Error('busy'), { name: 'NotReadableError' })) : Promise.resolve(track())) } } });
+  h.el('party-names').value = 'Ana\nBen';
+  h.click('party-start-btn');
+  h.click('party-go-btn'); await h.settle();
+  h.debug.endGame('BLINK');
+  h.click('party-next-btn');
+  fail = true;
+  h.document.hidden = true; h.visibility(); h.document.hidden = false; await h.timers();
+  h.click('party-go-btn'); await h.settle(); await h.timers();
+  assert.equal(h.debug.getState(), 'PARTY', 'still at the party, not thrown back home');
+  assert.match(h.el('party-message').textContent, /Ben's turn couldn't start\..*scores so far are safe/);
+  assert.equal(h.el('party-screen').classList.contains('hidden'), false);
+  fail = false;
+  h.click('party-go-btn'); await h.settle(); await h.timers();
+  h.debug.endGame('BLINK');
+  assert.match(h.el('party-next-btn').textContent, /FINAL/, 'Ana\'s score is still counted');
+});
+
+test('party: after the app reloads mid-party, home offers to pick up where it left off', async () => {
+  const storage = memoryStorage();
+  const h = harness(storage);
+  h.el('party-names').value = 'Ana\nBen';
+  h.click('party-start-btn');
+  h.click('party-go-btn'); await h.settle();
+  h.debug.endGame('BLINK');
+  assert.ok(storage.getItem('blink_party'), 'saved on this device during the party');
+  // The phone reloads the page (camera crash, app sent to the background too long).
+  const again = harness(storage);
+  assert.equal(again.el('party-resume').classList.contains('hidden'), false);
+  assert.match(again.el('party-resume-text').textContent, /Ana.*Ben/);
+  again.click('party-resume-btn');
+  assert.equal(again.debug.getState(), 'PARTY');
+  assert.match(again.el('party-message').textContent, /Ben/);
+  again.click('party-end-btn');
+  assert.equal(storage.getItem('blink_party'), null, 'names are deleted when the party ends');
+  const third = harness(storage);
+  assert.equal(third.el('party-resume').classList.contains('hidden'), true);
+});
+
+test('Daily Balloon Pop: the result records today\'s streak and offers a share line', async () => {
+  const storage = memoryStorage();
+  const h = harness(storage, undefined, { nav: { share: undefined } });
+  h.debug.startDaily(); await h.settle(); await h.timers();
+  for (let i = 0; i < 10; i++) { h.setClock(i * 400); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
+  assert.equal(h.debug.getState(), 'BALLOON');
+  for (let i = 0; i < 4; i++) {
+    h.setBlinking(true); h.setClock(4000 + i * 600); h.tickInference(); h.deliver(); await h.settle();
+    h.setBlinking(false); h.setClock(4300 + i * 600); h.tickInference(); h.deliver(); await h.settle();
+  }
+  assert.equal(h.debug.getState(), 'GAME_OVER');
+  assert.equal(h.el('daily-box').classList.contains('hidden'), false);
+  assert.match(h.el('daily-line').textContent, /Daily #\d+/);
+  const saved = JSON.parse(storage.getItem('blink_daily'));
+  assert.equal(saved.streak, 1);
+  assert.equal(saved.plays, 1);
+  // An ordinary Balloon Pop afterwards is not the daily.
+  h.debug.startGame('BALLOON'); await h.settle(); await h.timers();
+  assert.equal(h.el('daily-box').classList.contains('hidden'), true);
 });
 
 test('head-to-head asks for both faces, then times out to the menu with guidance', async () => {

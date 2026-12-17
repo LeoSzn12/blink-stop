@@ -1,11 +1,18 @@
 // Blink Detection Logic using Eye Aspect Ratio (EAR)
-import { createBlinkDetector, measureEyeOpenness } from './gameRules.mjs';
+import { createBlinkDetector, createLaughGuard, measureEyeOpenness } from './gameRules.mjs';
 
 // The initial threshold is replaced by each player's open-eye calibration.
 let blinkThreshold = 0.22;
 
 // Blink state tracking
 const detector = createBlinkDetector(blinkThreshold);
+// Tells a laugh or a big smile from a blink (see LAUGH in gameRules.mjs).
+const laughGuard = createLaughGuard();
+
+// The player's calm mouth from calibration ({ mouth, smile }), or null to turn the guard off.
+export function setFaceBaseline(value) {
+    laughGuard.setBaseline(value);
+}
 
 // Allow dynamic threshold adjustment
 export function setBlinkThreshold(value) {
@@ -26,6 +33,7 @@ export function getBlinkThreshold() {
 // Reset blink detection state
 export function resetBlinkState() {
     detector.reset();
+    laughGuard.reset();
 }
 
 /**
@@ -41,13 +49,15 @@ export function checkBlink(landmarks, now = performance.now(), width = 1, height
         return { blinking: false, ear: 0, minEar: 0 };
     }
 
-    const { ear: avgEAR, minEar: minEAR } = measurement;
+    const { ear: avgEAR, minEar: minEAR, maxEar, left, right, mouth, smile } = measurement;
+    const { laughing, fastClose } = laughGuard.observe(measurement, detector.line(), now);
 
-    const isBlinking = detector.observe(minEAR);
+    const isBlinking = detector.observe(minEAR, { maxEar, laughing, fastClose });
 
     return {
         blinking: isBlinking,
         ear: avgEAR,
-        minEar: minEAR
+        minEar: minEAR,
+        maxEar, left, right, mouth, smile, laughing, fastClose
     };
 }

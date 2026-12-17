@@ -1504,3 +1504,22 @@ body.menu-sub #menu-screen .app-banner,
 .quick-share-btn { width: 100%; min-height: 48px; border-color: #39ff14; color: #39ff14; }
 .quick-share-btn:disabled { opacity: .7; cursor: progress; }
 .quick-share-note { margin: .4rem 0 0; color: #cfd6de; font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* Daily Balloon Pop: the card on home, the result box and the shared-link highlight */
+.daily-btn { border-color: #fff200; color: #fff200; }
+.daily-btn .btn-sub { color: #fff; opacity: .9; }
+.daily-btn.daily-linked { box-shadow: 0 0 22px rgba(255, 242, 0, .6); }
+.daily-box { width: min(100%, 24rem); margin: .4rem auto .8rem; text-align: center; }
+.daily-box.hidden { display: none; }
+.daily-line { font-size: 1rem; line-height: 1.4; margin-bottom: .6rem; color: #fff200; }
+.daily-share-btn { width: 100%; border-color: #fff200; color: #fff200; }
+
+/* Resume a party after a reload */
+.party-resume { width: min(100%, 24rem); margin: 0 auto 1rem; padding: 1rem; text-align: center; border: 2px solid #39ff14; border-radius: 12px; background: rgba(0, 0, 0, .55); }
+.party-resume.hidden { display: none; }
+.party-resume-kicker { font-size: .8rem; letter-spacing: .15em; color: #ccc; margin-bottom: .35rem; }
+.party-resume-text { font-size: .95rem; line-height: 1.4; margin-bottom: .8rem; overflow-wrap: anywhere; }
+.party-resume-btn { width: 100%; margin-bottom: .5rem; border-color: #39ff14; color: #39ff14; }
+
+/* Hidden tuning tool (#debug only) */
+.debug-trace-btn { position: fixed; right: 8px; bottom: 8px; z-index: 9999; padding: 6px 10px; font: 12px monospace; background: #111; color: #0f0; border: 1px solid #0f0; border-radius: 6px; }
