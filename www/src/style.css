@@ -1508,6 +1508,9 @@ body.menu-sub #menu-screen .app-banner,
 /* Daily Balloon Pop: the card on home, the result box and the shared-link highlight */
 .daily-btn { border-color: #fff200; color: #fff200; }
 .daily-btn .btn-sub { color: #fff; opacity: .9; }
+.daily-btn:hover { background: #fff200; color: #111; box-shadow: 0 0 30px rgba(255, 242, 0, .7); }
+/* Keyboard or link focus outlines the button without filling it, so the small line stays light. */
+.daily-btn:focus-visible:not(:hover) .btn-sub { color: #fff; }
 .daily-btn.daily-linked { box-shadow: 0 0 22px rgba(255, 242, 0, .6); }
 .daily-box { width: min(100%, 24rem); margin: .4rem auto .8rem; text-align: center; }
 .daily-box.hidden { display: none; }

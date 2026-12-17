@@ -3241,5 +3241,5 @@ offerPartyResume();
 if (/^#daily\b/.test(window.location?.hash || '')) {
     const dailyBtn = document.querySelector('[data-mode="DAILY_POP"]');
     dailyBtn?.classList.add('daily-linked');
-    try { dailyBtn?.scrollIntoView?.({ block: 'center' }); dailyBtn?.focus?.({ preventScroll: true }); } catch { /* display only */ }
+    try { dailyBtn?.scrollIntoView?.({ block: 'center' }); } catch { /* display only */ }
 }
