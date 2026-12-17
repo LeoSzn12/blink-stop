@@ -17,9 +17,30 @@ test('eyes only a little narrower than open do not count', () => {
     assert.equal(tap.observe({ minEar: 0.26, ear: 0.27 }, T), false);
 });
 
-test('either eye closing counts, so no real blink is missed', () => {
+test('a low reading counts when only one eye\'s number is known', () => {
     const tap = createTapBlink();
     assert.equal(tap.observe({ minEar: 0.17, ear: 0.235 }, T), true);
+});
+
+test('a wink (one eye shut, the other wide open) does not count', () => {
+    const tap = createTapBlink();
+    assert.equal(tap.observe({ minEar: 0.17, maxEar: 0.3 }, T), false);
+});
+
+test('a real blink with one eye a little behind the other still counts', () => {
+    const tap = createTapBlink();
+    assert.equal(tap.observe({ minEar: 0.15, maxEar: 0.26 }, T), true);
+});
+
+test('while laughing, eyes squeezed about two thirds shut do not count', () => {
+    const tap = createTapBlink();
+    assert.equal(tap.observe({ minEar: 0.17, maxEar: 0.19, laughing: true, fastClose: false }, T), false);
+    assert.equal(tap.observe({ minEar: 0.2, maxEar: 0.21, laughing: true, fastClose: true }, T), false, 'not deep enough while laughing');
+});
+
+test('a real blink during a laugh, snapping shut from open, still counts', () => {
+    const tap = createTapBlink();
+    assert.equal(tap.observe({ minEar: 0.08, maxEar: 0.1, laughing: true, fastClose: true }, T), true);
 });
 
 test('both eyes clearly closing in one frame counts', () => {

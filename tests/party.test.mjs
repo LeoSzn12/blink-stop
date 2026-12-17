@@ -154,3 +154,50 @@ test('solo rounds track the closest face when someone leans into the shot', () =
     const opaque = {};
     assert.equal(largestFace([opaque]), opaque);
 });
+
+import { restoreParty, savePartySnapshot, loadPartySnapshot, PARTY_KEY, PARTY_KEEP_MS } from '../src/party.mjs';
+
+function memoryStorage() {
+    const data = new Map();
+    return { getItem: k => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)), removeItem: k => data.delete(k), data };
+}
+
+test('party scores survive a reload: save after each turn, restore where it left off', () => {
+    const storage = memoryStorage();
+    const p = createParty(['Mom', 'Zed', 'Ana'], { game: 'BALLOON' });
+    p.record(12); p.record(7);
+    assert.equal(savePartySnapshot(storage, p, 1000), true);
+    const back = loadPartySnapshot(storage, 1000 + 60000);
+    assert.equal(back.current(), 'Ana');
+    assert.equal(back.turnNumber(), 3);
+    assert.deepEqual(back.standings(), [{ name: 'Mom', score: 12 }, { name: 'Zed', score: 7 }]);
+    assert.equal(back.game, 'BALLOON');
+    back.record(20);
+    assert.equal(back.turnsDone(), true);
+    assert.deepEqual(back.finalists(), ['Ana', 'Mom']);
+});
+
+test('an old or broken saved party is deleted, never restored', () => {
+    const storage = memoryStorage();
+    const p = createParty(['A', 'B']);
+    p.record(5);
+    savePartySnapshot(storage, p, 0);
+    assert.equal(loadPartySnapshot(storage, PARTY_KEEP_MS + 1), null);
+    assert.equal(storage.getItem(PARTY_KEY), null, 'names are gone after 12 hours');
+    storage.setItem(PARTY_KEY, '{broken');
+    assert.equal(loadPartySnapshot(storage, 0), null);
+    assert.equal(restoreParty({ v: 1, players: ['A', 'B'], scores: [null, null], index: 1 }), null, 'a played turn needs a score');
+    assert.equal(restoreParty({ v: 1, players: ['A'], scores: [1], index: 1 }), null);
+    assert.equal(restoreParty(null), null);
+    assert.equal(loadPartySnapshot({ getItem() { throw new Error('blocked'); }, removeItem() {} }, 0), null);
+});
+
+test('a champion survives the reload too', () => {
+    const storage = memoryStorage();
+    const p = createParty(['A', 'B']);
+    p.record(3); p.record(9); p.recordFinal('B');
+    savePartySnapshot(storage, p, 0);
+    const back = loadPartySnapshot(storage, 10);
+    assert.equal(back.champion(), 'B');
+    assert.equal(back.finalPlayed(), true);
+});

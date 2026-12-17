@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blink-stop-v33';
+const CACHE_NAME = 'blink-stop-v34';
 // The 10+ MB face model rarely changes, so it lives in its own cache: app updates
 // re-download only the small files, not the model. Bump only when vendor/face_mesh changes.
 const MODEL_CACHE = 'blink-stop-model-v1';
@@ -53,6 +53,8 @@ const ASSETS_TO_CACHE = [
     './src/deviceActions.mjs',
     './src/clearData.mjs',
     './src/localData.mjs',
+    './src/daily.mjs',
+    './src/debugTrace.mjs',
     './vendor/native.js',
     './icons/icon-192.png',
     './icons/icon-512.png',

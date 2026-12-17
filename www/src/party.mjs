@@ -1,5 +1,7 @@
-// Party tournament, loser forfeits and distraction jokes. Pure logic and content;
-// nothing here is stored or sent anywhere. Names live only in memory for the party.
+// Party tournament, loser forfeits and distraction jokes. Pure logic and content.
+// Nothing here is sent anywhere. While a party runs, its names and scores are mirrored to
+// this device's storage (see savePartySnapshot) so a reload mid-party can pick up where it
+// left off; they are deleted when the party ends and ignored after PARTY_KEEP_MS.
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
@@ -24,16 +26,17 @@ export const PARTY_GAMES = ['BALLOON', 'CLASSIC'];
 
 // Everyone takes a solo turn; the top two meet in a head-to-head final.
 // game: what each turn plays. Balloon Pop (popped count) or CLASSIC (longest stare).
-export function createParty(names, { game = 'BALLOON' } = {}) {
+export function createParty(names, { game = 'BALLOON' } = {}, restored = null) {
     if (!Array.isArray(names) || names.length < MIN_PLAYERS) throw new Error(`Add at least ${MIN_PLAYERS} players.`);
     if (names.length > MAX_PLAYERS) throw new Error(`Up to ${MAX_PLAYERS} players.`);
-    const turns = names.map((name, order) => ({ name, order, score: null }));
-    let index = 0, champion = null, final = null;
+    const turns = names.map((name, order) => ({ name, order, score: restored ? restored.scores[order] : null }));
+    let index = restored ? restored.index : 0, champion = restored ? restored.champion : null, final = restored ? restored.final : null;
     const standings = () => turns.filter(t => t.score !== null)
         .sort((a, b) => b.score - a.score || a.order - b.order)
         .map(({ name, score }) => ({ name, score }));
+    const gameId = PARTY_GAMES.includes(game) ? game : 'BALLOON';
     return {
-        game: PARTY_GAMES.includes(game) ? game : 'BALLOON',
+        game: gameId,
         players: [...names],
         current: () => (index < turns.length ? turns[index].name : null),
         turnNumber: () => Math.min(index + 1, turns.length),
@@ -58,7 +61,48 @@ export function createParty(names, { game = 'BALLOON' } = {}) {
         champion: () => champion,
         finalPlayed: () => final !== null,
         lastPlace: () => { const list = standings(); return list[list.length - 1]?.name ?? null; },
+        // Plain data, enough to rebuild this party after a reload (restoreParty).
+        snapshot() {
+            return { v: 1, game: gameId, players: [...names], scores: turns.map(t => t.score), index, champion, final };
+        },
     };
+}
+
+// Rebuilds a party from snapshot(); anything that doesn't add up gives null, never a throw.
+export function restoreParty(data) {
+    try {
+        if (!data || data.v !== 1 || !Array.isArray(data.players)) return null;
+        const players = data.players;
+        if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) return null;
+        if (players.some(n => typeof n !== 'string' || !n.trim() || n.length > MAX_NAME)) return null;
+        if (!Array.isArray(data.scores) || data.scores.length !== players.length) return null;
+        const index = data.index;
+        if (!Number.isInteger(index) || index < 0 || index > players.length) return null;
+        // Turns before the current one have a score; the rest don't yet.
+        const scores = data.scores.map((score, i) => (i < index ? (Number.isFinite(score) && score >= 0 ? score : null) : null));
+        if (scores.slice(0, index).some(score => score === null)) return null;
+        const known = name => (typeof name === 'string' && players.includes(name) ? name : null);
+        return createParty(players, { game: data.game }, { scores, index, champion: known(data.champion), final: known(data.final) });
+    } catch { return null; }
+}
+
+export const PARTY_KEY = 'blink_party';
+export const PARTY_KEEP_MS = 12 * 60 * 60 * 1000;
+export function savePartySnapshot(storage, party, now = Date.now()) {
+    try { storage?.setItem(PARTY_KEY, JSON.stringify({ savedAt: now, party: party.snapshot() })); return true; } catch { return false; }
+}
+export function clearPartySnapshot(storage) {
+    try { storage?.removeItem(PARTY_KEY); } catch { /* storage unavailable */ }
+}
+// A saved party from the last few hours, or null (an old or broken one is deleted).
+export function loadPartySnapshot(storage, now = Date.now()) {
+    let saved = null;
+    try { saved = JSON.parse(storage?.getItem(PARTY_KEY) || 'null'); } catch { saved = null; }
+    if (!saved) return null;
+    const fresh = Number.isFinite(saved.savedAt) && now - saved.savedAt >= 0 && now - saved.savedAt <= PARTY_KEEP_MS;
+    const party = fresh ? restoreParty(saved.party) : null;
+    if (!party) clearPartySnapshot(storage);
+    return party;
 }
 
 // Shuffled deck that never repeats until every card has been seen.
