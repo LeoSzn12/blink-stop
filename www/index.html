@@ -7,7 +7,7 @@
     <!-- iPhone Safari: Apple's own "Open in the App Store" banner. Ignored everywhere else. -->
     <meta name="apple-itunes-app" content="app-id=6822026817">
     <title>Blink Stop - Don't Blink Challenge</title>
-    <link rel="stylesheet" href="src/style.css?v=29">
+    <link rel="stylesheet" href="src/style.css?v=30">
 
     <link rel="manifest" href="manifest.json">
 
@@ -45,7 +45,7 @@
                 <div id="menu-screen" class="screen active">
                     <h1 class="glitch" data-text="BLINK STOP">BLINK STOP</h1>
                     <p class="subtitle">The game you play with your eyes.</p>
-                    <p class="pitch"><strong>Pass the phone around the table.</strong> 2 to 8 players, first to blink loses.</p>
+                    <p class="pitch"><strong>Blink to pop the balloons.</strong> Then pass the phone around the table: 2 to 8 players.</p>
 
                     <!-- Get the iPhone app: shown by src/appBanner.mjs on computers and on iOS browsers that don't get
                          Apple's Smart App Banner. Never on Android or in the app itself. Menu only, never during a round. -->
@@ -86,11 +86,14 @@
 
                     <div class="mode-selection">
                         <button class="neon-btn mode-btn main-mode-btn play-hero" data-mode="BALLOON"><span class="mode-icon" aria-hidden="true">🎈</span> BALLOON POP<span class="btn-sub">Blink to pop. How many can you get?</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn daily-btn" data-mode="DAILY_POP"><span class="mode-icon" aria-hidden="true">📅</span> DAILY BALLOON<span id="daily-card" class="btn-sub">Same balloons for everyone today</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn stare-btn" data-mode="CLASSIC"><span class="mode-icon" aria-hidden="true">👁️</span> DON'T BLINK<span class="btn-sub">Keep your eyes open longest</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn precision-btn" data-mode="PRECISION"><span class="mode-icon" aria-hidden="true">🎯</span> PRECISION<span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn olympics-btn" data-mode="OLYMPICS"><span class="mode-icon" aria-hidden="true">⚡</span> MORE GAMES<span class="btn-sub">Flash, Blink Beat, Stare-Down, Jokes</span></button>
+                        <!-- Daily: a slim streak strip tied to Balloon Pop, not a card of its own. -->
+                        <button class="neon-btn mode-btn main-mode-btn daily-btn daily-strip" data-mode="DAILY_POP"><span class="mode-icon" aria-hidden="true">🔥</span> DAILY BALLOON<span id="daily-card" class="btn-sub">Same balloons for everyone today</span></button>
+                        <!-- Pass the Phone right under Balloon Pop: the family game the headline sells. -->
                         <button class="neon-btn mode-btn main-mode-btn party-btn" data-mode="PARTY"><span class="mode-icon" aria-hidden="true">📱</span> PASS THE PHONE<span class="btn-sub">Family game for 2 to 8 players</span></button>
+                        <!-- The rest are smaller rows, so the first two read as the main choices. -->
+                        <button class="neon-btn mode-btn main-mode-btn secondary-mode stare-btn" data-mode="CLASSIC"><span class="mode-icon" aria-hidden="true">👁️</span> DON'T BLINK<span class="btn-sub">Keep your eyes open longest</span></button>
+                        <button class="neon-btn mode-btn main-mode-btn secondary-mode precision-btn" data-mode="PRECISION"><span class="mode-icon" aria-hidden="true">🎯</span> PRECISION<span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></button>
+                        <button class="neon-btn mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon" aria-hidden="true">⚡</span> MORE GAMES<span class="btn-sub">Flash, Blink Beat, Stare-Down, Jokes</span></button>
                         <button id="scoreboard-btn" class="neon-btn-small scoreboard-btn" type="button">🏆 Family scoreboard</button>
                         <!-- 30 Seconds, Daily and Surprise are hidden for the holiday launch (fewer choices,
                              no jump scare on the family screen). Their code stays; challenge links still work. -->
@@ -119,6 +122,7 @@
                         <h2>🏆 FAMILY SCOREBOARD</h2>
                         <p class="scoreboard-note">Top scores on this phone. Type your name after a round to get on the board.</p>
                         <div id="scoreboard-list" class="scoreboard-list"></div>
+                        <button id="scoreboard-play-btn" class="neon-btn scoreboard-play hidden" type="button">🎈 PLAY BALLOON POP</button>
                         <div class="prototype-actions">
                             <button id="scoreboard-back-btn" class="neon-btn-small" type="button">Back</button>
                             <button id="scoreboard-clear-btn" class="neon-btn-small scoreboard-clear" type="button">Clear scoreboard</button>
@@ -137,7 +141,7 @@
                         <textarea id="party-names" rows="4" maxlength="200" placeholder="Mom&#10;Dad&#10;Priya" spellcheck="false"></textarea>
                         <p id="party-setup-status" class="social-note" role="status" aria-live="polite"></p>
                         <div class="prototype-actions">
-                            <button id="party-start-btn" class="neon-btn-small" type="button">Start party</button>
+                            <button id="party-start-btn" class="neon-btn-small party-start-primary" type="button">Start party</button>
                             <button id="party-back-btn" class="neon-btn-small" type="button">Back</button>
                         </div>
                     </div>
@@ -441,7 +445,7 @@
         <a href="https://apps.apple.com/app/blink-stop/id6822026817" class="footer-link app-store-footer hidden" rel="noopener">Get the iPhone app</a>
     </footer>
 
-    <script type="module" src="src/main.js?v=92"></script>
+    <script type="module" src="src/main.js?v=93"></script>
 </body>
 
 </html>

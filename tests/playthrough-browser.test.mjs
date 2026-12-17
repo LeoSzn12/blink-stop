@@ -232,19 +232,23 @@ test('every game plays through in every skin on a phone screen', { timeout: 4200
             await page.locator('#save-score-btn').click();
             assert.match(await page.locator('#leaderboard-list').innerText(), /TESTER/);
             await home();
-            // Pass the Phone sits below the other games now.
+            // Pass the Phone is the second game, right under Balloon Pop and its Daily strip.
             const order = await page.evaluate(() => [...document.querySelectorAll('.mode-selection button')].map(b => b.dataset.mode || b.id));
-            assert.ok(order.indexOf('PARTY') > order.indexOf('OLYMPICS'), `menu order ${order.join(',')}`);
+            assert.deepEqual(order.slice(0, 3), ['BALLOON', 'DAILY_POP', 'PARTY'], `menu order ${order.join(',')}`);
             await page.locator('#scoreboard-btn').click();
             await page.locator('#scoreboard-options').waitFor({ state: 'visible' });
             const board = await page.locator('#scoreboard-list').innerText();
             assert.match(board, /Balloon Pop[\s\S]*TESTER/);
+            assert.equal(await page.locator('#scoreboard-play-btn').isVisible(), false);
             await shot('scoreboard-1-menu');
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
             assert.ok(overflow <= 1, `scoreboard overflows sideways by ${overflow}px`);
             // The page-wide dialog handler accepts the "Clear every score?" confirm.
             await page.locator('#scoreboard-clear-btn').click();
             await page.waitForFunction(() => /No scores yet/.test(document.querySelector('#scoreboard-list').innerText));
+            // An empty board offers a game to play instead of a dead end.
+            assert.equal(await page.locator('#scoreboard-play-btn').isVisible(), true);
+            await shot('scoreboard-2-empty');
             notes.push('Family scoreboard: saved a Balloon Pop score, saw it from the menu, cleared it');
             await page.locator('#scoreboard-back-btn').click();
             await page.locator('.mode-selection').waitFor({ state: 'visible' });

@@ -72,8 +72,8 @@ test('home card and share line', () => {
     assert.equal(dailyCardText(undefined, '2026-12-18'), 'Daily #2 · Same balloons for everyone today');
     let s = recordDaily(undefined, '2026-12-17', 4).state;
     s = recordDaily(s, '2026-12-18', 31).state;
-    assert.equal(dailyCardText(s, '2026-12-18'), 'Daily #2 · 🔥 2 days · Best today 31');
-    assert.equal(dailyCardText(s, '2026-12-19'), 'Daily #3 · 🔥 2 days · Same balloons for everyone today');
+    assert.equal(dailyCardText(s, '2026-12-18'), 'Daily #2 · 2-day streak · Best today 31');
+    assert.equal(dailyCardText(s, '2026-12-19'), 'Daily #3 · 2-day streak · Same balloons for everyone today');
     const share = dailyShareText({ key: '2026-12-18', score: 31, streak: 2 });
     assert.equal(share.url, DAILY_URL);
     assert.match(share.text, /^Blink Stop Daily #2\n🎈+ 31 popped\n🔥 2-day streak\nSame balloons for everyone today\. Beat me\?$/u);

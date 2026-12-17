@@ -727,8 +727,12 @@ let retryMode = null;
 function showCameraProblem(message, { restart = false } = {}) {
     cameraError.textContent = message;
     cameraError.classList.remove('hidden');
+    // Say it once: the status line under the camera note may already hold the same words.
+    if (message && eyeTrackingStatus?.textContent === message) setEyeTrackingStatus('');
+    // Try again can't help when the device has no graphics for the eye tracker.
+    const noGraphics = !!message && message === NO_GRAPHICS_MESSAGE;
     restartCameraBtn.classList.toggle('hidden', !restart);
-    cameraRetryBtn.classList.toggle('hidden', restart || !retryMode);
+    cameraRetryBtn.classList.toggle('hidden', restart || !retryMode || noGraphics);
     cameraProblem.classList.remove('hidden');
     try { cameraProblem.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); } catch {}
 }
@@ -1063,8 +1067,11 @@ function updateHomeFab() {
     const onMenu = !menuScreen.classList.contains('hidden');
     const atHome = onMenu && !modeSelection.classList.contains('hidden');
     const hudUp = !gameHud.classList.contains('hidden');
-    // Calibration and results have their own Home button; one is enough.
-    const ownHome = !calibrationScreen.classList.contains('hidden') || !gameOverScreen.classList.contains('hidden');
+    // Calibration and results have their own Home button; one is enough. The home screen's
+    // own sub-screens (More Games, Precision, Pass the Phone setup, scoreboard, Surprise)
+    // each have a Back that goes home, so the floating Home would only cover the logo there.
+    const ownHome = !calibrationScreen.classList.contains('hidden') || !gameOverScreen.classList.contains('hidden')
+        || (onMenu && !atHome);
     const show = !atHome && !hudUp && !ownHome;
     homeFab.classList.toggle('hidden', !show);
     // During a game the camera fills the screen: no footer, no page scroll. 30 Seconds has
@@ -1803,6 +1810,8 @@ function renderScoreboard() {
         list.appendChild(empty);
     }
     document.getElementById('scoreboard-clear-btn')?.classList.toggle('hidden', !any);
+    // An empty board is not a dead end: one tap to play the game that fills it.
+    document.getElementById('scoreboard-play-btn')?.classList.toggle('hidden', any);
 }
 document.getElementById('scoreboard-btn')?.addEventListener('click', () => {
     if (tapTooSoon()) return;
@@ -1817,6 +1826,13 @@ document.getElementById('scoreboard-back-btn')?.addEventListener('click', () => 
     scoreboardOptions.classList.add('hidden');
     modeSelection.classList.remove('hidden');
     document.getElementById('scoreboard-btn')?.focus();
+});
+document.getElementById('scoreboard-play-btn')?.addEventListener('click', () => {
+    if (tapTooSoon()) return;
+    scoreboardOptions.classList.add('hidden');
+    modeSelection.classList.remove('hidden');
+    clearTapGuard();
+    modeSelection.querySelector('[data-mode="BALLOON"]')?.click();
 });
 document.getElementById('scoreboard-clear-btn')?.addEventListener('click', () => {
     if (!confirm('Clear every score on this phone? This can\'t be undone.')) return;
