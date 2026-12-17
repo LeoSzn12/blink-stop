@@ -6,7 +6,7 @@ stay in local storage; the web release has no Firebase, advertising, or analytic
 
 ## Live website
 
-Play at https://www.playblinkstop.com/. The web game and public policy/support pages were launched and read back on October 10, 2026. Friends can share portrait result cards or direct challenge links; opening a link prepares the challenge and requires an explicit Accept tap before camera access. Native store releases remain pending physical-device testing and signing. See [release/WEB_LAUNCH.md](release/WEB_LAUNCH.md) for verification.
+Play at https://www.playblinkstop.com/. The web game and public policy/support pages were launched and read back on October 10, 2026. Friends can share portrait result cards or direct challenge links; opening a link prepares the challenge and requires an explicit Accept tap before camera access. The iPhone app is on the [App Store](https://apps.apple.com/us/app/blink-stop/id6822026817); versions 1.0 and 1.0.1 shipped in November 2026. See [release/WEB_LAUNCH.md](release/WEB_LAUNCH.md) for verification.
 
 ## Run locally
 
