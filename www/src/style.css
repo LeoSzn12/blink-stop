@@ -191,10 +191,14 @@ h1.glitch {
     box-shadow: 0 0 10px rgba(0, 243, 255, 0.2);
 }
 
-.neon-btn:hover {
-    background: var(--neon-cyan);
-    color: black;
-    box-shadow: 0 0 30px var(--neon-cyan);
+/* Hover fills only where there is a real pointer: on phones a tap leaves :hover stuck on
+   the last button, which then looked picked when you came back to the menu. */
+@media (hover: hover) {
+    .neon-btn:hover {
+        background: var(--neon-cyan);
+        color: black;
+        box-shadow: 0 0 30px var(--neon-cyan);
+    }
 }
 
 .loading-text {
@@ -396,8 +400,10 @@ body.theme-demo { --neon-cyan: #e0b36c; --neon-pink: #f5cc8d; }
     text-transform: uppercase;
 }
 
-.neon-btn-small:hover {
-    background: rgba(0, 243, 255, 0.1);
+@media (hover: hover) {
+    .neon-btn-small:hover {
+        background: rgba(0, 243, 255, 0.1);
+    }
 }
 
 /* HUD Updates */
@@ -795,10 +801,12 @@ body.theme-demo { --neon-cyan: #e0b36c; --neon-pink: #f5cc8d; }
     pointer-events: auto;
 }
 
-.menu-btn-hud:hover {
-    background: var(--neon-cyan);
-    color: #000;
-    box-shadow: 0 0 10px var(--neon-cyan);
+@media (hover: hover) {
+    .menu-btn-hud:hover {
+        background: var(--neon-cyan);
+        color: #000;
+        box-shadow: 0 0 10px var(--neon-cyan);
+    }
 }
 
 .close-btn {
@@ -880,8 +888,10 @@ body.theme-demo { --neon-cyan: #e0b36c; --neon-pink: #f5cc8d; }
     font-size: 0.8rem;
 }
 
-.footer-link:hover {
-    color: var(--neon-pink);
+@media (hover: hover) {
+    .footer-link:hover {
+        color: var(--neon-pink);
+    }
 }
 
 .footer-separator {
@@ -1184,9 +1194,11 @@ body.skin-party { --neon-cyan: #ffd23f; --neon-pink: #ff5fd2; --glass-bg: rgba(2
 .footer, footer { position: static; }
 
 /* Small lines under button names stay readable on the dark button and when it fills
-   with color (hover, or the "sticky" hover a tap leaves behind on phones). */
+   with color (hover with a mouse, or the brief fill while a finger presses it). */
 .btn-sub { color: #c4c4c4; }
-.neon-btn:hover .btn-sub, .neon-btn:active .btn-sub, .neon-btn:focus-visible .btn-sub { color: #111; }
+.neon-btn:active { background: var(--neon-cyan); color: black; }
+.neon-btn:active .btn-sub, .neon-btn:focus-visible .btn-sub { color: #111; }
+@media (hover: hover) { .neon-btn:hover .btn-sub { color: #111; } }
 
 /* ---------- Readability over the camera (playtest, Nov 2026) ----------
    Text sits on solid dark panels, in a bold sans font with high contrast, so it reads
@@ -1254,7 +1266,8 @@ body.home-fab-on .screen { padding-top: calc(4.25rem + var(--safe-top)); }
 /* Home: one big Play, the other modes under it. */
 .play-hero { font-size: 2.1rem; padding: 1.1rem 1.5rem; border-width: 3px; background: var(--neon-cyan); color: #04060a; box-shadow: 0 0 24px rgba(0, 255, 255, .45); }
 .play-hero .btn-sub { color: #04060a; opacity: .85; }
-.play-hero:hover, .play-hero:focus-visible { background: #fff; color: #04060a; }
+.play-hero:focus-visible, .play-hero:active { background: #fff; color: #04060a; }
+@media (hover: hover) { .play-hero:hover { background: #fff; color: #04060a; } }
 
 /* Bigger, easier tap targets everywhere. */
 .neon-btn, .skin-btn, .home-fab, .menu-btn-hud, .top-scores > summary, .caption-details > summary, .more-modes summary, .challenge-entry summary { min-height: 48px; }
@@ -1274,7 +1287,8 @@ body.home-fab-on .screen { padding-top: calc(4.25rem + var(--safe-top)); }
 .best-score.new-best { color: #3dff8a; font-size: 1.35rem; font-weight: 900; }
 .game-over-btns { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
 .play-again-btn { flex-basis: 100%; font-size: 1.7rem; padding: 1rem; background: var(--neon-cyan); color: #04060a; }
-.play-again-btn:hover, .play-again-btn:focus-visible { background: #fff; color: #04060a; }
+.play-again-btn:focus-visible, .play-again-btn:active { background: #fff; color: #04060a; }
+@media (hover: hover) { .play-again-btn:hover { background: #fff; color: #04060a; } }
 .selfie-btn { border-color: var(--neon-pink); color: #fff; }
 .results-home-btn { margin-top: .75rem; background: rgba(12, 14, 22, .94); color: #fff; border-color: #fff; }
 .top-scores, .caption-details { width: min(100%, 26rem); margin: .75rem auto 0; text-align: left; }
@@ -1283,7 +1297,7 @@ body.home-fab-on .screen { padding-top: calc(4.25rem + var(--safe-top)); }
 .top-scores[open] > summary, .caption-details[open] > summary { margin-bottom: .5rem; }
 
 /* Home: friend codes and the about text sit well below the games, out of the way. */
-#menu-screen .challenge-entry { margin-top: 4.5rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .15); width: min(100%, 26rem); }
+#menu-screen .challenge-entry { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .15); width: min(100%, 26rem); }
 #menu-screen .challenge-entry > summary { font-size: .95rem; color: #cfd6de; }
 #menu-screen .about-text { margin-top: 2.5rem; }
 
@@ -1508,7 +1522,8 @@ body.menu-sub #menu-screen .app-banner,
 /* Daily Balloon Pop: the card on home, the result box and the shared-link highlight */
 .daily-btn { border-color: #fff200; color: #fff200; }
 .daily-btn .btn-sub { color: #fff; opacity: .9; }
-.daily-btn:hover { background: #fff200; color: #111; box-shadow: 0 0 30px rgba(255, 242, 0, .7); }
+.daily-btn:active { background: #fff200; color: #111; }
+@media (hover: hover) { .daily-btn:hover { background: #fff200; color: #111; box-shadow: 0 0 30px rgba(255, 242, 0, .7); } }
 /* Keyboard or link focus outlines the button without filling it, so the small line stays light. */
 .daily-btn:focus-visible:not(:hover) .btn-sub { color: #fff; }
 .daily-btn.daily-linked { box-shadow: 0 0 22px rgba(255, 242, 0, .6); }
@@ -1526,3 +1541,33 @@ body.menu-sub #menu-screen .app-banner,
 
 /* Hidden tuning tool (#debug only) */
 .debug-trace-btn { position: fixed; right: 8px; bottom: 8px; z-index: 9999; padding: 6px 10px; font: 12px monospace; background: #111; color: #0f0; border: 1px solid #0f0; border-radius: 6px; }
+
+/* ---------- Home order (Dec 2026 review) ----------
+   Balloon Pop is the big choice, today's Daily is a slim strip under it, Pass the Phone is
+   the second card, and the other games are smaller rows below. */
+.mode-selection .daily-strip {
+    flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: .35rem;
+    margin-top: -.55rem; padding: .5rem 1rem; min-height: 48px; border-width: 2px; border-radius: 12px; font-size: .95rem;
+}
+.mode-selection .daily-strip .btn-sub { flex-basis: 100%; margin-top: .1rem; font-size: .85rem; }
+.mode-selection .party-btn { margin-top: .25rem; }
+.mode-selection .secondary-mode {
+    flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: .35rem;
+    padding: .6rem 1rem; min-height: 48px; border-width: 2px; border-radius: 12px; font-size: 1rem;
+}
+.mode-selection .secondary-mode .btn-sub { flex-basis: 100%; margin-top: .15rem; font-size: .85rem; }
+.mode-selection .stare-btn { margin-top: .5rem; }
+
+/* Setup screens: the button that moves you on is the filled one. */
+.party-start-primary { background: #39ff14; border-color: #39ff14; color: #04060a; font-size: 1.1rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+.party-start-primary:focus-visible, .party-start-primary:active { background: #fff; border-color: #fff; color: #04060a; }
+@media (hover: hover) { .party-start-primary:hover { background: #fff; border-color: #fff; color: #04060a; } }
+.scoreboard-play { display: block; width: 100%; min-width: 0; margin: .75rem 0 0; padding: .8rem 1rem; font-size: 1.2rem; border-color: #39ff14; color: #39ff14; }
+
+/* Footer links: full-size taps, wrapping into tidy rows instead of ragged lines. */
+.footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .1rem .4rem; }
+.footer .footer-separator { display: none; }
+.footer .footer-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .55rem; font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The footer follows the page now, so home no longer needs room for it at the bottom. */
+#menu-screen { padding-bottom: calc(2rem + var(--safe-bottom)); }

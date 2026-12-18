@@ -47,6 +47,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Blink Stop uses the camera to detect facial landmarks and blinks locally on your device.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

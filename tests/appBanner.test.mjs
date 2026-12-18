@@ -44,11 +44,17 @@ test('the footer App Store link shows on the web, except Android and the app its
     assert.equal(shouldShowAppStoreLink({ userAgent: UA.iphoneSafari, isNative: true }), false);
 });
 
-test('the menu opens with the Pass the Phone pitch and one short safety line', async () => {
+test('the menu headline matches the first two games (Balloon Pop, then Pass the Phone) and one short safety line', async () => {
     const { readFile } = await import('node:fs/promises');
     const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
     const menu = html.slice(html.indexOf('id="menu-screen"'), html.indexOf('class="mode-selection"'));
-    assert.match(menu, /<p class="pitch"><strong>Pass the phone around the table\.<\/strong> 2 to 8 players/);
+    assert.match(menu, /<p class="pitch"><strong>Blink to pop the balloons\.<\/strong> Then pass the phone around the table: 2 to 8 players\.<\/p>/);
+    // Home order: Balloon Pop, the Daily strip, Pass the Phone, then the smaller rows.
+    const games = html.slice(html.indexOf('class="mode-selection"'), html.indexOf('id="scoreboard-btn"'));
+    const order = [...games.matchAll(/data-mode="([A-Z_]+)"/g)].map(m => m[1]);
+    assert.deepEqual(order, ['BALLOON', 'DAILY_POP', 'PARTY', 'CLASSIC', 'PRECISION', 'OLYMPICS']);
+    assert.match(games, /class="[^"]*daily-strip[^"]*" data-mode="DAILY_POP"><span class="mode-icon" aria-hidden="true">🔥<\/span>/);
+    for (const mode of ['CLASSIC', 'PRECISION', 'OLYMPICS']) assert.match(games, new RegExp(`secondary-mode[^"]*" data-mode="${mode}"`));
     assert.ok(menu.indexOf('class="pitch"') < menu.indexOf('class="camera-promise"'));
     assert.match(html, /Ages 13\+\. Blink normally and stop if uncomfortable\./);
     assert.doesNotMatch(html, /Camera frames stay on your device/);

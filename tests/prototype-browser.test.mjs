@@ -61,7 +61,9 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
             await mkdir(process.env.PROTOTYPE_SCREENSHOTS, { recursive: true });
             await page.screenshot({ path: `${process.env.PROTOTYPE_SCREENSHOTS}/surprise-options.png`, fullPage: true });
         }
-        assert.equal(await page.locator('#home-fab').isVisible(), true);
+        // Sub-screens of home have their own Back, so the floating Home stays off the logo.
+        assert.equal(await page.locator('#home-fab').isVisible(), false);
+        assert.equal(await page.locator('#surprise-back-btn').isVisible(), true);
         await page.locator('#surprise-start-btn').click();
         // Pick your look over the live camera, right before the round.
         await page.locator('#skin-pick-screen').waitFor({ state: 'visible' });

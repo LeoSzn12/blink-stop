@@ -145,6 +145,11 @@ test('camera permission error and menu controls remain readable above footer', a
           const box = await button.boundingBox();
           assert.ok(box.y >= 0 && box.y + box.height <= geometry.footer.top, `mode button clipped or obscured: ${label}`);
         }
+        // Footer links are full-size taps (44 px tall).
+        for (const link of await page.locator('.footer .footer-link:visible').all()) {
+          const box = await link.boundingBox();
+          assert.ok(box.height >= 44, `footer link too small to tap: ${scenario.name} ${JSON.stringify(box)}`);
+        }
         await page.locator('.mode-btn').first().click();
         await page.locator('a[href="privacy.html"]').click();
         assert.match(page.url(), /privacy\.html$/);

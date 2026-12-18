@@ -84,11 +84,12 @@ export function recordDaily(state, key, score) {
     return { state: next, streak, best, isNewBest: prevBest !== null && points > prevBest, firstToday };
 }
 
-// The one-line card for the home screen: "Daily #12 · 🔥 4 days · Best today 31".
+// The one-line strip under Balloon Pop on home (its 🔥 icon sits beside it):
+// "Daily #12 · 4-day streak · Best today 31".
 export function dailyCardText(state, key = dateKey()) {
     const parts = [`Daily #${dailyNumber(key)}`];
     const streak = currentStreak(state, key);
-    if (streak > 0) parts.push(`🔥 ${streak} ${streak === 1 ? 'day' : 'days'}`);
+    if (streak > 0) parts.push(`${streak}-day streak`);
     const best = bestToday(state, key);
     parts.push(best === null ? 'Same balloons for everyone today' : `Best today ${best}`);
     return parts.join(' · ');
