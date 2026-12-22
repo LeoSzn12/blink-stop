@@ -1,0 +1,118 @@
+[
+ {
+  "device": [
+   "iPhone 17 Pro",
+   "iPhone 16 Pro"
+  ],
+  "appearance": "light",
+  "runs": [
+   {
+    "name": "facts",
+    "camera": "fake"
+   },
+   {
+    "name": "realcam",
+    "camera": "real"
+   },
+   {
+    "name": "denied",
+    "camera": "denied"
+   },
+   {
+    "name": "balloon",
+    "skin": "CHRISTMAS",
+    "goal": 6,
+    "burst": 0,
+    "share": "selfie",
+    "shotPick": true,
+    "shotCal": true
+   },
+   {
+    "name": "bg",
+    "run": "balloon",
+    "skin": "CHRISTMAS",
+    "goal": 5,
+    "burst": 0,
+    "background": true
+   },
+   {
+    "name": "stare",
+    "skin": "NEWYEAR",
+    "hold": 5,
+    "share": "clip"
+   },
+   {
+    "name": "card",
+    "run": "stare",
+    "skin": "CLASSIC",
+    "hold": 3,
+    "share": "card"
+   },
+   {
+    "name": "party",
+    "skin": "PARTY",
+    "limit": 420
+   },
+   {
+    "name": "kill",
+    "run": "party",
+    "kill": true,
+    "limit": 240
+   },
+   {
+    "name": "resume"
+   },
+   {
+    "name": "beat",
+    "burst": 2
+   }
+  ]
+ },
+ {
+  "device": [
+   "iPhone 17 Pro",
+   "iPhone 16 Pro"
+  ],
+  "appearance": "dark",
+  "runs": [
+   {
+    "name": "seed",
+    "web": "old"
+   },
+   {
+    "name": "upgraded",
+    "web": "new"
+   }
+  ]
+ },
+ {
+  "device": [
+   "iPhone SE (3rd generation)",
+   "iPhone 16e"
+  ],
+  "appearance": "light",
+  "text": "accessibility-extra-extra-extra-large",
+  "runs": [
+   {
+    "name": "text"
+   }
+  ]
+ },
+ {
+  "device": [
+   "iPad Pro 13-inch (M5)",
+   "iPad Pro 13-inch (M4)"
+  ],
+  "appearance": "light",
+  "runs": [
+   {
+    "name": "ipad",
+    "run": "balloon",
+    "skin": "CHRISTMAS",
+    "goal": 5,
+    "burst": 0,
+    "share": "selfie"
+   }
+  ]
+ }
+]

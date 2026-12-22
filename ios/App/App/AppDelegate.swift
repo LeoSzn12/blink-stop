@@ -7,7 +7,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        var last: Bool? = nil
+        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            let now = UIApplication.shared.isIdleTimerDisabled
+            if now != last { last = now; print("LAB native idle timer disabled: \(now)"); fflush(stdout) }
+        }
         return true
     }
 

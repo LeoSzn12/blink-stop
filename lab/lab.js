@@ -1,0 +1,141 @@
+// Scratch only: plays the bundled game inside the simulated iPhone with a drawn player.
+(function () {
+  const S = window.LAB || { name: 'none' };
+  const say = (k, v) => console.log(`LAB ${S.name} ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const $ = s => document.querySelector(s);
+  const shown = s => { const e = $(s); return !!e && !e.classList.contains('hidden') && e.getClientRects().length > 0; };
+  const until = async (fn, ms, what) => { const end = performance.now() + ms; while (performance.now() < end) { try { const v = fn(); if (v) return v; } catch {} await sleep(40); } throw new Error('timed out: ' + what); };
+  const shot = async (n, hold = 2500) => { console.log(`LABSHOT ${S.name}-${n}`); await sleep(hold); };
+  const errors = [];
+  addEventListener('error', e => { errors.push(e.message || `${e.target?.tagName} ${e.target?.src || e.target?.href}`); say('ERROR', errors.at(-1)); }, true);
+  addEventListener('unhandledrejection', e => { errors.push('promise ' + (e.reason?.message || e.reason)); say('ERROR', errors.at(-1)); });
+  addEventListener('securitypolicyviolation', e => say('CSP', e.violatedDirective + ' ' + e.blockedURI));
+  window.confirm = () => true;
+
+  const eye = window.labEye = { open: 1, who: S.who || 'mia', two: false, smile: .5, dx: 0, dy: 0, scale: 1 };
+  if (S.camera !== 'real' && navigator.mediaDevices) {
+    let canvas = null;
+    const start = () => {
+      canvas = document.createElement('canvas'); canvas.width = S.camW || 480; canvas.height = S.camH || 640;
+      const ctx = canvas.getContext('2d'), side = document.createElement('canvas'); side.width = canvas.width / 2; side.height = canvas.height; const sctx = side.getContext('2d');
+      const paint = () => {
+        const t = performance.now() / 1000, W = canvas.width, H = canvas.height, o = { t, smile: eye.smile, dx: eye.dx + Math.sin(t) * 2, dy: eye.dy + Math.sin(t * 1.4) * 1.5 };
+        if (eye.two) { labFace.drawFace(ctx, W, H, { ...o, who: eye.who, scale: .6, dx: -115 / .6, open: eye.open }); labFace.drawFace(sctx, W / 2, H, { ...o, who: eye.other || 'sam', scale: 1.2, dx: 0, open: eye.open2 ?? 1 }); ctx.drawImage(side, W / 2, 0); }
+        else labFace.drawFace(ctx, W, H, { ...o, who: eye.who, open: eye.open, scale: eye.scale });
+      };
+      paint(); setInterval(paint, 33);
+    };
+    navigator.mediaDevices.getUserMedia = async () => {
+      if (S.camera === 'denied') throw new DOMException('Permission denied', 'NotAllowedError');
+      if (!canvas) start();
+      return canvas.captureStream(30);
+    };
+  }
+  async function blink(ms = 170) { eye.open = .4; await sleep(30); eye.open = 0; await sleep(ms); eye.open = .5; await sleep(30); eye.open = 1; }
+  async function begin(sel, skin) {
+    $(sel).click();
+    await until(() => shown('#skin-pick-screen'), 40000, 'look picker');
+    if (skin) { $(`#skin-pick-screen [data-skin="${skin}"]`).click(); await sleep(700); }
+    if (S.shotPick) await shot('pick');
+    $('#skin-pick-play').click();
+    await calibrate();
+  }
+  async function calibrate() {
+    const t0 = performance.now();
+    const hud = () => shown('#game-hud');
+    await until(() => hud() || $('#calibration-status').innerText.includes('BLINK ONCE'), 45000, 'eyes found: ' + $('#calibration-status').innerText);
+    if (!hud()) { if (S.shotCal) await shot('blink-check', 900); await sleep(300); await blink(260); await until(hud, 15000, 'round start'); }
+    say('eyes found and round started, ms', Math.round(performance.now() - t0));
+  }
+  let popping = false;
+  async function autopop() { // blinks whenever a balloon is well inside the zone
+    popping = true; let last = 0;
+    while (popping) {
+      const r = window.__lab.balloon;
+      if (r && !r.over && performance.now() - last > 520 && r.balloons.some(b => !b.poppedAt && !b.escaped && b.y - b.speed * .12 > r.zone.top + .03 && b.y - b.speed * .12 < r.zone.bottom - .05)) { last = performance.now(); await blink(120); }
+      await sleep(20);
+    }
+  }
+  const over = ms => until(() => shown('#game-over-screen'), ms, 'results');
+  const home = async () => { ($('#menu-btn').offsetParent ? $('#menu-btn') : $('#home-btn')).click(); await until(() => shown('#menu-screen'), 8000, 'home'); await sleep(700); };
+
+  const runs = {
+    async facts() {
+      await sleep(1500); await shot('home');
+      say('page', { origin: location.origin, secure: isSecureContext, native: !!window.Capacitor?.isNativePlatform?.(), platform: window.Capacitor?.getPlatform?.(), ready: document.documentElement.dataset.ready, font: document.documentElement.style.fontSize || 'default', probe: getComputedStyle(document.body).fontSize, vw: innerWidth, vh: innerHeight, safeTop: getComputedStyle($('#home-btn')).top });
+      say('ua', navigator.userAgent);
+      say('has', { serviceWorker: 'serviceWorker' in navigator, wakeLock: !!navigator.wakeLock, audioSession: !!navigator.audioSession, recorder: typeof MediaRecorder, mp4: typeof MediaRecorder === 'function' && MediaRecorder.isTypeSupported('video/mp4'), gUM: !!navigator.mediaDevices?.getUserMedia, vibrate: typeof navigator.vibrate });
+      say('banner hidden', { app: !shown('#app-banner'), boot: !shown('#boot-problem'), desk: !shown('.desk-panel'), appLinks: [...document.querySelectorAll('a[href*="apps.apple"]')].filter(a => a.getClientRects().length).length });
+      try { const l = await navigator.wakeLock.request('screen'); say('wake lock', 'granted'); await sleep(5000); say('wake lock still held', !l.released); await l.release(); await sleep(2500); say('wake lock', 'released'); } catch (e) { say('wake lock', 'FAILED ' + e.name + ' ' + e.message); }
+      try { const n = await import(new URL('vendor/native.js', location.href).href); await n.Haptics.impact({ style: 'LIGHT' }); await n.Haptics.notification({ type: 'SUCCESS' }); say('haptics bridge', 'ok'); say('share plugin', await n.Share.canShare()); } catch (e) { say('haptics bridge', 'FAILED ' + e.message); }
+      await until(() => /ready/i.test($('#eye-tracking-status').textContent) || $('#eye-tracking-status').textContent === '', 40000, 'tracker'); await sleep(4500);
+      const outside = performance.getEntriesByType('resource').map(r => r.name).filter(u => !u.startsWith(location.origin) && !/^(blob|data):/.test(u));
+      say('requests that leave the app', outside); say('files loaded', performance.getEntriesByType('resource').length);
+      for (const p of ['privacy.html', 'support.html', 'tos.html', 'how-to-play.html', 'notices.html']) { const r = await fetch(p); say('page ' + p, r.status + ' ' + (await r.text()).length); }
+    },
+    async denied() {
+      await sleep(1500); $('[data-mode="BALLOON"]').click(); await until(() => shown('#camera-problem'), 15000, 'camera problem');
+      say('message', $('#camera-error').textContent); say('settings button', shown('#camera-settings-btn')); await shot('problem');
+      $('#camera-settings-btn').click(); await sleep(4000); await shot('after-settings-tap');
+    },
+    async realcam() {
+      await sleep(1500);
+      try { const d = await navigator.mediaDevices.enumerateDevices(); say('devices', d.map(x => x.kind)); } catch (e) { say('devices', e.name); }
+      $('[data-mode="BALLOON"]').click(); await sleep(6000); say('state', window.__lab.state); say('problem', shown('#camera-problem') ? $('#camera-error').textContent : 'none'); await shot('camera');
+    },
+    async balloon() {
+      await sleep(1200); await begin(S.daily ? '[data-mode="DAILY_POP"]' : '[data-mode="BALLOON"]', S.skin); autopop();
+      const goal = S.goal || 24; let n = 0; const t0 = performance.now(), s0 = window.__lab.sends;
+      while (window.__lab.balloon && !window.__lab.balloon.over && window.__lab.balloon.score < goal) {
+        const r = window.__lab.balloon;
+        if (r.score >= (S.from || 9) && r.balloons.filter(b => !b.escaped).length >= 2 && n < (S.burst || 8)) { n++; console.log(`LABSHOT ${S.name}-play${n}`); await sleep(1500); }
+        await sleep(30);
+        if (performance.now() - t0 > 120000) break;
+      }
+      say('score', window.__lab.balloon?.score ?? $('#final-score-val').innerText); say('looks per second', +((window.__lab.sends - s0) / ((performance.now() - t0) / 1000)).toFixed(1));
+      if (S.background) { console.log('LABBG'); await sleep(9000); say('after coming back', { results: shown('#game-over-screen'), score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await shot('back'); popping = false; return; }
+      popping = false; await over(60000); say('result', { score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await sleep(2500); await shot('results');
+      await media();
+    },
+    async stare() {
+      await sleep(1200); await begin('[data-mode="CLASSIC"]', S.skin); const t0 = performance.now();
+      await sleep((S.hold || 12) * 500); await shot('play1', 1500); await sleep(Math.max(0, (S.hold || 12) * 1000 - (performance.now() - t0))); await shot('play2', 1200);
+      await blink(300); await over(8000); say('result', $('#final-score-val').innerText); await sleep(1500); await shot('results'); await media();
+    },
+    async party() {
+      await sleep(1200); $('[data-mode="PARTY"]').click(); await sleep(600); $('#party-names').value = (S.names || ['Mia', 'Sam', 'Leo']).join('\n'); await shot('setup'); $('#party-start-btn').click();
+      const who = ['mia', 'sam', 'leo'];
+      for (let i = 0; i < 3; i++) {
+        await until(() => shown('#party-go-btn'), 15000, 'turn ' + i); eye.who = who[i]; await sleep(500); if (i === 1) await shot('turn'); $('#party-go-btn').click(); await sleep(400);
+        if (shown('#skin-pick-screen')) { if (S.skin) $(`#skin-pick-screen [data-skin="${S.skin}"]`)?.click(); await sleep(400); $('#skin-pick-play').click(); }
+        await calibrate(); autopop(); const goal = [9, 14, 6][i]; await until(() => !window.__lab.balloon || window.__lab.balloon.over || window.__lab.balloon.score >= goal, 60000, 'pops');
+        if (i === 1) await shot('play', 1200); popping = false; await over(60000); say('turn ' + i, $('#final-score-val').innerText); await sleep(900); if (i === 1) await shot('turn-over');
+        if (S.kill && i === 1) { say('saved party', localStorage.getItem('blink_party')); return; }
+        $('#party-next-btn').click(); await sleep(700);
+      }
+      await shot('standings'); say('standings', $('#party-standings').innerText.replace(/\s+/g, ' '));
+      eye.who = 'sam'; eye.other = 'mia'; eye.two = true; $('#party-go-btn').click(); await sleep(400); if (shown('#skin-pick-screen')) $('#skin-pick-play').click();
+      await until(() => window.__lab.state === 'VERSUS', 45000, 'final starts, status: ' + $('#calibration-status').innerText); await sleep(3500); await shot('final', 1500); await shot('final2', 1500);
+      eye.open2 = 0; await sleep(450); eye.open2 = 1; await sleep(3500); await shot('after-final'); if (shown('#party-next-btn')) { $('#party-next-btn').click(); await sleep(1500); } await shot('champion'); say('champion', $('#party-title').innerText + ' ' + $('#party-message').innerText);
+    },
+    async resume() { await sleep(1800); say('offered', shown('#party-resume')); await shot('offer'); $('#party-resume-btn').click(); await sleep(1000); say('standings', $('#party-standings').innerText.replace(/\s+/g, ' ')); await shot('resumed'); },
+    async moregames() { await sleep(1200); await begin('[data-mode="OLYMPICS"]', null).catch(() => {}); },
+    async beat() { await sleep(1200); $('[data-mode="OLYMPICS"]').click(); await sleep(600); await shot('list'); await begin(`#olympics-options [data-mode="${S.game || 'BEAT'}"]`, S.skin); for (let i = 1; i <= (S.burst || 5); i++) { await sleep(1500); await shot('play' + i, 900); } },
+    async seed() { localStorage.setItem('blink_best_BALLOON', '31'); localStorage.setItem('blink_best_CLASSIC', '12.5'); localStorage.setItem('blink_skin', 'CHRISTMAS'); localStorage.setItem('blink_lb_BALLOON', JSON.stringify([{ name: 'Dad', score: 31, date: Date.now() }])); await sleep(3000); say('seeded, script', [...document.scripts].map(s => s.src.split('/').pop()).join(' ')); await shot('old-home'); },
+    async upgraded() { await sleep(2500); say('kept', { best: localStorage.getItem('blink_best_BALLOON'), stare: localStorage.getItem('blink_best_CLASSIC'), board: localStorage.getItem('blink_lb_BALLOON'), daily: !!$('[data-mode="DAILY_POP"]') }); await shot('home'); $('#scoreboard-btn').click(); await sleep(700); await shot('scoreboard'); },
+    async text() { await sleep(2000); say('font', { root: document.documentElement.style.fontSize || 'default', overflow: document.documentElement.scrollWidth - innerWidth }); await shot('home'); $('[data-mode="PARTY"]').click(); await sleep(600); await shot('party'); say('party overflow', document.documentElement.scrollWidth - innerWidth); $('#party-back-btn').click(); await sleep(700); await begin('[data-mode="BALLOON"]', 'CHRISTMAS'); await sleep(2500); await shot('play', 1200); await over(40000); await sleep(1500); await shot('results'); $('#share-open-btn').click(); await sleep(800); await shot('share'); },
+  };
+  async function media() {
+    if (S.media === false) return;
+    await until(() => shown('#quick-share') && !$('#quick-share-btn').disabled, 20000, 'photo').catch(() => {});
+    await until(() => $('#clip-preview').src, 30000, 'clip').then(() => say('clip', $('#clip-preview').src.slice(0, 5) + ' ' + $('#quick-share-btn').innerText)).catch(e => say('clip', e.message));
+    $('#share-open-btn').click(); await sleep(900); await shot('share-options');
+    const pick = S.share || 'selfie'; const btn = { selfie: '#selfie-btn', clip: '#clip-btn', card: '#share-card-btn', text: '#share-btn' }[pick]; say('sharing', pick + ' ' + $(btn).innerText); $(btn).click(); await sleep(4500); await shot('share-sheet-' + pick); say('button after', $(btn).innerText);
+  }
+  addEventListener('load', async () => {
+    try { await sleep(300); await until(() => window.__lab, 15000, 'game code'); say('start', S); await runs[S.run || S.name](); say('finished', 'ok'); }
+    catch (e) { say('FAILED', `${e.message} state=${window.__lab?.state} status=${$('#calibration-status')?.innerText} face=${$('#face-status-text')?.innerText}`); await shot('failed'); }
+    say('errors', errors); console.log('LABDONE');
+  });
+})();
