@@ -83,7 +83,8 @@ const T = {
     const times = [], ends = [];
     await page.locator('[data-mode="CLASSIC"]').click();
     await page.locator('#skin-pick-play').waitFor({ state: 'visible', timeout: 20000 });
-    await page.locator('#skin-pick-play').click();
+    const clear = () => page.evaluate(() => { document.querySelector('#calibration-status').innerText = ''; });
+    await clear(); await page.locator('#skin-pick-play').click();
     for (let i = 0; i < 8; i++) {
       const t0 = Date.now();
       const seen = await page.waitForFunction(() => { const t = document.querySelector('#calibration-status').innerText; return /EYES FOUND|NOT FOUND|LOOK FORWARD/.test(t) ? t : null; }, null, { timeout: 25000, polling: 30 }).then(h => h.jsonValue()).catch(() => 'never');
@@ -91,7 +92,7 @@ const T = {
       const over = await page.locator('#game-over-screen').waitFor({ state: 'visible', timeout: 30000 }).then(() => true).catch(() => false);
       ends.push(over ? await page.locator('#final-score-val').innerText() : `none (${seen}; ${await page.locator('#camera-error').innerText().catch(() => '')})`);
       if (!over) { await page.goto(s.url); break; }
-      await sleep(700); if (i < 7) await page.locator('#restart-btn').click();
+      await sleep(700); if (i < 7) { await clear(); await page.locator('#restart-btn').click(); }
     }
     const n = await page.evaluate(() => ({ w: window.wasmCount, gl: window.glCount, heap: Math.round((performance.memory?.usedJSHeapSize || 0) / 1048576) }));
     out('real tracker, tap to first face reading (ms)', times); out('real tracker, rounds ended by a drawn blink at', ends);
@@ -146,9 +147,14 @@ const T = {
     for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 900 }]]) {
       const c = await b.newContext({ viewport: vp, serviceWorkers: 'block', hasTouch: name === 'phone' }), page = await c.newPage(); await stub(page); page.on('dialog', d => d.accept());
       await page.goto(s.url); await sleep(900); await shot(page, `${tag}-${name}-home`, { fullPage: name === 'phone' });
-      await startSolo(page, 'BALLOON'); let n = 0; const until = Date.now() + 8000; while (Date.now() < until) { await blink(page, 140); await sleep(330); if (++n === 12) await shot(page, `${tag}-${name}-balloon`); }
+      await startSolo(page, 'BALLOON'); await sleep(3300); await shot(page, `${tag}-${name}-balloon`); const until = Date.now() + 5000; while (Date.now() < until) { await blink(page, 140); await sleep(330); }
       await set(page, { testFaces: 0 }); await page.locator('#game-over-screen').waitFor({ state: 'visible', timeout: 25000 }); await sleep(6500); await shot(page, `${tag}-${name}-results`, { fullPage: name === 'phone' }); await set(page, { testFaces: 1 });
-      if (name === 'phone') { await page.locator('#menu-btn').click(); await sleep(600); await page.locator('[data-mode="PARTY"]').click(); await sleep(300); await shot(page, `${tag}-phone-party-setup`); await page.goto(s.url); await sleep(500); await page.locator('[data-mode="BALLOON"]').click(); await page.locator('#skin-pick-play').waitFor({ state: 'visible' }); await sleep(500); await shot(page, `${tag}-phone-pick`); }
+      if (name === 'phone') { await page.locator('#menu-btn').click(); await sleep(600); await page.locator('[data-mode="PARTY"]').click(); await sleep(300); await shot(page, `${tag}-phone-party-setup`); await page.goto(s.url); await sleep(500); await page.locator('[data-mode="BALLOON"]').click(); await page.locator('#skin-pick-play').waitFor({ state: 'visible' }); await sleep(500); await shot(page, `${tag}-phone-pick`);
+        await page.locator('#skin-pick-play').click(); await page.locator('#calibration-screen').waitFor({ state: 'visible' }).catch(() => {}); await sleep(250); await shot(page, `${tag}-phone-calibrate`);
+        await page.goto(s.url); await sleep(500); await page.locator('[data-mode="PARTY"]').click(); await page.locator('#party-names').fill('Ana\nBen'); await page.locator('#party-start-btn').click(); await sleep(400); await shot(page, `${tag}-phone-party-turn`);
+        await page.locator('#party-go-btn').click(); await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 20000 }); await sleep(3000); await shot(page, `${tag}-phone-party-balloon`);
+        await page.goto(s.url); await sleep(500); await page.evaluate(() => { document.documentElement.style.fontSize = '130%'; }); await sleep(200); await shot(page, `${tag}-phone-bigtext-home`, { fullPage: true }); }
+      else { await page.setViewportSize({ width: 1024, height: 768 }); await page.goto(s.url); await sleep(600); await shot(page, `${tag}-tablet-home`); }
       await c.close();
     }
     await b.close(); await s.close();
