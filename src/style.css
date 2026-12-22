@@ -1197,7 +1197,7 @@ body.skin-party { --neon-cyan: #ffd23f; --neon-pink: #ff5fd2; --glass-bg: rgba(2
    with color (hover with a mouse, or the brief fill while a finger presses it). */
 .btn-sub { color: #c4c4c4; }
 .neon-btn:active { background: var(--neon-cyan); color: black; }
-.neon-btn:active .btn-sub, .neon-btn:focus-visible .btn-sub { color: #111; }
+.neon-btn:active .btn-sub { color: #111; }
 @media (hover: hover) { .neon-btn:hover .btn-sub { color: #111; } }
 
 /* ---------- Readability over the camera (playtest, Nov 2026) ----------
