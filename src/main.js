@@ -851,15 +851,15 @@ const inference = createSerializedInference(async (image, session) => {
     try {
         await tracker.send(image, refined);
         noteTrackerTime(performance.now() - sentAt, refined);
-    } catch (error) {
-        if (tracker.broken && session === cameraSession) trackerFailed();
-        throw error;
     } finally {
         resultSession = null;
+        if (tracker.broken && session === cameraSession) trackerFailed();
     }
 });
 const TRACKER_FAILED = "The eye tracker stopped working. Tap Restart camera. If it keeps happening, close other apps first.";
 function trackerFailed() {
+    // The round is already over: its results stay, only the camera stops.
+    if (gameState === 'GAME_OVER') { stopCameraAndDetection(); return; }
     if (party) { returnToParty(); partyMessage.textContent = `${TRACKER_FAILED.replace(' Tap Restart camera.', '')} The scores so far are safe.`; return; }
     showMenu();
     showCameraProblem(TRACKER_FAILED, { restart: true });

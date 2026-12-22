@@ -131,7 +131,7 @@ export function createFaceLock({ switchRatio = 1.4, holdMs = 700 } = {}) {
             const top = seen.find(item => item.face === biggest) || seen[0];
             let chosen = top;
             if (last && now - last.at < holdMs) {
-                const near = seen.filter(item => Math.hypot(item.x - last.x, item.y - last.y) < last.width * 0.75)
+                const near = seen.filter(item => Math.hypot(item.x - last.x, item.y - last.y) < Math.max(last.width * 0.75, 0.08))
                     .sort((a, b) => Math.hypot(a.x - last.x, a.y - last.y) - Math.hypot(b.x - last.x, b.y - last.y))[0];
                 if (near) chosen = top.width > near.width * switchRatio ? top : near;
                 else return undefined; // the player just left the picture: don't score a bystander

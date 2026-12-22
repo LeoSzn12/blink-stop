@@ -955,3 +955,17 @@ test('Pass the Phone: a Balloon Pop turn ends at a minute, with its pops counted
   assert.equal(h.debug.getState(), 'GAME_OVER');
   assert.equal(h.el('final-score-val').innerText, '1');
 });
+
+test('a tracker that keeps failing explains itself, and never wipes finished results', async () => {
+  const fail = async h => { h.muteEngine(true); for (let i = 0; i < 40 && h.el('input_video').srcObject; i++) { h.setClock(5000 + i * 40); h.tickInference(); if (h.pendingSend()) h.deliver(); await h.settle(); } };
+  const h = harness();
+  h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
+  await fail(h);
+  assert.equal(h.debug.getState(), 'MENU');
+  assert.match(h.el('camera-error').textContent, /eye tracker stopped working/i);
+  const done = harness();
+  await playing(done);
+  done.debug.endGame('BLINK');
+  await fail(done);
+  assert.equal(done.debug.getState(), 'GAME_OVER');
+});
