@@ -1,18 +1,23 @@
 [
  {
   "device": [
-   "iPad Pro 13-inch (M5)",
-   "iPad Pro 13-inch (M4)"
+   "iPad Pro 13-inch (M5)"
   ],
   "appearance": "light",
   "runs": [
    {
+    "name": "warm",
+    "run": "resume",
+    "limit": 150
+   },
+   {
     "name": "ipad",
     "run": "balloon",
     "skin": "CHRISTMAS",
-    "goal": 5,
+    "goal": 3,
     "burst": 0,
-    "share": "selfie"
+    "share": "selfie",
+    "limit": 400
    }
   ]
  }

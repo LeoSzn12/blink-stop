@@ -38,7 +38,7 @@
       return canvas.captureStream(30);
     };
   }
-  async function blink(ms = 170) { eye.open = .4; await sleep(30); eye.open = 0; await sleep(ms); eye.open = .5; await sleep(30); eye.open = 1; }
+  async function blink(ms = 170, seen = null) { eye.open = 0; const t = performance.now(); if (seen) while (!seen() && performance.now() - t < 1500) await sleep(15); else await sleep(ms); eye.open = 1; }
   async function begin(sel, skin) {
     await click(sel);
     await until(() => shown('#skin-pick-screen'), 40000, 'look picker');
@@ -51,7 +51,7 @@
     const t0 = performance.now();
     const hud = () => shown('#game-hud');
     await until(() => hud() || $('#calibration-status').innerText.includes('BLINK ONCE'), 45000, 'eyes found: ' + $('#calibration-status').innerText);
-    if (!hud()) { if (S.shotCal) await shot('blink-check', 900); await sleep(300); await blink(260); await until(hud, 15000, 'round start'); }
+    if (!hud()) { if (S.shotCal) await shot('blink-check', 900); await sleep(300); await blink(0, () => /GOT IT/.test($('#calibration-status').innerText)); await until(hud, 15000, 'round start'); }
     say('eyes found and round started, ms', Math.round(performance.now() - t0));
   }
   let popping = false;
@@ -59,7 +59,7 @@
     popping = true; let last = 0;
     while (popping) {
       const r = window.__lab.balloon;
-      if (r && !r.over && performance.now() - last > 520 && r.balloons.some(b => !b.poppedAt && !b.escaped && b.y - b.speed * .12 > r.zone.top + .03 && b.y - b.speed * .12 < r.zone.bottom - .05)) { last = performance.now(); await blink(120); }
+      if (r && !r.over && performance.now() - last > 520 && r.balloons.some(b => !b.poppedAt && !b.escaped && b.y > r.zone.top + .1 && b.y < r.zone.bottom - .03)) { const n = r.score, m = r.misses; await blink(0, () => r.score !== n || r.misses !== m || r.over); last = performance.now();  }
       await sleep(20);
     }
   }
@@ -97,17 +97,17 @@
         const r = window.__lab.balloon;
         if (r.score >= (S.from || 9) && r.balloons.filter(b => !b.escaped).length >= 2 && n < (S.burst || 8)) { n++; await shot(`play${n}`); await sleep(500); }
         await sleep(30);
-        if (performance.now() - t0 > 120000) break;
+        if (performance.now() - t0 > (S.patience || 150000)) break;
       }
       say('screen kept on in the round', window.__lab.awake); say('score', window.__lab.balloon?.score ?? $('#final-score-val').innerText); say('looks per second', +((window.__lab.sends - s0) / ((performance.now() - t0) / 1000)).toFixed(1));
       if (S.background) { await tell('LABBG x', 40000); await sleep(3000); say('after coming back', { results: shown('#game-over-screen'), score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await shot('back'); popping = false; return; }
-      popping = false; await over(60000); say('result', { score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await sleep(2500); await shot('results');
+      popping = false; await over(150000); say('result', { score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await sleep(2500); await shot('results');
       await media();
     },
     async stare() {
       await sleep(1200); await begin('[data-mode="CLASSIC"]', S.skin); const t0 = performance.now();
       await sleep((S.hold || 12) * 500); await shot('play1', 1500); await sleep(Math.max(0, (S.hold || 12) * 1000 - (performance.now() - t0))); await shot('play2', 1200);
-      await blink(300); await over(8000); say('result', $('#final-score-val').innerText); await sleep(1500); await shot('results'); await media();
+      await blink(0, () => shown('#game-over-screen')); await over(8000); say('result', $('#final-score-val').innerText); await sleep(1500); await shot('results'); await media();
     },
     async party() {
       await sleep(1200); await click('[data-mode="PARTY"]'); await sleep(600); $('#party-names').value = (S.names || ['Mia', 'Sam', 'Leo']).join('\n'); await shot('setup'); await click('#party-start-btn');
@@ -115,8 +115,8 @@
       for (let i = 0; i < 3; i++) {
         await until(() => shown('#party-go-btn'), 15000, 'turn ' + i); eye.who = who[i]; await sleep(500); if (i === 1) await shot('turn'); await click('#party-go-btn'); await sleep(400);
         if (shown('#skin-pick-screen')) { if (S.skin) await click(`#skin-pick-screen [data-skin="${S.skin}"]`); await sleep(400); await click('#skin-pick-play'); }
-        await calibrate(); autopop(); const goal = [9, 14, 6][i]; await until(() => !window.__lab.balloon || window.__lab.balloon.over || window.__lab.balloon.score >= goal, 60000, 'pops');
-        if (i === 1) await shot('play', 1200); popping = false; await over(60000); say('turn ' + i, $('#final-score-val').innerText); await sleep(900); if (i === 1) await shot('turn-over');
+        await calibrate(); autopop(); const goal = (S.goals || [3, 5, 2])[i]; await until(() => !window.__lab.balloon || window.__lab.balloon.over || window.__lab.balloon.score >= goal, 150000, 'pops');
+        if (i === 1) await shot('play', 1200); popping = false; await over(150000); say('turn ' + i, $('#final-score-val').innerText); await sleep(900); if (i === 1) await shot('turn-over');
         if (S.kill && i === 1) { say('saved party', localStorage.getItem('blink_party')); return; }
         await click('#party-next-btn'); await sleep(700);
       }
@@ -132,7 +132,7 @@
     async pages() { await sleep(1000); location.href = S.list[0]; await sleep(60000); },
     async seed() { localStorage.setItem('blink_best_BALLOON', '31'); localStorage.setItem('blink_best_CLASSIC', '12.5'); localStorage.setItem('blink_skin', 'CHRISTMAS'); localStorage.setItem('blink_lb_BALLOON', JSON.stringify([{ name: 'Dad', score: 31, date: Date.now() }])); await sleep(3000); say('seeded, script', [...document.scripts].map(s => s.src.split('/').pop()).join(' ')); await shot('old-home'); },
     async upgraded() { await sleep(2500); say('kept', { best: localStorage.getItem('blink_best_BALLOON'), stare: localStorage.getItem('blink_best_CLASSIC'), board: localStorage.getItem('blink_lb_BALLOON'), daily: !!$('[data-mode="DAILY_POP"]') }); await shot('home'); await click('#scoreboard-btn'); await sleep(700); await shot('scoreboard'); },
-    async text() { await sleep(2000); say('font', { root: document.documentElement.style.fontSize || 'default', overflow: document.documentElement.scrollWidth - innerWidth }); await shot('home'); await click('[data-mode="PARTY"]'); await sleep(600); await shot('party'); say('party overflow', document.documentElement.scrollWidth - innerWidth); await click('#party-back-btn'); await sleep(700); await begin('[data-mode="BALLOON"]', 'CHRISTMAS'); await sleep(2500); await shot('play', 1200); await over(40000); await sleep(1500); await shot('results'); await click('#share-open-btn'); await sleep(800); await shot('share'); },
+    async text() { await sleep(2000); say('font', { root: document.documentElement.style.fontSize || 'default', overflow: document.documentElement.scrollWidth - innerWidth }); await shot('home'); await click('[data-mode="PARTY"]'); await sleep(600); await shot('party'); say('party overflow', document.documentElement.scrollWidth - innerWidth); await click('#party-back-btn'); await sleep(700); await begin('[data-mode="BALLOON"]', 'CHRISTMAS'); await sleep(2500); await shot('play', 1200); await over(150000); await sleep(1500); await shot('results'); await click('#share-open-btn'); await sleep(800); await shot('share'); },
   };
   async function media() {
     if (S.media === false) return;

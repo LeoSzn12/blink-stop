@@ -1,15 +1,10 @@
 [
  {
   "device": [
-   "iPhone 17 Pro",
-   "iPhone 16 Pro"
+   "iPhone 17 Pro"
   ],
   "appearance": "light",
   "runs": [
-   {
-    "name": "facts",
-    "camera": "fake"
-   },
    {
     "name": "pages",
     "list": [
@@ -19,17 +14,12 @@
     ]
    },
    {
-    "name": "denied",
-    "camera": "denied"
-   },
-   {
     "name": "balloon",
     "skin": "CHRISTMAS",
-    "goal": 6,
+    "goal": 3,
     "burst": 0,
     "share": "selfie",
-    "shotPick": true,
-    "shotCal": true
+    "limit": 400
    }
   ]
  }

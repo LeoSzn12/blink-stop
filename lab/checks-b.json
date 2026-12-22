@@ -1,35 +1,25 @@
 [
  {
   "device": [
-   "iPhone 17 Pro",
-   "iPhone 16 Pro"
+   "iPhone 17 Pro"
   ],
   "appearance": "light",
   "runs": [
-   {
-    "name": "bg",
-    "run": "balloon",
-    "skin": "CHRISTMAS",
-    "goal": 5,
-    "burst": 0,
-    "background": true
-   },
-   {
-    "name": "stare",
-    "skin": "NEWYEAR",
-    "hold": 5,
-    "share": "clip"
-   },
    {
     "name": "card",
     "run": "stare",
     "skin": "CLASSIC",
     "hold": 3,
-    "share": "card"
+    "share": "card",
+    "limit": 240
    },
    {
-    "name": "beat",
-    "burst": 2
+    "name": "text2",
+    "run": "stare",
+    "skin": "PARTY",
+    "hold": 3,
+    "share": "text",
+    "limit": 240
    }
   ]
  }

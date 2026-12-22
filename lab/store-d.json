@@ -7,6 +7,12 @@
   "appearance": "dark",
   "runs": [
    {
+    "name": "warm",
+    "run": "homeshot",
+    "limit": 150,
+    "width": 420
+   },
+   {
     "width": 0,
     "seed": {
      "blink_line": "0.750",
@@ -19,7 +25,12 @@
     "name": "s-party",
     "run": "party",
     "skin": "PARTY",
-    "limit": 420
+    "limit": 600,
+    "goals": [
+     5,
+     7,
+     3
+    ]
    },
    {
     "width": 0,
@@ -35,7 +46,8 @@
     "run": "stare",
     "who": "sam",
     "skin": "NEWYEAR",
-    "hold": 22
+    "hold": 18,
+    "limit": 600
    },
    {
     "width": 0,
@@ -53,8 +65,11 @@
     "daily": true,
     "who": "leo",
     "skin": "CHRISTMAS",
-    "goal": 19,
-    "burst": 3
+    "goal": 8,
+    "burst": 2,
+    "limit": 600,
+    "patience": 200000,
+    "from": 5
    }
   ]
  }

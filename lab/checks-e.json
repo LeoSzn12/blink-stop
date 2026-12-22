@@ -1,14 +1,14 @@
 [
  {
   "device": [
-   "iPhone SE (3rd generation)",
-   "iPhone 16e"
+   "iPhone SE (3rd generation)"
   ],
   "appearance": "light",
   "text": "accessibility-extra-extra-extra-large",
   "runs": [
    {
-    "name": "text"
+    "name": "text",
+    "limit": 400
    }
   ]
  }

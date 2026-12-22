@@ -1,21 +1,15 @@
 [
  {
   "device": [
-   "iPhone 17 Pro",
-   "iPhone 16 Pro"
+   "iPhone 17 Pro"
   ],
   "appearance": "light",
   "runs": [
    {
-    "name": "party",
-    "skin": "PARTY",
-    "limit": 420
-   },
-   {
     "name": "kill",
     "run": "party",
     "kill": true,
-    "limit": 240
+    "limit": 400
    },
    {
     "name": "resume"

@@ -20,9 +20,11 @@
     "run": "balloon",
     "who": "mia",
     "skin": "CHRISTMAS",
-    "goal": 34,
-    "burst": 14,
-    "from": 11
+    "goal": 17,
+    "burst": 9,
+    "from": 8,
+    "limit": 600,
+    "patience": 330000
    },
    {
     "width": 0,
@@ -37,7 +39,8 @@
     "dy": 10,
     "media": false,
     "name": "s-home",
-    "run": "homeshot"
+    "run": "homeshot",
+    "limit": 600
    }
   ]
  }
