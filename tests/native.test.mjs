@@ -31,3 +31,17 @@ test('Android declares camera permission and iOS explains camera use', () => {
     assert.match(ios, /NSCameraUsageDescription/);
     assert.match(android, /android:allowBackup="false"/);
 });
+
+test('the iPhone app stays upright, keeps light status bar text, and both build settings carry one version', () => {
+    const plist = readFileSync(new URL('../ios/App/App/Info.plist', import.meta.url), 'utf8');
+    const list = key => [...plist.split(`<key>${key}</key>`)[1].split('</array>')[0].matchAll(/<string>([^<]+)<\/string>/g)].map(m => m[1]);
+    // Turning the phone while passing it used to squeeze the game and stretch the camera picture.
+    assert.deepEqual(list('UISupportedInterfaceOrientations'), ['UIInterfaceOrientationPortrait']);
+    // iPad multitasking needs all four.
+    assert.equal(list('UISupportedInterfaceOrientations~ipad').length, 4);
+    assert.match(plist, /<key>UIUserInterfaceStyle<\/key>\s*<string>Dark<\/string>/);
+    const versions = [...readFileSync(new URL('../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8')
+        .matchAll(/MARKETING_VERSION = ([\d.]+);/g)].map(m => m[1]);
+    assert.equal(versions.length, 2);
+    assert.equal(new Set(versions).size, 1);
+});
