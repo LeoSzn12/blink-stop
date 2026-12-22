@@ -1630,3 +1630,11 @@ summary:focus-visible, .share-sheet :focus-visible { outline: 3px solid #fff; ou
 .effects-toggles .neon-btn-small { flex: 1 1 0; min-width: 0; margin: .25rem 0 .5rem; padding: .4rem .3rem; font-size: .85rem; text-transform: none; }
 #party-options .party-game-choice label { display: flex; margin: 0; }
 #party-options .party-game-choice input { flex: none; margin: 0; }
+
+/* The game's name stays on one line; its note wraps beside it. */
+.choice-name { white-space: nowrap; }
+.quick-share .neon-btn, #quick-share-btn { font-size: clamp(1rem, 4.6vw, 1.35rem); letter-spacing: .02em; }
+/* A computer already shows the QR panel, so the app banner would say it twice. */
+@media (min-width: 1080px) { #app-banner { display: none !important; } }
+/* Never scrollable, not even by a script or a focused button (see updateHomeFab). */
+@supports (overflow: clip) { .video-wrapper { overflow: clip; } }

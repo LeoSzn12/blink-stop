@@ -95,6 +95,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         await page.locator('#game-over-screen').waitFor({ state: 'visible' });
         console.log('Prototype: 30-second win');
         assert.equal(await page.locator('#final-score-val').innerText(), '30.00s');
+        await page.waitForFunction(() => document.querySelector('#selfie-preview').naturalWidth > 0); // drawn just after the result shows
         // Framed holiday photo is shared as a JPEG file where the browser can share files.
         assert.equal(await page.locator('#selfie-preview').evaluate(img => [img.naturalWidth, img.naturalHeight].join('x')), '1080x1350');
         // Every way to share lives behind one Share button.

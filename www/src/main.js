@@ -733,7 +733,14 @@ function warmEyeTracking() {
         .then(() => {
             // This engine is the one the rounds use, so its start-up time is spent here, once.
             const mesh = tracker.use(!liteTracker);
-            return typeof mesh.initialize === 'function' ? mesh.initialize() : undefined;
+            if (typeof mesh.initialize !== 'function') return;
+            // One blank picture now makes it load its models here too, not at the first countdown.
+            return Promise.resolve(mesh.initialize()).then(() => {
+                const blank = document.createElement('canvas');
+                blank.width = 64; blank.height = 48;
+                blank.getContext('2d').fillRect(0, 0, 64, 48);
+                return mesh.send({ image: blank });
+            });
         })
         .then(() => {
             eyeTrackingReady = true;
@@ -966,7 +973,7 @@ function startDetectionLoop(session) {
         if (quiet > 600 && now - freezeCheckedAt >= 200) {
             freezeCheckedAt = now;
             const track = videoElement.srcObject?.getVideoTracks?.()[0];
-            cameraFrozen = freezeCheck.frozen(quiet, smallPicture, !!track?.muted);
+            cameraFrozen = freezeCheck.frozen(quiet, smallPicture, !!track?.muted || !videoElement.videoWidth);
         } else if (quiet <= 600) cameraFrozen = false;
         if (!cameraFrozen) sendFrame(session);
     }, 33);
@@ -1169,6 +1176,10 @@ function updateHomeFab() {
     const playing = hudUp || !enduranceScreen.classList.contains('hidden');
     if (playing && !document.body.classList.contains('in-game')) { try { window.scrollTo?.(0, 0); } catch { /* not scrollable */ } }
     document.body.classList.toggle('in-game', playing);
+    // On a wide screen the camera box itself could stay scrolled from the screen before, which
+    // pushed Home and the score off the top.
+    const cameraBox = document.querySelector('.video-wrapper');
+    if (playing && cameraBox?.scrollTop) cameraBox.scrollTop = 0;
     document.body.classList.toggle('home-fab-on', show);
     document.body.classList.toggle('menu-sub', onMenu && !atHome);
 }
