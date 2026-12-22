@@ -49,6 +49,13 @@ async function startSolo(page, mode = 'BALLOON') {
   await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 20000 });
 }
 const T = {
+  async freeze() {
+    const s = await serve(), b = await launch(null), c = await b.newContext({ ...phone, serviceWorkers: 'block' }), page = await c.newPage(); await stub(page); page.on('console', m => out('console', m.text().slice(0, 200))); page.on('pageerror', e => out('err', e.message));
+    await page.goto(s.url); await sleep(600); await startSolo(page, 'CLASSIC'); await sleep(1200);
+    await page.evaluate(() => { const v = document.querySelector('.input_video'); window.vfc = 0; const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480; cv.getContext('2d').fillRect(0, 0, 9, 9); const st = cv.captureStream(0); v.srcObject = st; v.play(); setTimeout(() => { cv.getContext('2d').fillRect(9, 9, 50, 50); st.getVideoTracks()[0].requestFrame(); }, 150); const f = () => { window.vfc++; v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); window.keep = [cv, st]; });
+    for (let i = 0; i < 12; i++) { await sleep(500); out('freeze', await page.evaluate(() => { const v = document.querySelector('.input_video'); const c = document.createElement('canvas'); c.width = 32; c.height = 24; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 32, 24); let h = 0; for (const n of x.getImageData(0, 0, 32, 24).data) h = (h * 31 + n) | 0; return { w: v.videoWidth, rs: v.readyState, paused: v.paused, sends: window.testSends, vfc: window.vfc, h, back: !document.querySelector('#come-back').classList.contains('hidden'), score: document.querySelector('#score').innerText, screens: [...document.querySelectorAll('.screen')].filter(s => !s.classList.contains('hidden')).map(s => s.id).join() }; })); }
+    await b.close(); await s.close();
+  },
   async load() {
     for (const [label, net] of [['4g', { latency: 85, down: 9e6 / 8, up: 4e6 / 8 }], ['weak', { latency: 300, down: 1.6e6 / 8, up: 7.5e5 / 8 }]]) {
       const s = await serve(), b = await launch(null), c = await b.newContext(phone), page = await c.newPage();
