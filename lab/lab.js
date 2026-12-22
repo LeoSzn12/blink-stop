@@ -27,7 +27,7 @@
       const ctx = canvas.getContext('2d'), side = document.createElement('canvas'); side.width = canvas.width / 2; side.height = canvas.height; const sctx = side.getContext('2d');
       const paint = () => {
         const t = performance.now() / 1000, W = canvas.width, H = canvas.height, o = { t, smile: eye.smile, dx: eye.dx + Math.sin(t) * 2, dy: eye.dy + Math.sin(t * 1.4) * 1.5 };
-        if (eye.two) { labFace.drawFace(ctx, W, H, { ...o, who: eye.who, scale: .6, dx: -115 / .6, open: eye.open }); labFace.drawFace(sctx, W / 2, H, { ...o, who: eye.other || 'sam', scale: 1.2, dx: 0, open: eye.open2 ?? 1 }); ctx.drawImage(side, W / 2, 0); }
+        if (eye.two) { labFace.drawFace(ctx, W, H, { ...o, who: eye.who, scale: .6, dx: (S.close ? -76 : -115) / .6, open: eye.open }); labFace.drawFace(sctx, W / 2, H, { ...o, who: eye.other || 'sam', scale: 1.2, dx: S.close ? -74 : 0, open: eye.open2 ?? 1 }); ctx.drawImage(side, W / 2, 0); }
         else labFace.drawFace(ctx, W, H, { ...o, who: eye.who, open: eye.open, scale: eye.scale });
       };
       paint(); setInterval(paint, 33);
@@ -95,7 +95,7 @@
       const goal = S.goal || 24; let n = 0; const t0 = performance.now(), s0 = window.__lab.sends;
       while (window.__lab.balloon && !window.__lab.balloon.over && window.__lab.balloon.score < goal) {
         const r = window.__lab.balloon;
-        if (r.score >= (S.from || 9) && r.balloons.filter(b => !b.escaped).length >= 2 && n < (S.burst || 8)) { n++; await shot(`play${n}`); await sleep(500); }
+        if (r.score >= (S.from || 9) && (r.balloons.filter(b => !b.escaped).length >= 2 || Math.random() < .15) && n < (S.burst || 8)) { n++; await shot(`play${n}`); await sleep(500); }
         await sleep(30);
         if (performance.now() - t0 > (S.patience || 150000)) break;
       }
