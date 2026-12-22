@@ -390,13 +390,13 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             const seen = new Set();
             const until = Date.now() + 120000;
             while (Date.now() < until && !(await visible('#game-over-screen'))) {
-                const now = await page.evaluate(() => window.blinkRushState?.());
+                const now = await page.evaluate(() => window.blinkGameState?.());
                 if (!now) break;
                 if (now.number >= games) return seen;
                 if (now.phase === 'SHOW' && !seen.has(`show-${now.kind}`)) { seen.add(`show-${now.kind}`); if (names.show) { await sleep(250); await shot(`${names.show}-${now.kind.toLowerCase()}-1-prompt`); } }
                 if (now.phase === 'PLAY') {
                     if (!seen.has(now.kind)) { seen.add(now.kind); if (names.show) await shot(`${names.show}-${now.kind.toLowerCase()}-2-play`); }
-                    if (now.kind !== 'STARE' && now.good && now.t > 0.45) { await blink(110); if (names.show && !seen.has(`won-${now.kind}`)) { seen.add(`won-${now.kind}`); await shot(`${names.show}-${now.kind.toLowerCase()}-3-after`); } }
+                    if (now.kind !== 'STARE' && now.good && now.t > 0.45) { await blink(200); if (names.show && !seen.has(`won-${now.kind}`)) { seen.add(`won-${now.kind}`); await shot(`${names.show}-${now.kind.toLowerCase()}-3-after`); } }
                 }
                 await sleep(15);
             }
@@ -442,11 +442,13 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
         });
 
         await step('race-a-friend', async () => {
-            await home();
+            await page.goto('about:blank');
+            await page.goto(`${server.url}#debug`);
+            await sleep(500);
             await page.locator('[data-mode="BALLOON"]').click();
             await pickAndCalibrate('CHRISTMAS', 'race');
             const until = Date.now() + 16000;
-            while (Date.now() < until && !(await visible('#game-over-screen'))) { await blink(120); await sleep(300); }
+            while (Date.now() < until && !(await visible('#game-over-screen'))) { if (await page.evaluate(() => window.blinkGameState?.()?.good)) await blink(200); await sleep(20); }
             await gameOver(60000);
             const first = Number(await page.evaluate(() => document.querySelector('#final-score-val').innerText).then(async () => { await sleep(900); return page.locator('#final-score-val').innerText(); }));
             assert.ok(first > 0, 'the first player popped something');

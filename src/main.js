@@ -1904,11 +1904,13 @@ function updateRushLoop() {
     if (rushRound.over && rushRound.phaseTime(now) >= 700) return endRush(false);
     rushFrameId = requestAnimationFrame(updateRushLoop);
 }
-// With #debug in the address only: what the game is showing, for the automatic play test.
-if (debugTrace) window.blinkRushState = () => {
+// With #debug in the address only: what the game is showing, for the automatic play tests.
+if (debugTrace) window.blinkGameState = () => {
+    const now = clock();
+    if (balloonRound) return { kind: 'BALLOON', phase: 'PLAY', t: 1, good: balloonRound.balloons.some(b => !b.poppedAt && b.y > balloonRound.zone.top + 0.05 && b.y < balloonRound.zone.bottom - 0.05), score: balloonRound.score };
     if (!rushRound) return null;
-    const now = clock(), t = rushRound.phaseTime(now) / 1000, game = rushRound.game;
-    return { number: rushRound.number, phase: rushRound.phase, kind: game.kind, t, good: rushRound.phase === 'PLAY' && game.good(t + 0.05) };
+    const t = rushRound.phaseTime(now) / 1000, game = rushRound.game;
+    return { number: rushRound.number, phase: rushRound.phase, kind: game.kind, t, good: rushRound.phase === 'PLAY' && game.good(t + 0.05), why: rushRound.result?.why, trail: rushTrail(rushRound.log) };
 };
 function drawRushFrame(now) {
     sizeBalloonLayer();
