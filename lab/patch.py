@@ -3,7 +3,7 @@ import shutil, sys
 from pathlib import Path
 www = Path(sys.argv[1])
 (www / 'lab').mkdir(exist_ok=True)
-for f in ('face.js', 'lab.js'): shutil.copy(Path(__file__).parent / f, www / 'lab' / f)
+for f in ('face.js', 'lab.js', 'page.js'): shutil.copy(Path(__file__).parent / f, www / 'lab' / f)
 (www / 'lab/scenario.js').write_text('')
 html = (www / 'index.html').read_text()
 assert '<title>' in html
@@ -13,3 +13,6 @@ main = (www / 'src/main.js').read_text()
 main = main.replace('await tracker.send(image, refined);', 'window.__labSends = (window.__labSends || 0) + 1; await tracker.send(image, refined);')
 main += "\nwindow.__lab = { get state() { return gameState; }, get balloon() { return balloonRound; }, get sends() { return window.__labSends || 0; } };\n"
 (www / 'src/main.js').write_text(main)
+for name in ('privacy', 'support', 'tos', 'how-to-play', 'notices'):
+    page = www / f'{name}.html'; text = page.read_text()
+    page.write_text(text.replace('<title>', '<script src="lab/scenario.js"></script><script src="lab/page.js"></script><title>', 1))

@@ -11,8 +11,12 @@
     "camera": "fake"
    },
    {
-    "name": "realcam",
-    "camera": "real"
+    "name": "pages",
+    "list": [
+     "privacy.html",
+     "support.html",
+     "how-to-play.html"
+    ]
    },
    {
     "name": "denied",
