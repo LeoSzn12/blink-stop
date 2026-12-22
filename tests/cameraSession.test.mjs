@@ -20,9 +20,12 @@ import * as clipModule from '../src/clip.mjs';
 import * as pump from '../src/pump.mjs';
 import * as feedback from '../src/feedback.mjs';
 import * as appBanner from '../src/appBanner.mjs';
+import * as trackerModule from '../src/tracker.mjs';
+import { createWakeLock } from '../src/wakeLock.mjs';
+import { safeStorage } from '../src/localData.mjs';
 
 const source = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').replace(/^import .*;\s*$/gm, '');
-function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { win = {}, extra = {}, nav = {}, blinkTest = false } = {}) {
+function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { win = {}, extra = {}, nav = {}, blinkTest = false, blockStorage = false } = {}) {
   // Most tests start rounds as a returning player whose blink line is already learned.
   const realStorage = storage;
   storage = new Proxy(realStorage, { get: (target, key) => key === 'getItem'
@@ -30,7 +33,7 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
   const els = new Map(), raf = new Map(), timers = new Map(), intervals = new Map(), listeners = new Map();
   let clock = 0, id = 0, lastDelivered, jpegCount = 0, eyeValue = .3, threshold = .22, blinking = false;
   const pending = [], tracks = [], meshes = [], documentEvents = new Map();
-  let permission;
+  let permission, engineMuted = false;
   function stream() {
     const track = { stops: 0, listeners: new Map(), stop() { this.stops++; }, addEventListener(type, fn) { this.listeners.set(type, fn); }, end() { this.listeners.get('ended')?.(); } };
     tracks.push(track);
@@ -39,7 +42,7 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
   function el(key) {
     if (!els.has(key)) {
       const classes = new Set();
-      els.set(key, { style: {}, dataset: {}, value: '', innerText: '', textContent: '', src: '', readyState: 1, paused: false, ended: false, videoWidth: 640, videoHeight: 480,
+      els.set(key, { style: { setProperty() {} }, offsetWidth: 0, dataset: {}, value: '', innerText: '', textContent: '', src: '', readyState: 1, paused: false, ended: false, videoWidth: 640, videoHeight: 480,
         classList: { add(...xs) { xs.forEach(x => classes.add(x)); }, remove(...xs) { xs.forEach(x => classes.delete(x)); }, contains(x) { return classes.has(x); }, toggle(x, force = !classes.has(x)) { if (force) classes.add(x); else classes.delete(x); return force; } },
         addEventListener(type, fn) { listeners.set(`${key}:${type}`, fn); }, appendChild() {}, append() {}, setAttribute() {}, remove() {}, captureStream: () => ({ getTracks: () => [{ stop() {} }] }), removeAttribute(name) { if (name === 'src') this.src = ''; }, focus() {}, querySelector: () => el('digital-text-sm'), getContext: () => canvas,
         play: async () => {}, getTracks: () => [{ stop() {} }], toDataURL: () => { jpegCount++; return 'data:image/jpeg;base64,abc'; },
@@ -48,13 +51,14 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
     return els.get(key);
   }
   // Any 2D context call is a no-op that returns the context (gradients included).
-  const canvas = new Proxy({}, { get: (target, key) => key in target ? target[key] : () => canvas, set: (target, key, value) => { target[key] = value; return true; } });
+  let pictures = 0, frozenPicture = false;
+  const canvas = new Proxy({ getImageData: () => ({ data: [frozenPicture ? 0 : ++pictures] }) }, { get: (target, key) => key in target ? target[key] : () => canvas, set: (target, key, value) => { target[key] = value; return true; } });
   const document = { hidden: false, body: el('body'), getElementsByClassName: cls => [el(cls)], getElementById: el,
     querySelector: el, querySelectorAll: () => [], addEventListener(type, fn) { documentEvents.set(type, fn); }, createElement: el };
-  class FaceMesh { constructor() { this.closes = 0; meshes.push(this); } onResults(fn) { this.resultHandler = fn; } setOptions() {} send() { return new Promise(resolve => { const emit = () => this.resultHandler({ image: {}, multiFaceLandmarks: [{}] }); pending.push(() => { lastDelivered = emit; emit(); resolve(); }); }); } close() { this.closes++; } }
+  class FaceMesh { constructor() { this.closes = 0; meshes.push(this); } onResults(fn) { this.resultHandler = fn; } setOptions() {} send() { return new Promise(resolve => { const emit = () => engineMuted || this.resultHandler({ image: {}, multiFaceLandmarks: [{}] }); pending.push(() => { lastDelivered = emit; emit(); resolve(); }); }); } close() { this.closes++; } }
   const context = { document, window: { innerWidth: 500, addEventListener() {}, ...win }, navigator: { clipboard, mediaDevices: { getUserMedia: () => permission || Promise.resolve(stream()) }, ...nav },
     FaceMesh, console: { log() {}, warn: (...a) => process.env.HARNESS_LOG && process.stderr.write(a.join(' ') + '\n'), error() {} }, performance: { now: () => clock }, Date,
-    createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createFaceBaseline, ...daily, ...debugTraceModule, createSerializedInference, createSurpriseRound, createRewardedDemo, ...skins, ...versus, ...party, ...reel, ...balloons, ...flash, ...beat, ...clipModule, ...pump, ...feedback, ...appBanner, formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, PUBLIC_PLAY_URL,
+    createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createFaceBaseline, ...daily, ...debugTraceModule, createSerializedInference, createSurpriseRound, createRewardedDemo, ...skins, ...versus, ...party, ...reel, ...balloons, ...flash, ...beat, ...clipModule, ...pump, ...feedback, ...appBanner, ...trackerModule, createWakeLock, safeStorage, formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, PUBLIC_PLAY_URL,
     checkBlink: () => eyeValue === null ? null : ({ minEar: eyeValue, ear: eyeValue, blinking }), setBlinkThreshold(value) { threshold = value; }, resetBlinkState() {}, setFaceBaseline() {}, location: { hash: '', search: '' }, getBlinkThreshold: () => threshold, getBlinkLine: () => threshold,
     audioManager: { startDrone() {}, stopDrone() {}, playGlitch() {}, playWin() {}, playHeartbeat() {}, playSurprise() {} },
     appendScore() {}, cameraErrorMessage: () => '', graphicsAvailable: () => true, noGraphicsError: () => new Error('no graphics'), NO_GRAPHICS_MESSAGE: '', createGameOverCameraStop: fn => ({ cancel() {}, schedule() {} }), sharePayload() {}, shareClipboardText() {}, createSocialUI: () => ({ reset() {}, render() {} }),
@@ -62,8 +66,9 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
     setInterval: fn => { const n = ++id; intervals.set(n, fn); return n; }, clearInterval: n => intervals.delete(n), setTimeout: fn => { const n = ++id; timers.set(n, fn); return n; }, clearTimeout: n => timers.delete(n),
     Image: class { set src(value) { this._src = value; queueMicrotask(() => this.onload?.()); } get src() { return this._src; } },
     requestAnimationFrame: fn => { const n = ++id; raf.set(n, fn); return n; }, cancelAnimationFrame: n => raf.delete(n), confirm: () => true, ...extra };
-  vm.runInNewContext(source + '\n globalThis.debug = { startGame, showMenu, startCalibration, endGame, startDemoAd, finishDemoAd, updateDemoAd, calibration, inference, Leaderboard, getState: () => gameState, startDaily: () => { dailyRun = true; dailyDay = dateKey(); startGame("BALLOON"); } };', context);
-  return { debug: context.debug, el, setEye: value => { eyeValue = value; }, setBlinking: value => { blinking = value; }, threshold: () => threshold, click: key => listeners.get(`${key}:click`)(), jpegCount: () => jpegCount, tracks, meshes, document, visibility: () => documentEvents.get('visibilitychange')(), deferPermission() { let resolve; permission = new Promise(r => { resolve = r; }); return () => resolve(stream()); }, setClock: n => { clock = n; }, deliver: () => pending.shift()(), lateCallback: () => lastDelivered(), pendingSend: () => pending.length, tickInference() { for (const fn of intervals.values()) fn(); }, async settle() { for (let i = 0; i < 10; i++) await Promise.resolve(); }, async timers() { for (const [n,fn] of [...timers]) { timers.delete(n); fn(); } await this.settle(); }, raf() { for (const [n,fn] of [...raf]) { raf.delete(n); fn(); } }, pendingRaf: () => raf.size };
+  if (blockStorage) Object.defineProperty(context, 'localStorage', { get() { throw new Error('SecurityError'); } });
+  vm.runInNewContext(source + '\n globalThis.debug = { startGame, showMenu, startCalibration, endGame, startDemoAd, finishDemoAd, updateDemoAd, calibration, inference, Leaderboard, getState: () => gameState, balloonRound: () => balloonRound, startDaily: () => { dailyRun = true; dailyDay = dateKey(); startGame("BALLOON"); } };', context);
+  return { debug: context.debug, el, freezePicture: on => { frozenPicture = on; }, muteEngine: on => { engineMuted = on; }, setEye: value => { eyeValue = value; }, setBlinking: value => { blinking = value; }, threshold: () => threshold, click: key => listeners.get(`${key}:click`)(), jpegCount: () => jpegCount, tracks, meshes, document, visibility: () => documentEvents.get('visibilitychange')(), deferPermission() { let resolve; permission = new Promise(r => { resolve = r; }); return () => resolve(stream()); }, setClock: n => { clock = n; }, deliver: () => pending.shift()(), lateCallback: () => lastDelivered(), pendingSend: () => pending.length, tickInference() { for (const fn of intervals.values()) fn(); }, async settle() { for (let i = 0; i < 60; i++) await Promise.resolve(); }, async timers() { for (const [n,fn] of [...timers]) { timers.delete(n); fn(); } await this.settle(); }, raf() { for (const [n,fn] of [...raf]) { raf.delete(n); fn(); } }, pendingRaf: () => raf.size };
 }
 
 test('slow iPhone calibration keeps progress past three seconds and fits the eye baseline', async () => {
@@ -230,17 +235,19 @@ test('menu exit never serializes a selfie frame', () => {
   assert.equal(h.jpegCount(), 0);
   assert.equal(h.el('selfie-preview').src, '');
 });
-test('menu and new round discard the previous transient selfie', () => {
+test('menu and new round discard the previous transient selfie', async () => {
   const h = harness();
   h.debug.endGame('BLINK');
+  assert.equal(h.jpegCount(), 0, 'the photo is made after the result shows, so the blink moment never stutters');
+  await h.timers();
   assert.equal(h.jpegCount(), 1);
   assert.match(h.el('selfie-preview').src, /^data:image\/jpeg/);
   h.debug.showMenu();
   assert.equal(h.el('selfie-preview').src, '');
   assert.equal(h.el('selfie-container').classList.contains('hidden'), true);
   h.debug.endGame('BLINK');
-  h.debug.startGame('CLASSIC');
-  assert.equal(h.el('selfie-preview').src, '');
+  h.debug.startGame('CLASSIC'); await h.timers();
+  assert.equal(h.el('selfie-preview').src, '', 'a photo still waiting to be made is dropped with its round');
 });
 test('late previous-session FaceMesh result must not enter retry calibration', async () => {
   const h = harness();
@@ -255,11 +262,11 @@ test('late previous-session FaceMesh result must not enter retry calibration', a
   assert.equal(h.debug.calibration.values().length, 0);
   await h.settle();
   assert.equal(h.pendingSend(), 0);
+  h.lateCallback();
+  assert.equal(h.debug.calibration.values().length, 0, 'an answer that comes outside a send belongs to no round');
   h.setClock(2000);
   h.tickInference();
   assert.equal(h.pendingSend(), 1, 'old settled send must release the serialized lock');
-  h.lateCallback();
-  assert.equal(h.debug.calibration.values().length, 0, 'old callback must not borrow a newer in-flight send identity');
   h.deliver();
   assert.equal(h.debug.calibration.values().length, 1, 'fresh frame must enter retry calibration');
   await h.settle();
@@ -284,22 +291,27 @@ test('abandoned calibration loop must not run during a new calibration', async (
   h.debug.startCalibration();
   assert.equal(h.pendingRaf(), 1);
 });
-test('menu stop closes idle FaceMesh exactly once', async () => {
+test('one eye-tracking engine serves every round of a visit', async () => {
   const h = harness();
-  h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
-  h.debug.showMenu(); await h.settle();
-  assert.equal(h.meshes[0].closes, 1);
-  h.debug.showMenu(); await h.settle();
-  assert.equal(h.meshes[0].closes, 1);
-});
-test('menu stop defers closing an active FaceMesh until send settles', async () => {
-  const h = harness();
-  h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
-  h.tickInference();
-  h.debug.showMenu(); await h.settle();
+  for (let round = 0; round < 3; round++) {
+    h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
+    h.tickInference(); h.deliver(); await h.settle();
+    h.debug.showMenu(); await h.settle();
+  }
+  assert.equal(h.meshes.length, 1);
   assert.equal(h.meshes[0].closes, 0);
-  h.deliver(); await h.settle();
+});
+test('an engine that stops answering is replaced without ending the round', async () => {
+  const h = harness();
+  h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
+  h.tickInference(); h.deliver(); await h.settle();
+  h.muteEngine(true);
+  for (let i = 0; i < 10; i++) { h.setClock(1000 + i * 200); h.tickInference(); h.deliver(); await h.settle(); }
+  h.muteEngine(false);
+  h.setClock(4000); h.tickInference(); h.deliver(); await h.settle();
+  assert.equal(h.meshes.length, 2);
   assert.equal(h.meshes[0].closes, 1);
+  assert.equal(h.debug.getState(), 'CALIBRATING');
 });
 test('background during pending permission clears loading and retires late stream', async () => {
   const h = harness(), grant = h.deferPermission();
@@ -542,6 +554,7 @@ test('Blink Olympics: Balloon Pop counts blinks as pops, ends on misses and shar
   assert.equal(h.el('final-score-sub').innerText, 'Out of lives');
   assert.equal(h.el('balloon-layer').classList.contains('hidden'), true);
   assert.equal(h.el('lives-display').classList.contains('hidden'), true);
+  await h.timers();
   assert.equal(h.jpegCount(), 1);
 });
 
@@ -640,6 +653,7 @@ test('one tap after a round shares the finished clip as a video file; without a 
   // A lost face makes no clip, but the framed photo is still one tap away.
   h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
   h.debug.endGame('DISQUALIFIED');
+  await h.timers();
   assert.equal(h.el('quick-share').classList.contains('hidden'), false);
   assert.match(h.el('quick-share-btn').innerText, /SHARE YOUR PHOTO$/);
   await h.click('quick-share-btn');
@@ -857,4 +871,87 @@ test('no blink seen in the check: the round starts anyway with the usual line', 
   for (let i = 0; i < 12; i++) { h.setClock(t += 500); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
   assert.equal(h.debug.getState(), 'PLAYING');
   assert.ok(Math.abs(h.threshold() - .3 * .78) < 1e-9);
+});
+
+// Launch review, December 2026: things that used to lose a player's score.
+async function playing(h, mode = 'CLASSIC') {
+  h.debug.startGame(mode); await h.settle(); await h.timers();
+  for (let i = 0; i < 10; i++) { h.setClock(i * 400); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
+}
+// Plays on until a balloon floats into the zone, then blinks.
+async function popOne(h, from) {
+  let t = from;
+  const frame = async () => { h.setClock(t); h.tickInference(); h.deliver(); await h.settle(); h.raf(); t += 100; };
+  const ready = () => h.debug.balloonRound().balloons.some(b => !b.popped && b.y < balloons.POP_ZONE.bottom - .03 && b.y > balloons.POP_ZONE.top + .03);
+  while (!ready() && t < from + 20000) await frame();
+  h.setBlinking(true); await frame(); h.setBlinking(false); await frame();
+  assert.equal(h.debug.balloonRound().score, 1);
+  return t;
+}
+const leave = h => { h.document.hidden = true; h.visibility(); };
+const comeBack = async h => { h.document.hidden = false; h.visibility(); await h.settle(); };
+
+test('switching apps on the results screen keeps the results and lets go of the camera', async () => {
+  const h = harness();
+  await playing(h);
+  h.debug.endGame('BLINK');
+  const score = h.el('final-score-val').innerText;
+  leave(h);
+  assert.equal(h.debug.getState(), 'GAME_OVER');
+  assert.ok(h.tracks[0].stops >= 1);
+  await comeBack(h);
+  assert.equal(h.el('final-score-val').innerText, score);
+  assert.match(h.el('selfie-preview').src, /^data:image/, 'the photo was finished on the way out');
+});
+
+test('a phone call mid-round keeps the balloons already popped; with none popped it goes home', async () => {
+  const h = harness();
+  await playing(h, 'BALLOON');
+  await popOne(h, 4000);
+  leave(h);
+  assert.equal(h.debug.getState(), 'GAME_OVER');
+  assert.equal(h.el('final-score-val').innerText, '1');
+  assert.match(h.el('final-score-sub').innerText, /You left the game/);
+  const empty = harness();
+  await playing(empty, 'BALLOON');
+  leave(empty);
+  assert.equal(empty.debug.getState(), 'MENU');
+});
+
+test('a browser that blocks storage can still play, go home and pass the phone', async () => {
+  const h = harness(undefined, undefined, { blockStorage: true });
+  h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
+  h.debug.endGame('BLINK');
+  h.debug.showMenu();
+  assert.equal(h.debug.getState(), 'MENU');
+  h.el('party-names').value = 'Ana, Ben';
+  h.click('party-start-btn');
+  assert.equal(h.debug.getState(), 'PARTY');
+});
+
+test('a frozen camera is not scored', async () => {
+  const h = harness();
+  h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
+  h.freezePicture(true);
+  for (let t = 1000; t <= 1600; t += 200) { h.setClock(t); h.tickInference(); if (h.pendingSend()) { h.deliver(); await h.settle(); } }
+  h.setClock(2000); h.tickInference();
+  assert.equal(h.pendingSend(), 0, 'the same picture again and again never reaches the tracker');
+  h.freezePicture(false);
+  h.setClock(2300); h.tickInference();
+  assert.equal(h.pendingSend(), 1, 'real pictures count again at once');
+});
+
+test('Pass the Phone: a Balloon Pop turn ends at a minute, with its pops counted', async () => {
+  const h = harness();
+  h.el('party-names').value = 'Ana, Ben';
+  h.document.querySelector('input[name="party-game"]:checked').value = 'BALLOON';
+  h.click('party-start-btn');
+  h.click('party-go-btn'); await h.settle(); await h.timers();
+  for (let i = 0; i < 10; i++) { h.setClock(i * 400); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
+  assert.equal(h.debug.getState(), 'BALLOON');
+  await popOne(h, 4000);
+  h.debug.balloonRound().update = () => []; // nothing gets away in this test
+  for (let t = 10000; t < 66000 && h.debug.getState() === 'BALLOON'; t += 100) { h.setClock(t); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
+  assert.equal(h.debug.getState(), 'GAME_OVER');
+  assert.equal(h.el('final-score-val').innerText, '1');
 });

@@ -10,3 +10,18 @@ export const GAME_KEYS = [
 export function clearStoredGameData(storage) {
     for (const key of GAME_KEYS) storage.removeItem(key);
 }
+
+// Browsers that block cookies throw as soon as a page touches localStorage. The game then
+// keeps scores for this visit only instead of failing (Home and Pass the Phone used to stop).
+export function safeStorage(read = () => globalThis.localStorage) {
+    try {
+        const real = read();
+        if (real) return real;
+    } catch { /* blocked */ }
+    const kept = new Map();
+    return {
+        getItem: key => (kept.has(String(key)) ? kept.get(String(key)) : null),
+        setItem: (key, value) => { kept.set(String(key), String(value)); },
+        removeItem: key => { kept.delete(String(key)); },
+    };
+}

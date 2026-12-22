@@ -7,7 +7,10 @@
     <!-- iPhone Safari: Apple's own "Open in the App Store" banner. Ignored everywhere else. -->
     <meta name="apple-itunes-app" content="app-id=6822026817">
     <title>Blink Stop - Don't Blink Challenge</title>
-    <link rel="stylesheet" href="src/style.css?v=30">
+    <!-- One home address: the plain domain, any forwarding subdomain and the hosting address all count as this one. -->
+    <link rel="canonical" href="https://www.playblinkstop.com/">
+    <meta name="theme-color" content="#050505">
+    <link rel="stylesheet" href="src/style.css?v=31">
 
     <link rel="manifest" href="manifest.json">
 
@@ -18,19 +21,54 @@
     <meta property="og:description"
         content="A family game you play with your eyes. Pop balloons with a blink, pass the phone around the table, and see who can go longest without blinking.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://playblinkstop.com/">
+    <meta property="og:url" content="https://www.playblinkstop.com/">
     <!-- Link preview: Wink Buddy artwork. Absolute URL, so it shows once this is live. -->
-    <meta property="og:image" content="https://playblinkstop.com/icons/og-image.png">
+    <meta property="og:image" content="https://www.playblinkstop.com/icons/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Blink Stop: First to blink loses. A family game you play with your eyes.">
     <meta name="twitter:card" content="summary_large_image">
 
-    <!-- MediaPipe Dependencies -->
-    <script src="vendor/face_mesh/face_mesh.js"></script>
+    <!-- Shows a way out if the game itself never starts (a download that broke halfway). -->
+    <script src="src/boot.js" defer></script>
+    <!-- MediaPipe. main.js starts it (loadTrackerScript), so the menu never waits for it. -->
+    <link rel="preload" as="script" href="vendor/face_mesh/face_mesh.js">
+    <!-- Every part of the game is asked for at once instead of one after another. -->
+    <link rel="modulepreload" href="src/blinkDetection.js">
+    <link rel="modulepreload" href="src/audioManager.js">
+    <link rel="modulepreload" href="src/gameRules.mjs">
+    <link rel="modulepreload" href="src/inference.mjs">
+    <link rel="modulepreload" href="src/leaderboard.mjs">
+    <link rel="modulepreload" href="src/cameraHelp.mjs">
+    <link rel="modulepreload" href="src/roundLifecycle.mjs">
+    <link rel="modulepreload" href="src/share.mjs">
+    <link rel="modulepreload" href="src/surprise.mjs">
+    <link rel="modulepreload" href="src/social.mjs">
+    <link rel="modulepreload" href="src/skins.mjs">
+    <link rel="modulepreload" href="src/versus.mjs">
+    <link rel="modulepreload" href="src/party.mjs">
+    <link rel="modulepreload" href="src/daily.mjs">
+    <link rel="modulepreload" href="src/reel.mjs">
+    <link rel="modulepreload" href="src/balloons.mjs">
+    <link rel="modulepreload" href="src/flash.mjs">
+    <link rel="modulepreload" href="src/beat.mjs">
+    <link rel="modulepreload" href="src/clip.mjs">
+    <link rel="modulepreload" href="src/pump.mjs">
+    <link rel="modulepreload" href="src/feedback.mjs">
+    <link rel="modulepreload" href="src/appBanner.mjs">
+    <link rel="modulepreload" href="src/debugTrace.mjs">
+    <link rel="modulepreload" href="src/tracker.mjs">
+    <link rel="modulepreload" href="src/wakeLock.mjs">
+    <link rel="modulepreload" href="src/localData.mjs">
+    <link rel="modulepreload" href="src/scoreCard.mjs">
+    <link rel="modulepreload" href="src/deviceActions.mjs">
 </head>
 
 <body>
+    <div id="boot-problem" class="boot-problem hidden" role="alert">
+        <p>The game didn't finish loading. Check your connection.</p>
+        <button id="boot-reload" class="neon-btn-small" type="button">Reload</button>
+    </div>
     <div class="container">
         <!-- Video Feed & Canvas Overlay -->
         <div class="video-wrapper">
@@ -61,6 +99,8 @@
                         <div class="camera-problem-actions">
                             <button id="camera-retry-btn" class="neon-btn-small hidden" type="button">Try again</button>
                             <button id="restart-camera-btn" class="neon-btn-small hidden" type="button">Restart camera</button>
+                            <!-- In the iPhone app only, when the camera was refused -->
+                            <a id="camera-settings-btn" class="neon-btn-small hidden" href="app-settings:">Open Settings</a>
                         </div>
                     </section>
 
@@ -80,6 +120,19 @@
                         <button id="party-resume-btn" class="neon-btn party-resume-btn" type="button">RESUME PARTY</button>
                         <button id="party-resume-no" class="neon-btn-small" type="button">No thanks</button>
                     </section>
+
+                    <!-- Computers only: the game is made for a phone, so make getting there one scan. -->
+                    <aside class="desk-panel" aria-label="Play on your phone">
+                        <h2>Best on your phone</h2>
+                        <img src="icons/play-qr.svg" alt="QR code that opens playblinkstop.com" width="190" height="190">
+                        <p>Point your phone's camera here. No app needed.</p>
+                        <ol>
+                            <li><span aria-hidden="true">👀</span> The camera sees your eyes. Nothing leaves your device.</li>
+                            <li><span aria-hidden="true">🎈</span> Blink when a balloon is in the zone to pop it.</li>
+                            <li><span aria-hidden="true">📱</span> Pass the phone. Most pops wins.</li>
+                        </ol>
+                        <p class="desk-or">Got a webcam? You can play right here too.</p>
+                    </aside>
 
                     <p class="camera-promise">Uses your camera to see blinks. Nothing leaves your phone.</p>
                     <p id="eye-tracking-status" class="eye-tracking-status" role="status" aria-live="polite"></p>
@@ -136,6 +189,7 @@
                             <legend>Each turn plays</legend>
                             <label><input type="radio" name="party-game" value="BALLOON" checked> 🎈 Balloon Pop <span class="choice-sub">most popped wins</span></label>
                             <label><input type="radio" name="party-game" value="CLASSIC"> 👁️ Don't Blink <span class="choice-sub">longest stare wins</span></label>
+                            <label><input type="radio" name="party-game" value="DISTRACT"> 😂 Jokes <span class="choice-sub">don't blink while they make you laugh</span></label>
                         </fieldset>
                         <label for="party-names">Players, one per line (2 to 8)</label>
                         <textarea id="party-names" rows="4" maxlength="200" placeholder="Mom&#10;Dad&#10;Priya" spellcheck="false"></textarea>
@@ -187,7 +241,8 @@
                         Ages 13+. Blink normally and stop if uncomfortable.
                     </div>
 
-                    <p class="loading-text" id="loading-msg" style="display:none">INITIALIZING BLINK DETECTION...</p>
+                    <p class="loading-text" id="loading-msg" style="display:none" role="status">STARTING THE CAMERA...</p>
+                    <button id="loading-cancel-btn" class="neon-btn-small loading-cancel hidden" type="button">Cancel</button>
 
 
                 </div>
@@ -229,6 +284,7 @@
                             <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="CLASSIC">Classic</button>
                             <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="THANKSGIVING">🦃 Thanksgiving</button>
                             <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="CHRISTMAS">🎄 Christmas</button>
+                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="NEWYEAR">🎆 New Year</button>
                             <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="PARTY">🎉 Party</button>
                         </div>
                         <p id="skin-greeting" class="skin-greeting" aria-live="polite"></p>
@@ -445,7 +501,7 @@
         <a href="https://apps.apple.com/app/blink-stop/id6822026817" class="footer-link app-store-footer hidden" rel="noopener">Get the iPhone app</a>
     </footer>
 
-    <script type="module" src="src/main.js?v=93"></script>
+    <script type="module" src="src/main.js?v=94"></script>
 </body>
 
 </html>

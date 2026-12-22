@@ -132,7 +132,7 @@ export function createBeatRound({ random = Math.random } = {}) {
 // The lane runs down the middle of the screen to a hit line near the bottom.
 export const HIT_LINE = 0.8;
 const LANE_TOP = 0.22;
-const COLORS = { CLASSIC: '#00f3ff', THANKSGIVING: '#ff9f43', CHRISTMAS: '#ff4d6d', PARTY: '#ff2bd6' };
+const COLORS = { CLASSIC: '#00f3ff', THANKSGIVING: '#ff9f43', CHRISTMAS: '#ff4d6d', NEWYEAR: '#ffd76a', PARTY: '#ff2bd6' };
 
 // pulseAt: when the last beat played. The target ring fills briefly on every beat so the
 // rhythm is visible with the sound off (a muted phone at a loud table). At most about two

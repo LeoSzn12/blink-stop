@@ -22,10 +22,11 @@ export function parseNames(text) {
     return names;
 }
 
-export const PARTY_GAMES = ['BALLOON', 'CLASSIC'];
+export const PARTY_GAMES = ['BALLOON', 'CLASSIC', 'DISTRACT'];
 
 // Everyone takes a solo turn; the top two meet in a head-to-head final.
-// game: what each turn plays. Balloon Pop (popped count) or CLASSIC (longest stare).
+// game: what each turn plays. Balloon Pop (popped count), CLASSIC (longest stare) or
+// DISTRACT (longest stare while the table reads jokes).
 export function createParty(names, { game = 'BALLOON' } = {}, restored = null) {
     if (!Array.isArray(names) || names.length < MIN_PLAYERS) throw new Error(`Add at least ${MIN_PLAYERS} players.`);
     if (names.length > MAX_PLAYERS) throw new Error(`Up to ${MAX_PLAYERS} players.`);
@@ -151,6 +152,12 @@ const DARES = {
         'Give a 10-second speech as Santa.',
         'Jingle like a bell until someone laughs.',
     ],
+    NEWYEAR: [
+        'Do the countdown from 10 in your best announcer voice.',
+        'Make a New Year resolution for the winner. They have to like it.',
+        'Do your best firework, with sound effects.',
+        'Say goodbye to the old year like the end of a sad movie.',
+    ],
     PARTY: [
         'Dance for 10 seconds, no music needed.',
         'Lead the group in a cheer for the winner.',
@@ -179,6 +186,51 @@ const JOKES = {
         'What do you call cheese that isn\'t yours? Nacho cheese.',
         'Why can\'t you trust stairs? They\'re always up to something.',
         'Wink. Wink. Just kidding, don\'t.',
+        'What do you call a bear with no teeth? A gummy bear.',
+        'Why was the math book sad? It had too many problems.',
+        'What do you call a fish with no eyes? A fsh.',
+        'Why did the cookie go to the doctor? It felt crumbly.',
+        'What kind of shoes do ninjas wear? Sneakers.',
+        'What do you get from a pampered cow? Spoiled milk.',
+        'Why can\'t your nose be 12 inches long? Then it would be a foot.',
+        'What did one wall say to the other? Meet you at the corner.',
+        'Why did the banana see a doctor? It wasn\'t peeling well.',
+        'What do you call a dog magician? A labracadabrador.',
+        'How does the ocean say hi? It waves.',
+        'What do you call a pig who knows karate? A pork chop.',
+        'Why did the golfer bring extra socks? In case of a hole in one.',
+        'What is a cat\'s favorite color? Purr-ple.',
+        'Why do bees have sticky hair? They use honeycombs.',
+        'What did the left eye say to the right eye? Something between us smells.',
+        'Which side of a duck has the most feathers? The outside.',
+        'What do you call a snowman in July? A puddle.',
+        'Why was the broom late? It over-swept.',
+        'What do you call an alligator in a vest? An investigator.',
+        'How do you catch a squirrel? Climb a tree and act like a nut.',
+        'What did the zero say to the eight? Nice belt.',
+        'Why did the picture go to jail? It was framed.',
+        'What do lawyers wear to court? Lawsuits.',
+        'Where do sheep get a haircut? The baa-baa shop.',
+        'What do you call a sleepy bull? A bulldozer.',
+        'Why don\'t oysters share? They\'re shellfish.',
+        'What gets wetter the more it dries? A towel.',
+        'I would tell you a pizza joke, but it\'s too cheesy.',
+        'What do clouds wear under their shorts? Thunderpants.',
+        'Quick, what color are your own eyes? No looking.',
+        'Right now your eyelids are thinking about it.',
+        'Whoever is holding the phone: do not make a silly face.',
+        'Is that something in your eye? Nope. Keep going.',
+        'Everyone at the table has to stare back. No smiling.',
+        'Imagine a tiny penguin in a tie walking past.',
+        'What do you call two birds in love? Tweet-hearts.',
+        'Why did the kid bring a ladder to school? To go to high school.',
+        'What do you call a rabbit that tells jokes? A funny bunny.',
+        'What has a face but can\'t blink? A clock. Be the clock.',
+        'What is brown and sticky? A stick.',
+        'Someone, please sneeze as loudly as you can.',
+        'What do you call a very small valentine? A valen-tiny.',
+        'Think of the funniest thing that happened this week. Now don\'t laugh.',
+        'Why did the tomato blush? It saw the salad dressing.',
     ],
     THANKSGIVING: [
         'Why did the turkey join the band? It had the drumsticks.',
@@ -191,6 +243,14 @@ const JOKES = {
         'Why is Santa so good at karate? He has a black belt.',
         'What do elves learn in school? The elf-abet.',
         'What do you call a broke Santa? Saint Nickel-less.',
+    ],
+    NEWYEAR: [
+        'What is a New Year resolution? Something that goes in one year and out the other.',
+        'Why should you stand on your left foot at midnight? To start the year on the right foot.',
+        'What do snowmen like to do on New Year\'s Eve? Chill out.',
+        'I was going to quit all my bad habits, but nobody likes a quitter.',
+        'What did the calendar say at midnight? My days are numbered.',
+        'Blink and you\'ll miss the whole year.',
     ],
     PARTY: [
         'Why did the balloon go to the party? It was invited to pop in.',

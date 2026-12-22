@@ -7,16 +7,14 @@ button.addEventListener('click', async () => {
     button.disabled = true;
     try {
         clearStoredGameData(localStorage);
-        document.body.classList.remove('theme-purple', 'theme-demo', 'skin-thanksgiving', 'skin-christmas', 'skin-party');
+        document.body.classList.remove('theme-purple', 'theme-demo', 'skin-thanksgiving', 'skin-christmas', 'skin-newyear', 'skin-party');
         status.textContent = 'Local scores and theme and skin preferences cleared.';
         if (window.Capacitor?.isNativePlatform?.()) {
             const { Filesystem, Directory } = await import('../vendor/native.js');
-            try {
-                await Promise.all(['blink-stop-selfie.jpg', 'blink-stop-result.png'].map(path => Filesystem.deleteFile({ path, directory: Directory.Cache })));
-            } catch (error) {
-                // Absence is normal; let users know cache removal is not guaranteed.
-                status.textContent += ' To remove any remaining cached export, clear the app data in device settings.';
-            }
+            // The last photo, card and blink clip that were shared from the app. One that was never
+            // made is not there to delete, which is fine.
+            await Promise.allSettled(['blink-stop-selfie.jpg', 'blink-stop-result.png', 'blink-stop-clip.mp4', 'blink-stop-clip.webm']
+                .map(path => Filesystem.deleteFile({ path, directory: Directory.Cache })));
         }
     } catch (error) {
         status.textContent = 'Could not clear all local data. Clear this site or app data in your device settings.';

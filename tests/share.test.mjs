@@ -5,7 +5,7 @@ import { sharePayload, shareClipboardText, challengeCode, parseChallenge, challe
 test('share invitation includes mode and portable challenge and the approved public launch URL', () => {
     const payload = sharePayload({ mode: 'CLASSIC', score: 12.34, elapsed: 12.34 });
     assert.equal(payload.title, 'Blink Stop');
-    assert.match(payload.text, /Endurance: 12\.34s/);
+    assert.match(payload.text, /Don't Blink: 12\.34s/);
     assert.match(payload.text, /Can you beat my time/);
     assert.equal(payload.url, 'https://www.playblinkstop.com/#challenge=BS1-C-0-12340');
     assert.doesNotMatch(JSON.stringify(payload), /vercel\.app|github\.com/);
@@ -59,7 +59,7 @@ test('challenge links carry the skin, open on the score to beat, and brag in the
     assert.match(inviteLine({ mode: 'PRECISION', score: 0.05, elapsed: 9.95, target: 10 }, 'PARTY'), /0\.050s off the 10-second mark in a party hat 🎉/);
     assert.equal(skinPersona('CLASSIC'), '');
 
-    assert.deepEqual(challengeHeadline({ mode: 'CLASSIC', score: 14 }, 'THANKSGIVING'), { title: 'Beat 14.00s', line: 'Your friend kept their eyes open for 14.00s in Endurance as a turkey 🦃. Your turn.' });
+    assert.deepEqual(challengeHeadline({ mode: 'CLASSIC', score: 14 }, 'THANKSGIVING'), { title: 'Beat 14.00s', line: "Your friend kept their eyes open for 14.00s in Don't Blink as a turkey 🦃. Your turn." });
     assert.equal(challengeHeadline({ mode: 'PRECISION', score: 0.05, target: 10 }, 'CLASSIC').title, 'Beat 0.050s off 10s');
     assert.equal(challengeHeadline({ mode: 'BALLOON', score: 7 }).title, 'Pop more than 7');
 

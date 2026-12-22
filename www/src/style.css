@@ -69,8 +69,7 @@ body {
     max-height: none;
     object-fit: cover;
     z-index: 1;
-    opacity: 0.6;
-    filter: contrast(1.2) saturate(1.2);
+    /* The canvas covers it during play, so it carries no effects of its own (they cost frames). */
 }
 
 .output_canvas {
@@ -1115,6 +1114,7 @@ footer {
 .skin-greeting { min-height: 1.2em; font-size: .85rem; color: var(--neon-pink); text-align: center; margin-bottom: .5rem; }
 body.skin-thanksgiving { --neon-cyan: #ffb347; --neon-pink: #ff6b35; --glass-bg: rgba(59, 26, 8, .75); --bg-dark: #1a0c04; }
 body.skin-christmas { --neon-cyan: #ff4d5e; --neon-pink: #3ddc84; --glass-bg: rgba(11, 42, 26, .75); --bg-dark: #06140c; }
+body.skin-newyear { --neon-cyan: #ffd76a; --neon-pink: #7ab8ff; --glass-bg: rgba(12, 18, 60, .75); --bg-dark: #070b24; }
 body.skin-party { --neon-cyan: #ffd23f; --neon-pink: #ff5fd2; --glass-bg: rgba(26, 11, 61, .75); --bg-dark: #0d0620; }
 
 /* Simple home: Endurance, Precision, Blink Olympics; the rest folded away. */
@@ -1571,3 +1571,62 @@ body.menu-sub #menu-screen .app-banner,
 
 /* The footer follows the page now, so home no longer needs room for it at the bottom. */
 #menu-screen { padding-bottom: calc(2rem + var(--safe-bottom)); }
+
+/* ---------- Launch review, Dec 2026 ---------- */
+
+/* Blurring the live camera behind each panel cost frames on older phones, for panels that
+   are nearly solid anyway. */
+.meter-container, .score-container, .menu-btn-hud { backdrop-filter: none; }
+
+/* Starting a game: a way out of the "starting the camera" cover. */
+.loading-cancel { position: fixed; left: 50%; top: calc(45vh + 5.5rem); transform: translateX(-50%); z-index: 901; margin: 0; }
+.loading-cancel.hidden { display: none; }
+#loading-msg { color: #fff; font-weight: 700; line-height: 1.5; }
+
+/* The game's files broke on the way (src/boot.js). */
+.boot-problem { position: fixed; left: 50%; top: calc(1rem + var(--safe-top)); transform: translateX(-50%); z-index: 2000; width: min(92vw, 24rem); padding: 1rem; border: 2px solid #ffd23f; border-radius: 14px; background: #10131c; color: #fff; text-align: center; line-height: 1.4; }
+
+.camera-problem a.neon-btn-small { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.camera-problem a.neon-btn-small.hidden { display: none; }
+.eye-tracking-status { max-width: 25rem; line-height: 1.4; }
+
+/* Keyboard users see where they are on every control. */
+.neon-btn:focus-visible, .neon-btn-small:focus-visible, .skin-btn:focus-visible, .footer-link:focus-visible,
+summary:focus-visible, .share-sheet :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* Computers: the game sits in a phone-width column with a "play it on your phone" panel beside
+   it. Phones and tablets never see the panel. */
+.desk-panel { display: none; }
+@media (min-width: 1080px) and (min-height: 600px) {
+    #menu-screen .desk-panel { display: block; position: absolute; left: calc(50% + 15rem); top: 11rem; width: 17rem; padding: 1.25rem; border: 1px solid rgba(255, 255, 255, .22); border-radius: 18px; background: rgba(10, 12, 20, .96); text-align: center; color: #f1f1f1; line-height: 1.45; }
+    .desk-panel h2 { font-size: 1.25rem; margin-bottom: .9rem; color: #fff; }
+    .desk-panel img { display: block; margin: 0 auto .9rem; border-radius: 12px; background: #fff; }
+    .desk-panel ol { list-style: none; margin: 1rem 0; text-align: left; display: grid; gap: .7rem; font-size: .95rem; }
+    .desk-panel li { padding-left: 2rem; position: relative; }
+    .desk-panel li span { position: absolute; left: 0; font-size: 1.2rem; }
+    .desk-or { color: #cfd6de; font-size: .9rem; }
+    body.menu-sub .desk-panel { display: none !important; }
+}
+
+/* Results: Play Again on its own line, Share and Friend's Turn side by side under it. */
+.game-over-btns { width: min(100%, 26rem); display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.game-over-btns .neon-btn { min-width: 0; margin: 0; padding-left: .5rem; padding-right: .5rem; }
+.game-over-btns .play-again-btn { grid-column: 1 / -1; }
+.game-over-btns .share-open-btn, .game-over-btns .friend-turn-btn { font-size: clamp(.95rem, 4.3vw, 1.2rem); }
+.game-over-btns:has(.friend-turn-btn:disabled) .share-open-btn { grid-column: 1 / -1; }
+.score-sub { font-family: var(--font-main); font-size: 1rem; font-weight: 600; color: #e3e8ee; }
+.results-home-btn { margin-top: 0; margin-bottom: 1rem; }
+
+/* Setup: words at the top, status at the bottom, your face clear in between. */
+#calibration-screen { justify-content: flex-start; padding-bottom: calc(1.5rem + var(--safe-bottom)); }
+#calibration-screen h2.glitch, #calibration-screen .subtitle { display: none; }
+#calibration-screen .calibration-hint { margin-top: auto; }
+#calibration-screen .calibration-loader { margin: 1rem 0 .75rem; }
+
+/* The button that moves you on is the filled one, everywhere. */
+.pick-play, .challenge-banner-play { background: var(--neon-cyan); color: #04060a; }
+.pick-play:focus-visible, .pick-play:active, .challenge-banner-play:focus-visible, .challenge-banner-play:active { background: #fff; color: #04060a; }
+.effects-toggles { width: 100%; flex-wrap: nowrap; gap: .5rem; }
+.effects-toggles .neon-btn-small { flex: 1 1 0; min-width: 0; margin: .25rem 0 .5rem; padding: .4rem .3rem; font-size: .85rem; text-transform: none; }
+#party-options .party-game-choice label { display: flex; margin: 0; }
+#party-options .party-game-choice input { flex: none; margin: 0; }

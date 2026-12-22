@@ -10,7 +10,7 @@ import { sharePayload, shareClipboardText, formatScore, LOWER_WINS, inviteLine, 
 import { createSurpriseRound, createRewardedDemo } from './surprise.mjs';
 import { createSocialUI } from './social.mjs';
 import { SKINS, SKIN_STORAGE_KEY, resolveSkin, storedSkinValue, drawSkinOverlay, composeSelfie, selfieCaption, BRAND_LOGO_SRC, tableChallenge, mediaShareText } from './skins.mjs';
-import { createVersusMatch, largestFace } from './versus.mjs';
+import { createVersusMatch, createFaceLock } from './versus.mjs';
 import { parseNames, createParty, createDeck, forfeitCards, jokeCards, savePartySnapshot, loadPartySnapshot, clearPartySnapshot } from './party.mjs';
 import { dateKey, dailyNumber, dailyRandom, readDaily, writeDaily, recordDaily, currentStreak, dailyCardText, dailyShareText, DAILY_URL } from './daily.mjs';
 import { drawReel } from './reel.mjs';
@@ -22,6 +22,13 @@ import { pumpDollars, pumpMiss, formatDollars, PUMP_TARGET } from './pump.mjs';
 import { createHaptics, confetti, drawCallout, countUp, prefersReducedMotion } from './feedback.mjs';
 import { setupAppBanner } from './appBanner.mjs';
 import { createDebugTrace, wantsDebugTrace } from './debugTrace.mjs';
+import { createTracker, createFreezeCheck, withTimeout } from './tracker.mjs';
+import { createWakeLock } from './wakeLock.mjs';
+import { safeStorage } from './localData.mjs';
+
+// Scores, streaks and choices. Never touch localStorage directly: a browser that blocks
+// cookies throws on the first touch (see safeStorage).
+const store = safeStorage(() => localStorage);
 
 // DOM Elements
 const videoElement = document.getElementsByClassName('input_video')[0];
@@ -58,6 +65,17 @@ const demoBonusBtn = document.getElementById('demo-bonus-btn');
 const restartBtn = document.getElementById('restart-btn');
 const menuBtn = document.getElementById('menu-btn');
 const loadingMsg = document.getElementById('loading-msg');
+const loadingCancelBtn = document.getElementById('loading-cancel-btn');
+// The full-screen "starting" cover, always with a way out of it.
+function showLoading(text) {
+    loadingMsg.innerText = text;
+    loadingMsg.style.display = 'block';
+    loadingCancelBtn?.classList.remove('hidden');
+}
+function hideLoading() {
+    loadingMsg.style.display = 'none';
+    loadingCancelBtn?.classList.add('hidden');
+}
 const cameraError = document.getElementById('camera-error');
 const cameraProblem = document.getElementById('camera-problem');
 const cameraRetryBtn = document.getElementById('camera-retry-btn');
@@ -88,16 +106,30 @@ function applySkin(id, remember = false) {
     currentSkin = SKINS[id] ? id : 'CLASSIC';
     for (const key of Object.keys(SKINS)) document.body.classList.remove(`skin-${key.toLowerCase()}`);
     if (currentSkin !== 'CLASSIC') document.body.classList.add(`skin-${currentSkin.toLowerCase()}`);
-    skinBtns.forEach(btn => btn.setAttribute('aria-checked', String(btn.dataset.skin === currentSkin)));
+    skinBtns.forEach(btn => {
+        btn.setAttribute('aria-checked', String(btn.dataset.skin === currentSkin));
+        btn.tabIndex = btn.dataset.skin === currentSkin ? 0 : -1;
+    });
     if (skinGreeting) skinGreeting.textContent = SKINS[currentSkin].menuLine;
     if (remember) {
-        try { localStorage.setItem(SKIN_STORAGE_KEY, storedSkinValue(currentSkin)); }
+        try { store.setItem(SKIN_STORAGE_KEY, storedSkinValue(currentSkin)); }
         catch (err) { console.warn('Skin preference not saved:', err); }
     }
 }
-try { applySkin(resolveSkin(localStorage.getItem(SKIN_STORAGE_KEY))); }
+try { applySkin(resolveSkin(store.getItem(SKIN_STORAGE_KEY))); }
 catch (err) { applySkin(resolveSkin(null)); }
-skinBtns.forEach(btn => btn.addEventListener('click', () => applySkin(btn.dataset.skin, true)));
+skinBtns.forEach((btn, index) => {
+    btn.addEventListener('click', () => applySkin(btn.dataset.skin, true));
+    // One stop for Tab, arrows move between looks, like any set of radio buttons.
+    btn.addEventListener('keydown', event => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const next = skinBtns[(index + step + skinBtns.length) % skinBtns.length];
+        applySkin(next.dataset.skin, true);
+        next.focus();
+    });
+});
 
 // Party features: head-to-head, party tournament, blink reel, forfeits, distraction jokes.
 const partyOptions = document.getElementById('party-options');
@@ -134,7 +166,7 @@ let quickRound = null, quickFrameId = null, quickEnd = null;
 const skinPickScreen = document.getElementById('skin-pick-screen');
 const skinPickMode = document.getElementById('skin-pick-mode');
 const SKIN_PICK_MODES = ['CLASSIC', 'PRECISION', 'PUMP', 'ENDURANCE', 'DAILY', 'VERSUS', 'DISTRACT', 'BALLOON', 'FLASH', 'BEAT', 'SURPRISE'];
-const MODE_NAMES = { CLASSIC: 'Endurance', PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', VERSUS: 'Stare-down', DISTRACT: 'Distraction', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat', SURPRISE: 'Surprise' };
+const MODE_NAMES = { CLASSIC: "Don't Blink", PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', VERSUS: 'Stare-Down', DISTRACT: 'Jokes', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat', SURPRISE: 'Surprise' };
 let pickSkinNext = false;
 let shareLine = 'Think you can beat me?'; // invite text that travels with a shared photo
 let shareUrl = PUBLIC_PLAY_URL; // challenge link that travels with a shared photo or clip
@@ -269,12 +301,22 @@ function beginClip(caption) {
     updateClipButton();
 }
 
+const CLIP_LIMIT_MS = 20000;
+// A video made while the page is hidden comes out in slow motion (timers crawl there), so
+// stop, keep the frames, and make it when the player is back.
+function pauseClip() {
+    if (!clipEncoding) return;
+    clipToken++;
+    clipEncoding = false;
+}
+
 function makeClip() {
-    if (!clipMaking || clipEncoding || !clip.ready) return;
+    if (!clipMaking || clipEncoding || !clip.ready || document.hidden) return;
     clipEncoding = true;
     clearTimeout(clipFinishTimer);
     const token = clipToken;
-    encodeClip(clip, { skinId: clipSkin, caption: clipCaption, logo: brandLogo, doc: document, Recorder: window.MediaRecorder, type: pickClipType(window.MediaRecorder), cancelled: () => token !== clipToken })
+    // Some browsers never finish a recording: after a while, offer the photo instead.
+    withTimeout(encodeClip(clip, { skinId: clipSkin, caption: clipCaption, logo: brandLogo, doc: document, Recorder: window.MediaRecorder, type: pickClipType(window.MediaRecorder), cancelled: () => token !== clipToken }), CLIP_LIMIT_MS, 'ClipTimeoutError')
         .then(blob => {
             if (token !== clipToken) return;
             clipBlob = blob;
@@ -288,6 +330,7 @@ function makeClip() {
         .catch(err => console.warn('Blink clip skipped:', err))
         .finally(() => {
             if (token !== clipToken) return;
+            clipToken++; // a recording that timed out stops itself
             clip.reset(); // the finished video replaces the frames
             clipMaking = false;
             clipEncoding = false;
@@ -462,7 +505,7 @@ let soundPref = true;
 const haptics = createHaptics();
 // Point iPhone web players to the App Store app (not shown inside the app, or where Safari's own banner shows).
 setupAppBanner(document, window);
-try { haptics.enabled = localStorage.getItem('blink_haptics') !== 'off'; } catch { /* storage unavailable */ }
+try { haptics.enabled = store.getItem('blink_haptics') !== 'off'; } catch { /* storage unavailable */ }
 const hapticsToggle = document.getElementById('haptics-toggle');
 function renderHapticsToggle() {
     if (!hapticsToggle) return;
@@ -473,7 +516,7 @@ function renderHapticsToggle() {
 }
 hapticsToggle?.addEventListener('click', () => {
     haptics.enabled = !haptics.enabled;
-    try { localStorage.setItem('blink_haptics', haptics.enabled ? 'on' : 'off'); } catch { /* storage unavailable */ }
+    try { store.setItem('blink_haptics', haptics.enabled ? 'on' : 'off'); } catch { /* storage unavailable */ }
     renderHapticsToggle();
     haptics.fire('tick');
 });
@@ -502,7 +545,7 @@ function celebrate() {
     confetti({ colors: balloonColors(currentSkin) });
     haptics.fire('win');
 }
-try { soundPref = localStorage.getItem('blink_sound') !== 'off'; } catch { /* storage unavailable */ }
+try { soundPref = store.getItem('blink_sound') !== 'off'; } catch { /* storage unavailable */ }
 const soundToggle = document.getElementById('sound-toggle');
 function renderSoundToggle() {
     if (!soundToggle) return;
@@ -511,7 +554,7 @@ function renderSoundToggle() {
 }
 soundToggle?.addEventListener('click', () => {
     soundPref = !soundPref;
-    try { localStorage.setItem('blink_sound', soundPref ? 'on' : 'off'); } catch { /* storage unavailable */ }
+    try { store.setItem('blink_sound', soundPref ? 'on' : 'off'); } catch { /* storage unavailable */ }
     soundEnabled = soundPref && (currentMode !== 'SURPRISE' || surpriseSound.checked);
     if (!soundPref) { stopGameAudio(); audioManager.playThroughSilentSwitch?.(false); }
     renderSoundToggle();
@@ -521,7 +564,7 @@ renderSoundToggle();
 // Party music: upbeat loop made in code. On by default, one tap to turn off, remembered on this phone.
 // Games that need you to listen or stay tense keep the quiet drone instead.
 let musicPref = true;
-try { musicPref = localStorage.getItem('blink_music') !== 'off'; } catch { /* storage unavailable */ }
+try { musicPref = store.getItem('blink_music') !== 'off'; } catch { /* storage unavailable */ }
 const NO_MUSIC_MODES = ['BEAT', 'FLASH', 'SURPRISE'];
 const musicToggle = document.getElementById('music-toggle');
 function renderMusicToggle() {
@@ -531,7 +574,7 @@ function renderMusicToggle() {
 }
 musicToggle?.addEventListener('click', () => {
     musicPref = !musicPref;
-    try { localStorage.setItem('blink_music', musicPref ? 'on' : 'off'); } catch { /* storage unavailable */ }
+    try { store.setItem('blink_music', musicPref ? 'on' : 'off'); } catch { /* storage unavailable */ }
     if (!musicPref) audioManager.stopMusic?.();
     renderMusicToggle();
 });
@@ -546,6 +589,7 @@ function stopGameAudio() {
     audioManager.stopDrone();
     audioManager.stopMusic?.();
 }
+const wakeLock = createWakeLock();
 let demoRound = null;
 let demoReturnState = 'MENU';
 let demoFrameId;
@@ -562,7 +606,7 @@ let blinkTestDoneAt = null;
 // runs once, not every visit; it only holds a number between 0.7 and 0.8.
 const LINE_KEY = 'blink_line';
 let learnedLine = (() => {
-    try { const v = Number.parseFloat(localStorage.getItem(LINE_KEY)); return v >= 0.7 && v <= 0.8 ? v : null; } catch { return null; }
+    try { const v = Number.parseFloat(store.getItem(LINE_KEY)); return v >= 0.7 && v <= 0.8 ? v : null; } catch { return null; }
 })();
 const eyeLight = document.getElementById('eye-light');
 let eyeLightClosedAt = -Infinity;
@@ -603,7 +647,7 @@ function beginChallenge(challenge) {
     showMenu(); // Release the previous player's camera before the handoff.
     activeChallenge = challenge;
     precisionTarget = challenge.mode === 'PRECISION' ? challenge.target : precisionTarget;
-    document.getElementById('challenge-status').textContent = `${challenge.mode}: friend's reported result ${formatScore(challenge.mode, challenge.score)}${challenge.mode === 'PRECISION' ? ' target' : ''}.`;
+    document.getElementById('challenge-status').textContent = `${MODE_NAMES[challenge.mode] || challenge.mode}: friend's reported result ${formatScore(challenge.mode, challenge.score)}${challenge.mode === 'PRECISION' ? ' target' : ''}.`;
     if (challenge.mode === 'SURPRISE') {
         container.classList.add('surprise-mode');
         modeSelection.classList.add('hidden');
@@ -638,7 +682,7 @@ const social = createSocialUI(beginChallenge, { onLinkedChallenge: showChallenge
 const LITE_TRACKER_KEY = 'blink_lite_tracker';
 const SLOW_TRACKER_MS = 90;
 let liteTracker = false;
-try { localStorage.removeItem(LITE_TRACKER_KEY); } catch { /* storage unavailable */ }
+try { store.removeItem(LITE_TRACKER_KEY); } catch { /* storage unavailable */ }
 let trackerTimes = [];
 function noteTrackerTime(ms, refined) {
     if (!refined || liteTracker || !Number.isFinite(ms)) return;
@@ -652,12 +696,25 @@ function noteTrackerTime(ms, refined) {
 }
 let eyeTrackingWarm = null;
 let eyeTrackingReady = false;
+let eyeTrackingFailed = false;
 function setEyeTrackingStatus(text) {
     if (eyeTrackingStatus && eyeTrackingStatus.textContent !== text) eyeTrackingStatus.textContent = text;
 }
+// Loads the tracker's own script. If that download fails (weak signal), the next Play fetches
+// it again instead of leaving every game button dead.
+let trackerScriptTries = 0;
+function loadTrackerScript() {
+    if (typeof FaceMesh === 'function') return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = `vendor/face_mesh/face_mesh.js${trackerScriptTries++ ? `?retry=${trackerScriptTries}` : ''}`;
+        script.onload = () => (typeof FaceMesh === 'function' ? resolve() : reject(new Error('Tracker script empty')));
+        script.onerror = () => { script.remove(); reject(new Error('Tracker script failed')); };
+        document.head.appendChild(script);
+    });
+}
 function warmEyeTracking() {
     if (eyeTrackingWarm) return eyeTrackingWarm;
-    if (typeof FaceMesh !== 'function') return (eyeTrackingWarm = Promise.resolve(false));
     if (!graphicsAvailable()) {
         setEyeTrackingStatus(NO_GRAPHICS_MESSAGE);
         return (eyeTrackingWarm = Promise.resolve(false));
@@ -670,11 +727,14 @@ function warmEyeTracking() {
             : `Downloading the eye tracker, one time only... ${s}s${s >= 12 ? ' (Wi-Fi helps)' : ''}`;
     };
     setEyeTrackingStatus(warmText());
+    eyeTrackingFailed = false;
     const warmTicker = setInterval(() => { if (!eyeTrackingReady) setEyeTrackingStatus(warmText()); }, 1000);
-    const mesh = new FaceMesh({ locateFile: file => `vendor/face_mesh/${file}` });
-    mesh.setOptions({ maxNumFaces: 2, refineLandmarks: !liteTracker, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-    eyeTrackingWarm = Promise.resolve()
-        .then(() => (typeof mesh.initialize === 'function' ? mesh.initialize() : undefined))
+    eyeTrackingWarm = loadTrackerScript()
+        .then(() => {
+            // This engine is the one the rounds use, so its start-up time is spent here, once.
+            const mesh = tracker.use(!liteTracker);
+            return typeof mesh.initialize === 'function' ? mesh.initialize() : undefined;
+        })
         .then(() => {
             eyeTrackingReady = true;
             setEyeTrackingStatus('Eye tracking ready. Pick a game!');
@@ -684,9 +744,12 @@ function warmEyeTracking() {
         .catch(err => {
             console.warn('Eye tracking warm-up failed:', err);
             setEyeTrackingStatus('');
+            tracker.drop();
+            eyeTrackingFailed = true;
+            eyeTrackingWarm = null; // the next Play tries again
             return false;
         })
-        .finally(() => { clearInterval(warmTicker); try { mesh.close(); } catch {} });
+        .finally(() => clearInterval(warmTicker));
     return eyeTrackingWarm;
 }
 
@@ -696,7 +759,9 @@ function warmEyeTracking() {
 // never mid-round, where it waits until the next time the menu shows.
 let updateWaiting = false;
 function reloadForUpdate() {
-    if (!updateWaiting || IN_ROUND_STATES.includes(gameState) || gameState !== 'MENU') return;
+    if (!updateWaiting || gameState !== 'MENU') return;
+    // Not while a player is typing names or a code on one of the home screen's own pages.
+    if (document.body.classList.contains('menu-sub') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
     try { if (sessionStorage.getItem('blink_sw_reloaded')) return; sessionStorage.setItem('blink_sw_reloaded', '1'); } catch { return; }
     location.reload();
 }
@@ -724,7 +789,9 @@ document.addEventListener('click', () => {
 
 // Camera problems show at the top of the home screen, with a way to try again.
 let retryMode = null;
-function showCameraProblem(message, { restart = false } = {}) {
+function isNativeApp() { return !!window.Capacitor?.isNativePlatform?.(); }
+function showCameraProblem(message, { restart = false, settings = false } = {}) {
+    document.getElementById('camera-settings-btn')?.classList.toggle('hidden', !settings);
     cameraError.textContent = message;
     cameraError.classList.remove('hidden');
     // Say it once: the status line under the camera note may already hold the same words.
@@ -761,58 +828,64 @@ function setPrecisionChoice(seconds) {
 // Solo games use the tracker's detailed eye model (refineLandmarks): it follows the eyelids
 // far more closely, so blinks stand out clearly from open eyes. Stare-down tracks two faces
 // and keeps the lighter model. If a phone runs the detailed model too slowly, it switches
-// to the lighter one from the next round on and remembers that.
-function createSessionFaceMesh(session, maxNumFaces = 1, refine = false) {
-    const mesh = new FaceMesh({ locateFile: file => `vendor/face_mesh/${file}` });
-    mesh.refined = refine;
-    mesh.setOptions({
-        maxNumFaces,
-        refineLandmarks: refine,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-    });
-    // The callback belongs to this instance, not the mutable current mesh.
-    mesh.onResults(results => onResults(results, session));
-    return mesh;
-}
-
-let faceMesh = null;
-let activeMesh = null;
-function closeFaceMesh(mesh) {
-    Promise.resolve().then(() => mesh.close()).catch(error => console.warn('FaceMesh close failed:', error));
-}
+// to the lighter one from the next round on. One engine serves the whole visit (tracker.mjs).
+const tracker = createTracker({
+    make(refine) {
+        const mesh = new FaceMesh({ locateFile: file => `vendor/face_mesh/${file}` });
+        // Two faces even in solo games: the player is the closest one, not the first one found.
+        mesh.setOptions({ maxNumFaces: 2, refineLandmarks: refine, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+        // Results count only for the round whose picture was sent, and only while it is on.
+        mesh.onResults(results => { tracker.noteResult(); onResults(results, resultSession); });
+        return mesh;
+    }
+});
+let refineEyes = true; // what the current round asks of the tracker
+const faceLock = createFaceLock();
 
 // Custom Camera Loop with Decoupled Detection
 let resultSession = null;
 const inference = createSerializedInference(async (image, session) => {
-    const mesh = faceMesh;
-    activeMesh = mesh;
     resultSession = session;
     const sentAt = performance.now();
+    const refined = refineEyes;
     try {
-        await mesh.send({ image });
-        noteTrackerTime(performance.now() - sentAt, mesh.refined);
+        await tracker.send(image, refined);
+        noteTrackerTime(performance.now() - sentAt, refined);
+    } catch (error) {
+        if (tracker.broken && session === cameraSession) trackerFailed();
+        throw error;
     } finally {
         resultSession = null;
-        activeMesh = null;
-        if (mesh !== faceMesh) closeFaceMesh(mesh);
     }
 });
+const TRACKER_FAILED = "The eye tracker stopped working. Tap Restart camera. If it keeps happening, close other apps first.";
+function trackerFailed() {
+    if (party) { returnToParty(); partyMessage.textContent = `${TRACKER_FAILED.replace(' Tap Restart camera.', '')} The scores so far are safe.`; return; }
+    showMenu();
+    showCameraProblem(TRACKER_FAILED, { restart: true });
+}
 let detectionInterval = null;
+
+async function askForCamera(session) {
+    // Still waiting after a moment means the permission question is up: say what to tap.
+    const nudge = setTimeout(() => { if (session === cameraSession) showLoading('TAP ALLOW SO THE GAME CAN SEE YOUR BLINKS'); }, 1200);
+    try {
+        if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('No camera access in this browser'), { name: 'NoCameraApiError' });
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' }
+        });
+        if (session === cameraSession) showLoading('STARTING THE CAMERA...');
+        return stream;
+    } finally { clearTimeout(nudge); }
+}
+const CAMERA_START_MS = 8000; // a camera that gives no picture by then is stuck
 
 async function startCameraLoop(session) {
     // No WebGL means no eye tracking: say so before asking for the camera.
     if (!graphicsAvailable()) throw noGraphicsError();
     // 1. Start Video Stream First (Independent of FaceMesh)
     try {
-        const stream = takeWarmCamera() || await navigator.mediaDevices.getUserMedia({
-            video: {
-                width: { ideal: 640 },
-                height: { ideal: 480 },
-                frameRate: { ideal: 30 },
-                facingMode: 'user'
-            }
-        });
+        const stream = takeWarmCamera() || await askForCamera(session);
         if (session !== cameraSession || document.hidden) {
             stream.getTracks().forEach(track => track.stop());
             return false;
@@ -826,21 +899,22 @@ async function startCameraLoop(session) {
 
         // Wait for video to actually play
         if (videoElement.readyState < 1) {
-            await new Promise((resolve, reject) => {
+            await withTimeout(new Promise((resolve, reject) => {
                 videoElement.onloadedmetadata = resolve;
                 videoElement.onerror = () => reject(new Error('Camera video unavailable'));
-            });
+            }), CAMERA_START_MS, 'CameraStuckError');
         }
         if (session !== cameraSession || document.hidden) return false;
-        await videoElement.play();
+        await withTimeout(Promise.resolve(videoElement.play()), CAMERA_START_MS, 'CameraStuckError');
         if (session !== cameraSession || document.hidden) return false;
 
         // 2. If eye tracking is still downloading, finish that first (one download, and
         // calibration time only starts once it can actually see eyes).
-        if (eyeTrackingWarm && !eyeTrackingReady) {
-            loadingMsg.innerText = 'LOADING EYE TRACKING...';
-            await eyeTrackingWarm;
+        if (!eyeTrackingReady && (eyeTrackingWarm || eyeTrackingFailed || typeof FaceMesh !== 'function')) {
+            showLoading('LOADING EYE TRACKING...');
+            const ready = await warmEyeTracking();
             if (session !== cameraSession || document.hidden) return false;
+            if (!ready) throw Object.assign(new Error('Eye tracker unavailable'), { name: 'TrackerDownloadError' });
         }
 
         // 3. Start Detection Loop (Decoupled)
@@ -855,6 +929,8 @@ async function startCameraLoop(session) {
 
 // Every new camera frame goes to the eye tracker as soon as it is free, so a quick blink
 // isn't lost between fixed ticks. Browsers without per-frame callbacks check every 33 ms.
+const freezeCheck = createFreezeCheck();
+let cameraFrozen = false, freezeCheckedAt = -Infinity;
 let frameCallbackId = null;
 let frameCallbackAt = -Infinity;
 function sendFrame(session) {
@@ -872,14 +948,27 @@ function startDetectionLoop(session) {
         const onFrame = () => {
             if (session !== cameraSession) return;
             frameCallbackAt = performance.now();
+            cameraFrozen = false;
             sendFrame(session);
             frameCallbackId = videoElement.requestVideoFrameCallback(onFrame);
         };
         frameCallbackId = videoElement.requestVideoFrameCallback(onFrame);
     }
     // Also a steady tick: it covers browsers without frame callbacks and a paused callback.
+    // A frozen camera (same picture again and again) is never sent, so it can't score: the
+    // "Come back!" pause takes over until real pictures return.
+    freezeCheck.reset();
+    cameraFrozen = false;
     detectionInterval = setInterval(() => {
-        if (performance.now() - frameCallbackAt > 150) sendFrame(session);
+        const now = performance.now();
+        const quiet = now - frameCallbackAt;
+        if (quiet <= 150) return;
+        if (quiet > 600 && now - freezeCheckedAt >= 200) {
+            freezeCheckedAt = now;
+            const track = videoElement.srcObject?.getVideoTracks?.()[0];
+            cameraFrozen = freezeCheck.frozen(quiet, smallPicture, !!track?.muted);
+        } else if (quiet <= 600) cameraFrozen = false;
+        if (!cameraFrozen) sendFrame(session);
     }, 33);
 }
 
@@ -949,6 +1038,7 @@ modeBtns.forEach(btn => {
 
 document.getElementById('surprise-start-btn').addEventListener('click', () => { pickSkinNext = true; startGame('SURPRISE'); });
 document.getElementById('calibration-cancel-btn').addEventListener('click', () => (party ? returnToParty() : showMenu()));
+loadingCancelBtn?.addEventListener('click', () => (party ? returnToParty() : showMenu()));
 restartCameraBtn.addEventListener('click', () => window.location.reload());
 cameraRetryBtn.addEventListener('click', () => {
     if (!retryMode || gameState !== 'MENU') return;
@@ -1117,7 +1207,8 @@ function takeWarmCamera() {
     clearTimeout(warmTimer);
     warmTimer = null;
     warmStream = null;
-    if (stream && stream.getTracks().every(track => track.readyState !== 'ended')) return stream;
+    // A muted track is one the phone has taken away; it may never send a picture again.
+    if (stream && stream.getTracks().every(track => track.readyState !== 'ended' && !track.muted)) return stream;
     stream?.getTracks().forEach(track => track.stop());
     return null;
 }
@@ -1126,10 +1217,7 @@ function takeWarmCamera() {
 function stopCameraAndDetection({ keepWarm = false } = {}) {
     cameraSession++;
     stopDetectionLoop();
-    // Retire the instance now, but never close a send still in progress.
-    const mesh = faceMesh;
-    faceMesh = null;
-    if (mesh && mesh !== activeMesh) closeFaceMesh(mesh);
+    faceLock.reset();
 
     // Stop video stream to release camera, or park it for the next game.
     const stream = videoElement.srcObject;
@@ -1148,14 +1236,14 @@ function stopCameraAndDetection({ keepWarm = false } = {}) {
 }
 
 
-const gameOverCameraStop = createGameOverCameraStop(() => stopCameraAndDetection({ keepWarm: true }));
+const gameOverCameraStop = createGameOverCameraStop(() => { stopCameraAndDetection({ keepWarm: true }); if (!party) wakeLock.off(); });
 
 // Leaderboard System
 const SCOREBOARD_SIZE = 10;
 const Leaderboard = {
     get(mode) {
         try {
-            const data = localStorage.getItem(`blink_lb_${mode}`);
+            const data = store.getItem(`blink_lb_${mode}`);
             if (!data) return [];
             const parsed = JSON.parse(data);
             if (!Array.isArray(parsed) || !parsed.every(item =>
@@ -1182,7 +1270,7 @@ const Leaderboard = {
 
         const top = scores.slice(0, SCOREBOARD_SIZE);
         try {
-            localStorage.setItem(`blink_lb_${mode}`, JSON.stringify(top));
+            store.setItem(`blink_lb_${mode}`, JSON.stringify(top));
             return true;
         } catch (err) {
             console.warn('Local score not saved:', err);
@@ -1231,8 +1319,22 @@ saveScoreBtn.addEventListener('click', () => {
 // Share Logic
 // Share sheet: one Share button on the results opens the clip, photo, link and card.
 const shareSheet = document.getElementById('share-sheet');
-function closeShareSheet() { shareSheet.classList.add('hidden'); }
+function closeShareSheet() {
+    if (shareSheet.classList.contains('hidden')) return;
+    shareSheet.classList.add('hidden');
+    document.getElementById('share-open-btn').focus?.(); // back to where the player was
+}
+// Keyboard: Escape closes the sheet and Tab stays inside it.
+shareSheet.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeShareSheet(); return; }
+    if (event.key !== 'Tab') return;
+    const stops = [...shareSheet.querySelectorAll('button:not([disabled]), summary, textarea')].filter(el => el.offsetParent !== null);
+    if (!stops.length) return;
+    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+    if (document.activeElement === edge) { event.preventDefault(); (event.shiftKey ? stops[stops.length - 1] : stops[0]).focus(); }
+});
 document.getElementById('share-open-btn').addEventListener('click', () => {
+    flushPhoto();
     shareSheet.classList.remove('hidden');
     document.getElementById('share-close-btn').focus?.();
 });
@@ -1273,6 +1375,7 @@ shareBtn.addEventListener('click', async () => {
 });
 
 function clearSelfie() {
+    cancelPhoto();
     selfieFile = null;
     selfiePreview.removeAttribute('src');
     selfieContainer.classList.add('hidden');
@@ -1345,14 +1448,42 @@ async function shareJpegOnWeb(dataUrl, file, baseName) {
 function jpegFile(dataUrl, name) {
     if (typeof File !== 'function' || typeof atob !== 'function') return null;
     // Prepare bytes before the tap so the browser keeps share activation.
-    const bytes = Uint8Array.from(atob(dataUrl.split(',')[1]), ch => ch.charCodeAt(0));
+    const text = atob(dataUrl.split(',')[1]), bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
     return new File([bytes], name, { type: 'image/jpeg' });
 }
 
+// Drawing the photo and the share card takes a phone a few tenths of a second, during which
+// nothing else moves. Doing that at the instant of the blink froze the results screen and left
+// a hole in the clip exactly where your reaction is. So the camera picture is copied at once,
+// and the drawing waits until the clip has its frames (or until something needs the photo).
+const PHOTO_WAIT_MS = 1700;
+let photoJob = null;
+function freezeFrame() {
+    const copy = document.createElement('canvas');
+    copy.width = canvasElement.width; copy.height = canvasElement.height;
+    copy.getContext('2d').drawImage(canvasElement, 0, 0);
+    return copy;
+}
+function photoLater(work) {
+    clearTimeout(photoJob?.timer);
+    const job = { work };
+    job.timer = setTimeout(() => { if (photoJob === job) flushPhoto(); }, clip.waiting ? PHOTO_WAIT_MS : 30);
+    photoJob = job;
+}
+function flushPhoto() {
+    const job = photoJob;
+    photoJob = null;
+    if (!job) return;
+    clearTimeout(job.timer);
+    try { job.work(); } catch (err) { console.warn('Photo skipped:', err); }
+}
+function cancelPhoto() { clearTimeout(photoJob?.timer); photoJob = null; }
+
 // Framed result photo from the frozen camera frame (hats included).
-function makeSelfie(caption) {
+function makeSelfie(caption, frame = canvasElement) {
     try {
-        const dataUrl = composeSelfie(canvasElement, currentSkin, caption, document, brandLogo);
+        const dataUrl = composeSelfie(frame, currentSkin, caption, document, brandLogo);
         selfiePreview.src = dataUrl;
         selfieContainer.classList.remove('hidden');
         selfieFile = jpegFile(dataUrl, 'blink-stop-photo.jpg');
@@ -1451,11 +1582,11 @@ const dailyBox = document.getElementById('daily-box');
 const dailyLine = document.getElementById('daily-line');
 const dailyShareBtn = document.getElementById('daily-share-btn');
 function renderDailyCard() {
-    if (dailyCard) dailyCard.textContent = dailyCardText(readDaily(localStorage), dateKey());
+    if (dailyCard) dailyCard.textContent = dailyCardText(readDaily(store), dateKey());
 }
 function showDailyResult(score) {
-    const outcome = recordDaily(readDaily(localStorage), dailyDay, score);
-    writeDaily(localStorage, outcome.state);
+    const outcome = recordDaily(readDaily(store), dailyDay, score);
+    writeDaily(store, outcome.state);
     dailyShare = dailyShareText({ key: dailyDay, score, streak: outcome.streak });
     const streakText = outcome.streak >= 2 ? `🔥 ${outcome.streak}-day streak` : 'Day 1 of your streak';
     dailyLine.textContent = `Daily #${dailyNumber(dailyDay)} · ${streakText} · Best today ${outcome.best}`;
@@ -1490,6 +1621,7 @@ dailyShareBtn?.addEventListener('click', async () => {
 function startBalloonRound() {
     gameState = 'BALLOON';
     balloonRound = createBalloonRound(dailyRun ? { random: dailyRandom(dailyDay) } : {});
+    renderTurnClock(party && partyTurn ? PARTY_TURN_S : null);
     tapBlink.reset();
     tapAwayReset();
     balloonEnd = null;
@@ -1523,7 +1655,25 @@ function updateBalloonLoop() {
     drawBalloons(balloonCtx, balloonRound, currentSkin, balloonLayer.width, balloonLayer.height, now);
     drawCallout(balloonCtx, gameCallout, balloonLayer.width, balloonLayer.height, now, { reducedMotion: prefersReducedMotion() });
     if (balloonRound.over) return endBalloon(false);
+    if (party && partyTurn) {
+        const left = PARTY_TURN_S - balloonRound.elapsed(now);
+        renderTurnClock(left);
+        if (left <= 0) return endBalloon(false, true);
+    }
     balloonFrameId = requestAnimationFrame(updateBalloonLoop);
+}
+
+// Pass the Phone: a Balloon Pop turn lasts a minute at most, so nobody waits ten minutes for
+// one good player. The time left sits in the small chip under the score.
+const PARTY_TURN_S = 60;
+function renderTurnClock(left) {
+    targetDisplay.classList.toggle('hidden', left === null);
+    if (left === null) return;
+    const text = `${Math.max(0, Math.ceil(left))}s`;
+    const value = targetDisplay.querySelector('.digital-text-sm');
+    if (value.innerText !== text) value.innerText = text;
+    const label = targetDisplay.querySelector('.label');
+    if (label && label.innerText !== 'TIME LEFT') label.innerText = 'TIME LEFT';
 }
 
 // A pop is the moment the eyes close; holding them shut does not pop again.
@@ -1581,9 +1731,9 @@ function handleBalloonEye(eye, now) {
     }
 }
 
-function endBalloon(faceLost) {
+function endBalloon(faceLost, timeUp = false) {
     if (gameState !== 'BALLOON' || !balloonRound) return;
-    balloonEnd = { score: balloonRound.score, elapsed: balloonRound.elapsed(clock()), faceLost };
+    balloonEnd = { score: balloonRound.score, elapsed: balloonRound.elapsed(clock()), faceLost, timeUp };
     endGame('BALLOON_OVER');
 }
 
@@ -1836,7 +1986,7 @@ document.getElementById('scoreboard-play-btn')?.addEventListener('click', () => 
 });
 document.getElementById('scoreboard-clear-btn')?.addEventListener('click', () => {
     if (!confirm('Clear every score on this phone? This can\'t be undone.')) return;
-    for (const [mode] of SCOREBOARD_GAMES) { try { localStorage.removeItem(`blink_lb_${mode}`); } catch { /* storage unavailable */ } }
+    for (const [mode] of SCOREBOARD_GAMES) { try { store.removeItem(`blink_lb_${mode}`); } catch { /* storage unavailable */ } }
     renderScoreboard();
 });
 document.getElementById('party-start-btn').addEventListener('click', () => {
@@ -1904,7 +2054,7 @@ const partyResumeText = document.getElementById('party-resume-text');
 let pendingParty = null;
 function hidePartyResume() { pendingParty = null; partyResume?.classList.add('hidden'); }
 function offerPartyResume() {
-    pendingParty = loadPartySnapshot(localStorage);
+    pendingParty = loadPartySnapshot(store);
     if (!pendingParty || !partyResume) { partyResume?.classList.add('hidden'); return; }
     const done = pendingParty.standings().length;
     const lead = pendingParty.standings()[0];
@@ -1923,11 +2073,11 @@ document.getElementById('party-resume-btn')?.addEventListener('click', () => {
 });
 document.getElementById('party-resume-no')?.addEventListener('click', () => {
     hidePartyResume();
-    clearPartySnapshot(localStorage);
+    clearPartySnapshot(store);
 });
 
 function endParty() {
-    if (party) clearPartySnapshot(localStorage);
+    if (party) clearPartySnapshot(store);
     party = null; partyStage = null; partyTurn = false; versusNames = null;
     partyReel = []; reelUrl = ''; reelFile = null; dareTarget = '';
 }
@@ -1935,6 +2085,7 @@ function endParty() {
 // From a finished round (or a cancelled one) back to the party's next step.
 function returnToParty() {
     if (!party) return showMenu();
+    flushPhoto(); // the turn's photo belongs in the reel even when the next player is quick
     resetGlance();
     gameOverCameraStop.cancel();
     cancelAnimationFrame(animationFrameId);
@@ -1946,7 +2097,7 @@ function returnToParty() {
     faceLoss.reset();
     resetBlinkState();
     versusMatch = null;
-    loadingMsg.style.display = 'none';
+    hideLoading();
     gameOverScreen.classList.remove('versus-result', 'party-turn');
     partyNextBtn.classList.add('hidden');
     dareBox.classList.add('hidden');
@@ -1972,7 +2123,7 @@ const championCrown = document.getElementById('champion-crown');
 function showPartyScreen(stage) {
     partyStage = stage;
     // Every landing on the party screen is a settled point: keep it, in case the page reloads.
-    savePartySnapshot(localStorage, party);
+    savePartySnapshot(store, party);
     hidePartyResume();
     championCrown?.classList.add('hidden');
     gameState = 'PARTY';
@@ -1989,8 +2140,9 @@ function showPartyScreen(stage) {
     if (stage === 'NEXT_TURN') {
         partyTitle.textContent = 'PASS THE PHONE';
         partyMessage.textContent = party.game === 'BALLOON'
-            ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Pop as many balloons as you can. 3 lives.`
-            : `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Eyes open, no do-overs.`;
+            ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Pop as many balloons as you can in ${PARTY_TURN_S} seconds. 3 lives.`
+            : party.game === 'DISTRACT' ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Everyone else, read the jokes out loud!`
+                : `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Eyes open, no do-overs.`;
         partyGoBtn.textContent = `START ${party.current().toUpperCase()}'S TURN`;
     } else if (stage === 'FINAL') {
         const [left, right] = party.finalists();
@@ -2185,14 +2337,14 @@ function endVersus(outcome) {
     restartBtn.innerText = 'REMATCH';
     shareUrl = PUBLIC_PLAY_URL;
     shareLine = outcome?.result === 'WIN' ? `${versusName(outcome.winner)} won our Blink Stop stare-down 👀 Who's next?` : 'Blink Stop stare-down 👀 Who can beat us?';
-    const photo = makeSelfie({ headline, detail });
     if (outcome?.result === 'WIN' || outcome?.result === 'TIE') startVersusClip({ headline, detail }, outcome?.elapsed ?? 0);
     else clip.reset();
     if (party && versusNames) {
-        if (outcome?.result === 'WIN') addToReel(photo, versusName(outcome.winner));
         partyNextBtn.textContent = party.champion() ? 'CROWN THE CHAMPION' : 'BACK TO THE PARTY';
         partyNextBtn.classList.remove('hidden');
     } else partyNextBtn.classList.add('hidden');
+    const frame = freezeFrame(), reelName = party && versusNames && outcome?.result === 'WIN' ? versusName(outcome.winner) : null;
+    photoLater(() => { const photo = makeSelfie({ headline, detail }, frame); if (reelName) addToReel(photo, reelName); });
     try {
         canvasCtx.save();
         canvasCtx.fillStyle = "rgba(255, 0, 0, 0.4)";
@@ -2237,8 +2389,10 @@ function startGame(mode) {
     // Abandon any previous camera permission prompt or pending startup; keep a running camera.
     stopCameraAndDetection({ keepWarm: true });
     const session = cameraSession;
-    // Two faces: Stare-down needs both; solo keeps the closest player with the detailed eye model.
-    faceMesh = createSessionFaceMesh(session, 2, mode !== 'VERSUS' && !liteTracker);
+    // Stare-down follows two faces with the lighter model; solo uses the detailed one.
+    refineEyes = mode !== 'VERSUS' && !liteTracker;
+    tracker.startRound();
+    wakeLock.on();
     hideCameraProblem();
     retryMode = party ? null : mode;
     currentMode = mode;
@@ -2247,8 +2401,8 @@ function startGame(mode) {
     hudLabel.style.textShadow = '';
     const meterFill = document.getElementById('eye-meter-fill');
     if (meterFill) { meterFill.style.background = ''; meterFill.style.boxShadow = ''; meterFill.style.width = '100%'; }
-    loadingMsg.style.display = 'block';
-    loadingMsg.innerText = 'INITIALIZING BLINK DETECTION...';
+    shownMeter = ''; shownStage = 'calm';
+    showLoading('STARTING THE CAMERA...');
 
     // A friend's number to beat stays on screen during their challenge.
     const toBeat = activeChallenge && activeChallenge.mode === mode ? activeChallenge : null;
@@ -2260,11 +2414,13 @@ function startGame(mode) {
     if (mode === 'PRECISION') {
         hudLabel.innerText = "TIME";
         targetDisplay.classList.remove('hidden');
+        targetDisplay.querySelector('.label').innerText = 'TARGET';
         targetDisplay.querySelector('.digital-text-sm').innerText = `${precisionTarget.toFixed(2)}s`;
         worldRecordDisplay.classList.add('hidden');
     } else if (mode === 'PUMP') {
         hudLabel.innerText = "⛽ PUMP";
         targetDisplay.classList.remove('hidden');
+        targetDisplay.querySelector('.label').innerText = 'TARGET';
         targetDisplay.querySelector('.digital-text-sm').innerText = formatDollars(PUMP_TARGET);
         worldRecordDisplay.classList.add('hidden');
         scoreDisplay.innerText = formatDollars(0);
@@ -2278,7 +2434,7 @@ function startGame(mode) {
 
         // Same best the results screen shows, saved automatically (no name needed).
         let best = null, readable = true;
-        try { best = Number.parseFloat(localStorage.getItem(bestKey('CLASSIC'))); } catch { readable = false; }
+        try { best = Number.parseFloat(store.getItem(bestKey('CLASSIC'))); } catch { readable = false; }
         wrValue.innerText = !readable ? 'Unavailable' : Number.isFinite(best) ? `${best.toFixed(2)}s` : 'None yet';
     } else {
         // Endurance, Daily, Surprise, Distraction and Head-to-head
@@ -2301,18 +2457,18 @@ function startGame(mode) {
         .catch(err => {
             if (session !== cameraSession) return;
             console.error("Camera error:", err);
-            loadingMsg.style.display = 'none';
+            hideLoading();
 
             // Mid-party, a camera problem on one turn must not end the party or wipe the
             // standings: go back to the party screen with the reason, and the turn can be retried.
             if (party) {
                 const who = partyTurn && party.current() ? `${party.current()}'s turn` : 'This round';
                 returnToParty();
-                partyMessage.textContent = `${who} couldn't start. ${cameraErrorMessage(err)} The scores so far are safe.`;
+                partyMessage.textContent = `${who} couldn't start. ${cameraErrorMessage(err, { native: isNativeApp() })} The scores so far are safe.`;
                 return;
             }
             showMenu();
-            showCameraProblem(cameraErrorMessage(err));
+            showCameraProblem(cameraErrorMessage(err, { native: isNativeApp() }), { settings: err?.name === 'NotAllowedError' && isNativeApp() });
         });
 }
 
@@ -2358,17 +2514,17 @@ function showGo() {
 function bestKey(mode) { return `blink_best_${mode}`; }
 function recordBest(mode, score) {
     let best = null;
-    try { const stored = Number.parseFloat(localStorage.getItem(bestKey(mode))); if (Number.isFinite(stored)) best = stored; } catch { return { best: null, isNew: false }; }
+    try { const stored = Number.parseFloat(store.getItem(bestKey(mode))); if (Number.isFinite(stored)) best = stored; } catch { return { best: null, isNew: false }; }
     const better = best === null || (mode.startsWith('PRECISION') || LOWER_WINS.includes(mode) ? score < best : score > best);
     if (better) {
-        try { localStorage.setItem(bestKey(mode), String(score)); } catch { /* storage unavailable */ }
+        try { store.setItem(bestKey(mode), String(score)); } catch { /* storage unavailable */ }
     }
-    return { best: better ? score : best, isNew: better && best !== null };
+    return { best: better ? score : best, isNew: better && best !== null, first: best === null };
 }
 
 function showSkinPick(mode) {
     gameState = 'SKIN_PICK';
-    loadingMsg.style.display = 'none';
+    hideLoading();
     menuScreen.classList.add('hidden');
     menuScreen.classList.remove('active');
     gameOverScreen.classList.add('hidden');
@@ -2400,7 +2556,7 @@ document.getElementById('skin-pick-play').addEventListener('click', () => {
 function startCalibration() {
     cancelAnimationFrame(calibrationFrameId);
     gameState = 'CALIBRATING';
-    loadingMsg.style.display = 'none';
+    hideLoading();
     faceLoss.reset();
     resetBlinkState();
     calibration.reset();
@@ -2513,11 +2669,18 @@ function resetLightTip() {
     darkChecks = 0;
     lightTip?.classList.add('hidden');
 }
-function videoLuma() {
+// A tiny copy of the camera picture, for the brightness and frozen-camera checks only.
+function smallPicture() {
     if (!lightCtx || !videoElement.videoWidth) return null;
     try {
         lightCtx.drawImage(videoElement, 0, 0, lightCanvas.width, lightCanvas.height);
-        const { data } = lightCtx.getImageData(0, 0, lightCanvas.width, lightCanvas.height);
+        return lightCtx.getImageData(0, 0, lightCanvas.width, lightCanvas.height).data || null;
+    } catch { return null; }
+}
+function videoLuma() {
+    try {
+        const data = smallPicture();
+        if (!data) return null;
         let sum = 0;
         for (let i = 0; i < data.length; i += 4) sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
         return sum / (data.length / 4);
@@ -2551,7 +2714,7 @@ function updateBlinkTest(now) {
         if (fresh && eye !== null && blinkTest.observe(eye, baselineEAR)) {
             const line = blinkLineFor(baselineEAR, blinkTest.low);
             learnedLine = line / baselineEAR;
-            try { localStorage.setItem(LINE_KEY, learnedLine.toFixed(3)); } catch { /* storage unavailable */ }
+            try { store.setItem(LINE_KEY, learnedLine.toFixed(3)); } catch { /* storage unavailable */ }
             setBlinkThreshold(Math.min(line, 0.35));
             blinkTestDoneAt = now;
             calibrationStatus.innerText = 'GOT IT ✓';
@@ -2670,28 +2833,7 @@ function updateEnduranceLoop() {
         uploadProgress.style.width = `${progress}%`;
         if (enduranceLeft) enduranceLeft.textContent = String(Math.max(0, Math.ceil(duration - elapsed)));
 
-        // Update Eye Openness Meter and add tension effects
-        const threshold = getBlinkLine();
-        let openness = ((minEARValue - threshold) / (baselineEAR - threshold)) * 100;
-        openness = Math.max(0, Math.min(100, openness));
-        
-        const meterFill = document.getElementById('eye-meter-fill');
-        if (meterFill) {
-            meterFill.style.width = `${openness}%`;
-            if (openness > 55) {
-                meterFill.style.background = 'var(--neon-cyan)';
-                meterFill.style.boxShadow = '0 0 10px var(--neon-cyan)';
-                container.classList.remove('tension-active');
-            } else if (openness > 25) {
-                meterFill.style.background = '#ff0';
-                meterFill.style.boxShadow = '0 0 15px #ff0';
-                container.classList.remove('tension-active');
-            } else {
-                meterFill.style.background = 'var(--neon-red)';
-                meterFill.style.boxShadow = '0 0 20px var(--neon-red)';
-                container.classList.add('tension-active');
-            }
-        }
+        updateEyeMeter();
 
         if (elapsed >= duration) {
             endGame('WIN_ENDURANCE');
@@ -2718,8 +2860,10 @@ function showMenu() {
     surpriseRound = null;
     surpriseOverlay.classList.add('hidden');
     stopGameAudio();
+    wakeLock.off();
     clearSelfie();
     clearClip();
+    clip.clear?.(); // the frame pool is about 30 MB: give it back on the menu
     endParty();
     hideJoke();
     versusMatch = null;
@@ -2767,19 +2911,54 @@ function showMenu() {
     // Reset Chaos
     container.className = 'container';
 
-    loadingMsg.style.display = 'none';
+    hideLoading();
     updateHomeFab();
     reloadForUpdate();
 }
 
+// Leaving the page (a call, another app, a locked screen) always lets go of the camera. It
+// must not throw away what you did: a solo score so far goes to the results screen, and
+// results, photo and clip are still there when you come back from posting them.
+const AWAY_ENGINE_MS = 30000;
+let hiddenAt = null;
+let interrupted = false; // this round ended because the player left the page
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) return;
+    if (!document.hidden) {
+        // Phones can take the tracker's graphics memory while the page is away: start fresh
+        // after a long absence instead of discovering it in the middle of a round.
+        const away = hiddenAt === null ? 0 : performance.now() - hiddenAt;
+        hiddenAt = null;
+        if (away >= AWAY_ENGINE_MS && !videoElement.srcObject) tracker.drop();
+        if (clipMaking && !clipEncoding && clip.ready) makeClip();
+        return;
+    }
+    hiddenAt = performance.now();
     stopGameAudio();
-    // Mid-party, backgrounding releases the camera but keeps the party and its scores.
-    if (party) { if (videoElement.srcObject || gameState !== 'PARTY' || loadingMsg.style.display === 'block') returnToParty(); }
-    else if (videoElement.srcObject || gameState !== 'MENU' || loadingMsg.style.display === 'block') showMenu();
+    wakeLock.off();
+    flushPhoto();
+    pauseClip();
+    const starting = loadingMsg.style.display === 'block';
+    if (gameState === 'GAME_OVER' && !starting) {
+        gameOverCameraStop.cancel();
+        stopCameraAndDetection();
+    } else if (party) {
+        // Mid-party, the turn starts over but the party and its scores are kept.
+        if (videoElement.srcObject || gameState !== 'PARTY' || starting) returnToParty();
+    } else if (keepsScoreWhenLeft()) {
+        interrupted = true;
+        if (gameState === 'BALLOON') endBalloon(true);
+        else if (gameState === 'BEAT') endQuick(true);
+        else endGame('DISQUALIFIED');
+        interrupted = false;
+        gameOverCameraStop.cancel();
+        stopCameraAndDetection();
+    } else if (videoElement.srcObject || gameState !== 'MENU' || starting) showMenu();
     releaseWarmCamera();
 });
+function keepsScoreWhenLeft() {
+    if (gameState === 'BALLOON' || gameState === 'BEAT') return ((gameState === 'BALLOON' ? balloonRound : quickRound)?.score || 0) > 0;
+    return ['PLAYING', 'ENDURANCE'].includes(gameState) && TIMED_MODES.includes(currentMode) && Date.now() - startTime >= 1000;
+}
 
 function onResults(results, session) {
     // A retired instance cannot borrow the current send's identity, even after its send settles.
@@ -2789,7 +2968,7 @@ function onResults(results, session) {
     canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
     canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
 
-    const landmarks = largestFace(results.multiFaceLandmarks);
+    const landmarks = faceLock.pick(results.multiFaceLandmarks, now);
     // Display canvas only; detection reads the video element, never these drawings.
     try { drawSkinOverlay(canvasCtx, currentSkin, results.multiFaceLandmarks, canvasElement.width, canvasElement.height, now); }
     catch (err) { console.warn('Skin overlay skipped:', err); }
@@ -2865,30 +3044,39 @@ function onResults(results, session) {
     canvasCtx.restore();
 }
 
+// Which screen effect a long stare has reached. Classes change only when the stage does:
+// touching them every frame made the phone restyle the whole page 60 times a second.
+//   0-10 s calm, 10-20 s shake, 20-30 s calm, 30-50 s inverted, 50-60 s calm,
+//   then 20 s of everything and 10 s of calm, over and over.
+const STAGE_CLASSES = { shake: ['classic-stage-shake'], invert: ['classic-stage-invert'],
+    void: ['classic-stage-invert', 'classic-stage-shake', 'classic-stage-void-plus'] };
+function classicStage(seconds) {
+    if (seconds < 60) return seconds >= 10 && seconds < 20 ? 'shake' : seconds >= 30 && seconds < 50 ? 'invert' : 'calm';
+    return (seconds - 60) % 30 < 20 ? 'void' : 'calm';
+}
+let shownStage = 'calm';
 function updateClassicVisualStage(elapsedSeconds) {
-    // Remove all stage classes first
+    const stage = classicStage(elapsedSeconds);
+    if (stage === shownStage) return;
+    shownStage = stage;
     container.classList.remove('classic-stage-shake', 'classic-stage-invert', 'classic-stage-void-plus');
+    if (stage !== 'calm') container.classList.add(...STAGE_CLASSES[stage]);
+}
 
-    if (elapsedSeconds < 60) {
-        // Before 60 seconds: Simple pattern
-        if (elapsedSeconds >= 10 && elapsedSeconds < 20) {
-            // Stage B: Shake (10-20s)
-            container.classList.add('classic-stage-shake');
-        } else if (elapsedSeconds >= 30 && elapsedSeconds < 50) {
-            // Stage C: Invert (30-50s)
-            container.classList.add('classic-stage-invert');
-        }
-        // Stage A (Normal): 0-10s, 20-30s, 50-60s - no classes
-    } else {
-        // After 60 seconds: 30-second cycle (20s Void+ / 10s Normal)
-        const cycleTime = (elapsedSeconds - 60) % 30;
-
-        if (cycleTime < 20) {
-            // Stage D: Void+ (20 seconds)
-            container.classList.add('classic-stage-invert', 'classic-stage-shake', 'classic-stage-void-plus');
-        }
-        // Stage A (Normal break): Last 10 seconds of cycle - no classes
-    }
+// The eyes-open bar, green to yellow to red, with a soft red pulse close to the line.
+let shownMeter = '';
+function updateEyeMeter() {
+    const meterFill = document.getElementById('eye-meter-fill');
+    if (!meterFill) return;
+    const line = getBlinkLine();
+    const openness = Math.max(0, Math.min(100, ((minEARValue - line) / (baselineEAR - line)) * 100));
+    meterFill.style.width = `${Math.round(openness)}%`;
+    const level = openness > 55 ? 'high' : openness > 25 ? 'mid' : 'low';
+    if (level === shownMeter) return;
+    shownMeter = level;
+    meterFill.style.background = level === 'high' ? 'var(--neon-cyan)' : level === 'mid' ? '#ff0' : 'var(--neon-red)';
+    meterFill.style.boxShadow = level === 'high' ? '0 0 10px var(--neon-cyan)' : level === 'mid' ? '0 0 15px #ff0' : '0 0 20px var(--neon-red)';
+    container.classList.toggle('tension-active', level === 'low');
 }
 
 function updateGameLoop() {
@@ -2918,28 +3106,7 @@ function updateGameLoop() {
         } else scoreDisplay.innerText = `${elapsed.toFixed(2)}s`;
         if (currentMode === 'DISTRACT') updateJokes(elapsed);
 
-        // Update Eye Openness Meter and tension effect
-        const threshold = getBlinkLine();
-        let openness = ((minEARValue - threshold) / (baselineEAR - threshold)) * 100;
-        openness = Math.max(0, Math.min(100, openness));
-        
-        const meterFill = document.getElementById('eye-meter-fill');
-        if (meterFill) {
-            meterFill.style.width = `${openness}%`;
-            if (openness > 55) {
-                meterFill.style.background = 'var(--neon-cyan)';
-                meterFill.style.boxShadow = '0 0 10px var(--neon-cyan)';
-                container.classList.remove('tension-active');
-            } else if (openness > 25) {
-                meterFill.style.background = '#ff0';
-                meterFill.style.boxShadow = '0 0 15px #ff0';
-                container.classList.remove('tension-active');
-            } else {
-                meterFill.style.background = 'var(--neon-red)';
-                meterFill.style.boxShadow = '0 0 20px var(--neon-red)';
-                container.classList.add('tension-active');
-            }
-        }
+        updateEyeMeter();
 
         let beatInterval = Math.max(0.3, 1.0 - (elapsed * 0.02));
         if (currentMode === 'DAILY') beatInterval *= 0.7; // Faster heartbeat
@@ -2969,6 +3136,7 @@ function updateGameLoop() {
 
 // Results that get the fanfare and confetti (plus any new personal best).
 const WIN_TITLES = ['PERFECT!', 'EXACTLY $10.00!', 'SO CLOSE!', 'THEME UNLOCKED', 'YOU MADE IT', 'BALLOON CHAMPION!', 'ROCK STAR EYES!'];
+function leftText() { return interrupted ? 'You left the game, so the round stopped here' : 'Your face left the frame'; }
 function endGame(reason = 'BLINK') {
     menuBtn.innerText = party ? '⌂ BACK TO PARTY' : '⌂ HOME';
     surpriseRound = null;
@@ -3027,18 +3195,18 @@ function endGame(reason = 'BLINK') {
                 finalScoreLabel.innerText = 'NO BLINK IN TIME';
                 gameOverTitle.innerText = 'TOO SLOW';
                 gameOverTitle.style.color = 'var(--neon-pink)';
-                finalScoreSub.innerText = quickEnd.faceLost ? 'Your face left the frame' : 'Blink as soon as the screen turns green';
+                finalScoreSub.innerText = quickEnd.faceLost ? leftText() : 'Blink as soon as the screen turns green';
             } else if (quickEnd.mode === 'FLASH') {
                 finalScoreText = formatScore('FLASH', quickEnd.score);
                 finalScoreLabel.innerText = 'FASTEST BLINK';
                 // Times include the camera's own delay (about a tenth of a second).
                 gameOverTitle.innerText = quickEnd.score < 380 ? 'LIGHTNING EYES!' : quickEnd.score < 520 ? 'QUICK!' : 'NICE TRY';
-                finalScoreSub.innerText = quickEnd.faceLost ? 'Your face left the frame' : `Your tries: ${quickEnd.times.map(ms => `${ms} ms`).join(' · ')}`;
+                finalScoreSub.innerText = quickEnd.faceLost ? leftText() : `Your tries: ${quickEnd.times.map(ms => `${ms} ms`).join(' · ')}`;
             } else {
                 finalScoreText = String(quickEnd.score);
                 finalScoreLabel.innerText = quickEnd.score === 1 ? 'NOTE HIT' : 'NOTES HIT';
                 gameOverTitle.innerText = quickEnd.score >= 40 ? 'ROCK STAR EYES!' : quickEnd.score >= 15 ? 'NICE BEAT!' : 'GAME OVER';
-                finalScoreSub.innerText = quickEnd.faceLost ? 'Your face left the frame' : `Best streak: ${quickEnd.bestCombo} · Perfect: ${quickEnd.perfect}`;
+                finalScoreSub.innerText = quickEnd.faceLost ? leftText() : `Best streak: ${quickEnd.bestCombo} · Perfect: ${quickEnd.perfect}`;
             }
         } else if (reason === 'BALLOON_OVER' && balloonEnd) {
             scoreToSave = balloonEnd.score;
@@ -3046,7 +3214,7 @@ function endGame(reason = 'BLINK') {
             finalScoreLabel.innerText = balloonEnd.score === 1 ? 'BALLOON POPPED' : 'BALLOONS POPPED';
             gameOverTitle.innerText = balloonEnd.score >= 15 ? 'BALLOON CHAMPION!' : balloonEnd.score >= 5 ? 'NICE POPPING!' : 'GAME OVER';
             gameOverTitle.style.color = 'var(--neon-cyan)';
-            finalScoreSub.innerText = balloonEnd.faceLost ? 'Your face left the frame' : `Out of lives`;
+            finalScoreSub.innerText = balloonEnd.timeUp ? "Time's up!" : balloonEnd.faceLost ? leftText() : 'Out of lives';
             finalScoreSub.classList.remove('hidden');
         } else if (reason === 'WIN_SURPRISE') {
             scoreToSave = 30;
@@ -3064,7 +3232,7 @@ function endGame(reason = 'BLINK') {
             // Unlock Theme
             document.body.classList.add('theme-purple');
             try {
-                localStorage.setItem('blink_theme_purple', 'true');
+                store.setItem('blink_theme_purple', 'true');
             } catch (err) {
                 console.warn('Theme preference not saved:', err);
             }
@@ -3072,7 +3240,7 @@ function endGame(reason = 'BLINK') {
             // Show how far you got; a run that ended away from the camera isn't saved as a best.
             scoreToSave = 0;
             finalScoreText = `${Math.min(elapsed, ['ENDURANCE', 'SURPRISE'].includes(currentMode) ? 30 : Infinity).toFixed(2)}s`;
-            finalScoreLabel.innerText = "THEN YOUR FACE LEFT THE CAMERA";
+            finalScoreLabel.innerText = interrupted ? "THEN YOU LEFT THE GAME" : "THEN YOUR FACE LEFT THE CAMERA";
             gameOverTitle.innerText = "ROUND OVER";
             gameOverTitle.style.color = "var(--neon-red)";
         } else if (reason === 'DISQUALIFIED') {
@@ -3149,8 +3317,9 @@ function endGame(reason = 'BLINK') {
         let partyName = null;
         if (party && partyTurn) {
             partyName = party.current();
-            party.record(lastScore ?? 0);
-            savePartySnapshot(localStorage, party);
+            // Eyes open until the face left the picture still counts: no zero after a long stare.
+            party.record(lastScore ?? (TIMED_MODES.includes(currentMode) ? elapsed : 0));
+            savePartySnapshot(store, party);
             partyTurn = false;
             gameOverScreen.classList.add('party-turn');
             partyNextBtn.textContent = party.turnsDone() ? 'SEE WHO MADE THE FINAL' : `NEXT UP: ${party.current().toUpperCase()}`;
@@ -3164,9 +3333,10 @@ function endGame(reason = 'BLINK') {
         let newBest = false;
         if (lastResult) {
             const bestKeyMode = currentMode === 'PRECISION' ? `PRECISION_${precisionTarget}` : currentMode;
-            const { best, isNew } = recordBest(bestKeyMode, lastScore);
+            const { best, isNew, first } = recordBest(bestKeyMode, lastScore);
             newBest = isNew;
-            bestScoreEl.innerText = isNew ? 'NEW BEST!' : best !== null && best !== lastScore ? `Your best: ${formatScore(currentMode, best)}` : '';
+            bestScoreEl.innerText = isNew ? 'NEW BEST!' : first ? 'First score saved. Can you beat it?'
+                : best === lastScore ? 'That ties your best!' : best !== null ? `Your best: ${formatScore(currentMode, best)}` : '';
             bestScoreEl.classList.toggle('new-best', isNew);
             bestScoreEl.classList.toggle('hidden', !bestScoreEl.innerText);
         } else bestScoreEl.classList.add('hidden');
@@ -3177,7 +3347,8 @@ function endGame(reason = 'BLINK') {
         // One sound and feeling for the result: a fanfare and confetti for a win or a new best,
         // a buzzer for a loss, the old glitch for a lost face.
         const won = WIN_TITLES.includes(gameOverTitle.innerText) || newBest;
-        if (won) { if (soundEnabled) audioManager.playWin(); celebrate(); }
+        if (interrupted) { /* nobody is looking: no sound, no confetti */ }
+        else if (won) { if (soundEnabled) audioManager.playWin(); celebrate(); }
         else if (reason === 'DISQUALIFIED' || noResult) { if (soundEnabled) audioManager.playGlitch(); haptics.fire('warn'); }
         else { if (soundEnabled) audioManager.playBuzzer?.(); haptics.fire('fail'); }
 
@@ -3190,12 +3361,17 @@ function endGame(reason = 'BLINK') {
             shareUrl = DAILY_URL;
         }
         try { startClip(reason, elapsed, scoreToSave); } catch (err) { console.warn('Clip skipped:', err); }
-        let photo = null;
-        try { photo = makeSelfie(selfieCaption({ reason, mode: currentMode, elapsed, target: precisionTarget, score: scoreToSave })); } catch (err) { console.warn('Photo skipped:', err); }
+        try {
+            const frame = freezeFrame();
+            const caption = selfieCaption({ reason, mode: currentMode, elapsed, target: precisionTarget, score: scoreToSave });
+            photoLater(() => {
+                social.drawCard?.();
+                const photo = makeSelfie(caption, frame);
+                if (partyName) addToReel(photo, partyName); // a party turn's photo joins the reel
+            });
+        } catch (err) { console.warn('Photo skipped:', err); }
         let namePrefill = '';
         if (partyName) {
-            // Party turn (already recorded above): keep the photo for the reel.
-            addToReel(photo, partyName);
             namePrefill = partyName.toUpperCase().slice(0, 10);
         }
         // Red flash on the frozen camera view behind Game Over.
@@ -3243,7 +3419,7 @@ videoElement.addEventListener('loadedmetadata', () => {
 
 // Check for unlocked theme on load; storage may be disabled by the browser.
 try {
-    if (localStorage.getItem('blink_theme_purple') === 'true') {
+    if (store.getItem('blink_theme_purple') === 'true') {
         document.body.classList.add('theme-purple');
     }
 } catch (err) {
@@ -3259,3 +3435,7 @@ if (/^#daily\b/.test(window.location?.hash || '')) {
     dailyBtn?.classList.add('daily-linked');
     try { dailyBtn?.scrollIntoView?.({ block: 'center' }); } catch { /* display only */ }
 }
+
+// Everything above ran: the page's own "didn't finish loading" note stays away (boot.js).
+document.documentElement?.setAttribute?.('data-ready', '1');
+document.getElementById('boot-problem')?.classList.add('hidden');

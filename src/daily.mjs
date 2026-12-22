@@ -58,11 +58,12 @@ export function writeDaily(storage, state) {
 }
 
 // The streak still standing today: played today or yesterday keeps it; a missed day ends it.
+// A last day that is "tomorrow" is a traveller who flew west after playing: it stands.
 export function currentStreak(state, key = dateKey()) {
     const s = clean(state);
     if (!s.lastDay) return 0;
     const gap = daysBetween(s.lastDay, key);
-    return gap === 0 || gap === 1 ? s.streak : 0;
+    return gap >= -1 && gap <= 1 ? s.streak : 0;
 }
 export function bestToday(state, key = dateKey()) {
     const s = clean(state);
