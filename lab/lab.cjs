@@ -32,7 +32,7 @@ const launch = (video, extra = []) => chromium.launch({ executablePath: process.
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(video ? [`--use-file-for-fake-video-capture=${path.join(LAB, 'media', video + '.mjpeg')}`] : []), '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', ...extra] });
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true };
 async function shot(page, name, opt = {}) {
-  if (!process.env.SHOTS) return;
+  if (!Number(process.env.SHOTS)) return;
   const b = await page.screenshot({ type: 'jpeg', quality: 45, ...opt }).catch(() => null);
   if (!b) return; const s = b.toString('base64');
   for (let i = 0, n = 0; i < s.length; i += 6000, n++) console.log(`IMG ${name} ${n} ${s.slice(i, i + 6000)}`);
