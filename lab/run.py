@@ -35,7 +35,7 @@ for group in PLAN:
         if s.get('web') == 'old': subprocess.run(['rsync', '-a', '--delete', str(OLD) + '/', str(public) + '/'], check=True)
         elif s.get('web') == 'new': subprocess.run(['rsync', '-a', '--delete', str(APP / 'public') + '/', str(public) + '/'], check=True)
         (public / 'lab').mkdir(exist_ok=True)
-        (public / 'lab/scenario.js').write_text('window.LAB=' + json.dumps(s))
+        (public / 'lab/ack.txt').write_text('0'); (public / 'lab/scenario.js').write_text('window.LAB=' + json.dumps(s))
         p = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console-pty', '--terminate-running-process', dev, BID], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
         q = queue.Queue(); threading.Thread(target=lambda f=p.stdout: ([q.put(l) for l in f], q.put(None)), daemon=True).start()
         end = time.time() + s.get('limit', 200)
@@ -43,8 +43,10 @@ for group in PLAN:
             try: line = q.get(timeout=1)
             except queue.Empty: continue
             if line is None: print(f'LAB {s["name"]} host: the app stopped', flush=True); break
-            if 'LABSHOT' in line: picture(dev, line.split('LABSHOT ')[1].split()[0], s.get('width', 420))
-            elif 'LABBG' in line: sim('launch', dev, 'com.apple.Preferences'); time.sleep(3); sim('launch', dev, BID)
+            ack = lambda: (public / 'lab/ack.txt').write_text(line.split()[-1])
+            if 'LABSHOT' in line: picture(dev, line.split('LABSHOT ')[1].split()[0], s.get('width', 420)); ack()
+            elif 'LABLATER' in line: time.sleep(5); picture(dev, line.split('LABLATER ')[1].split()[0], 420)
+            elif 'LABBG' in line: sim('launch', dev, 'com.apple.Preferences'); time.sleep(4); picture(dev, s['name'] + '-away', 420); sim('launch', dev, BID); time.sleep(2); ack()
             elif 'LABDONE' in line: break
             elif 'LAB' in line or '[error]' in line or '[warn]' in line: print(line.strip()[:700], flush=True)
         else: print(f'LAB {s["name"]} host: ran out of time', flush=True); picture(dev, s['name'] + '-timeout', 420)

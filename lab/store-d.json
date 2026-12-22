@@ -1,0 +1,61 @@
+[
+ {
+  "device": [
+   "iPad Pro 13-inch (M5)",
+   "iPad Pro 13-inch (M4)"
+  ],
+  "appearance": "dark",
+  "runs": [
+   {
+    "width": 0,
+    "seed": {
+     "blink_line": "0.750",
+     "blink_lb_BALLOON": "[{\"name\": \"Mia\", \"score\": 31}]",
+     "blink_best_BALLOON": "31"
+    },
+    "scale": 0.74,
+    "dy": 10,
+    "media": false,
+    "name": "s-party",
+    "run": "party",
+    "skin": "PARTY",
+    "limit": 420
+   },
+   {
+    "width": 0,
+    "seed": {
+     "blink_line": "0.750",
+     "blink_lb_BALLOON": "[{\"name\": \"Mia\", \"score\": 31}]",
+     "blink_best_BALLOON": "31"
+    },
+    "scale": 0.74,
+    "dy": 10,
+    "media": false,
+    "name": "s-stare",
+    "run": "stare",
+    "who": "sam",
+    "skin": "NEWYEAR",
+    "hold": 22
+   },
+   {
+    "width": 0,
+    "seed": {
+     "blink_line": "0.750",
+     "blink_lb_BALLOON": "[{\"name\": \"Mia\", \"score\": 31}]",
+     "blink_best_BALLOON": "31",
+     "blink_daily": "YESTERDAY"
+    },
+    "scale": 0.74,
+    "dy": 10,
+    "media": false,
+    "name": "s-daily",
+    "run": "balloon",
+    "daily": true,
+    "who": "leo",
+    "skin": "CHRISTMAS",
+    "goal": 19,
+    "burst": 3
+   }
+  ]
+ }
+]

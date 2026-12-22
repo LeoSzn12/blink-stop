@@ -6,14 +6,17 @@
   const $ = s => document.querySelector(s);
   const shown = s => { const e = $(s); return !!e && !e.classList.contains('hidden') && e.getClientRects().length > 0; };
   const until = async (fn, ms, what) => { const end = performance.now() + ms; while (performance.now() < end) { try { const v = fn(); if (v) return v; } catch {} await sleep(40); } throw new Error('timed out: ' + what); };
-  const shot = async (n, hold = 2500) => { console.log(`LABSHOT ${S.name}-${n}`); await sleep(hold); };
+  let shots = 0; // the computer answers through a file in the app folder once the picture is taken
+  const tell = async (line, ms = 20000) => { const id = ++shots; console.log(`${line} ${id}`); const end = performance.now() + ms; while (performance.now() < end) { try { if (+(await (await fetch('lab/ack.txt?' + performance.now(), { cache: 'no-store' })).text()) >= id) return; } catch {} await sleep(60); } };
+  const shot = async (n, hold = 0) => { await tell(`LABSHOT ${S.name}-${n}`); if (hold) await sleep(hold / 5); };
   const errors = [];
   addEventListener('error', e => { errors.push(e.message || `${e.target?.tagName} ${e.target?.src || e.target?.href}`); say('ERROR', errors.at(-1)); }, true);
   addEventListener('unhandledrejection', e => { errors.push('promise ' + (e.reason?.message || e.reason)); say('ERROR', errors.at(-1)); });
   addEventListener('securitypolicyviolation', e => say('CSP', e.violatedDirective + ' ' + e.blockedURI));
   window.confirm = () => true;
 
-  const eye = window.labEye = { open: 1, who: S.who || 'mia', two: false, smile: .5, dx: 0, dy: 0, scale: 1 };
+  const eye = window.labEye = { open: 1, who: S.who || 'mia', two: false, smile: .5, dx: 0, dy: S.dy || 0, scale: S.scale || 1 };
+  if (S.seed) { localStorage.clear(); for (const [k, v] of Object.entries(S.seed)) localStorage.setItem(k, v === 'YESTERDAY' ? JSON.stringify({ lastDay: new Date(Date.now() - 864e5).toISOString().slice(0, 10), streak: 6, longest: 6, bestDay: null, best: 0, plays: 6 }) : v); }
   if (S.camera !== 'real' && navigator.mediaDevices) {
     let canvas = null;
     const start = () => {
@@ -26,7 +29,7 @@
       };
       paint(); setInterval(paint, 33);
     };
-    navigator.mediaDevices.getUserMedia = async () => {
+    MediaDevices.prototype.getUserMedia = async () => {
       if (S.camera === 'denied') throw new DOMException('Permission denied', 'NotAllowedError');
       if (!canvas) start();
       return canvas.captureStream(30);
@@ -77,7 +80,7 @@
     async denied() {
       await sleep(1500); $('[data-mode="BALLOON"]').click(); await until(() => shown('#camera-problem'), 15000, 'camera problem');
       say('message', $('#camera-error').textContent); say('settings button', shown('#camera-settings-btn')); await shot('problem');
-      $('#camera-settings-btn').click(); await sleep(4000); await shot('after-settings-tap');
+      $('#camera-settings-btn').click(); console.log('LABLATER ' + S.name + '-after-settings-tap 0'); await sleep(9000);
     },
     async realcam() {
       await sleep(1500);
@@ -89,12 +92,12 @@
       const goal = S.goal || 24; let n = 0; const t0 = performance.now(), s0 = window.__lab.sends;
       while (window.__lab.balloon && !window.__lab.balloon.over && window.__lab.balloon.score < goal) {
         const r = window.__lab.balloon;
-        if (r.score >= (S.from || 9) && r.balloons.filter(b => !b.escaped).length >= 2 && n < (S.burst || 8)) { n++; console.log(`LABSHOT ${S.name}-play${n}`); await sleep(1500); }
+        if (r.score >= (S.from || 9) && r.balloons.filter(b => !b.escaped).length >= 2 && n < (S.burst || 8)) { n++; await shot(`play${n}`); await sleep(500); }
         await sleep(30);
         if (performance.now() - t0 > 120000) break;
       }
       say('score', window.__lab.balloon?.score ?? $('#final-score-val').innerText); say('looks per second', +((window.__lab.sends - s0) / ((performance.now() - t0) / 1000)).toFixed(1));
-      if (S.background) { console.log('LABBG'); await sleep(9000); say('after coming back', { results: shown('#game-over-screen'), score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await shot('back'); popping = false; return; }
+      if (S.background) { await tell('LABBG x', 40000); await sleep(3000); say('after coming back', { results: shown('#game-over-screen'), score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await shot('back'); popping = false; return; }
       popping = false; await over(60000); say('result', { score: $('#final-score-val').innerText, sub: $('#final-score-sub').innerText }); await sleep(2500); await shot('results');
       await media();
     },
@@ -122,6 +125,7 @@
     async resume() { await sleep(1800); say('offered', shown('#party-resume')); await shot('offer'); $('#party-resume-btn').click(); await sleep(1000); say('standings', $('#party-standings').innerText.replace(/\s+/g, ' ')); await shot('resumed'); },
     async moregames() { await sleep(1200); await begin('[data-mode="OLYMPICS"]', null).catch(() => {}); },
     async beat() { await sleep(1200); $('[data-mode="OLYMPICS"]').click(); await sleep(600); await shot('list'); await begin(`#olympics-options [data-mode="${S.game || 'BEAT'}"]`, S.skin); for (let i = 1; i <= (S.burst || 5); i++) { await sleep(1500); await shot('play' + i, 900); } },
+    async homeshot() { await until(() => $('#eye-tracking-status').textContent === '', 60000, 'tracker').catch(() => {}); await sleep(5500); await shot('home'); },
     async seed() { localStorage.setItem('blink_best_BALLOON', '31'); localStorage.setItem('blink_best_CLASSIC', '12.5'); localStorage.setItem('blink_skin', 'CHRISTMAS'); localStorage.setItem('blink_lb_BALLOON', JSON.stringify([{ name: 'Dad', score: 31, date: Date.now() }])); await sleep(3000); say('seeded, script', [...document.scripts].map(s => s.src.split('/').pop()).join(' ')); await shot('old-home'); },
     async upgraded() { await sleep(2500); say('kept', { best: localStorage.getItem('blink_best_BALLOON'), stare: localStorage.getItem('blink_best_CLASSIC'), board: localStorage.getItem('blink_lb_BALLOON'), daily: !!$('[data-mode="DAILY_POP"]') }); await shot('home'); $('#scoreboard-btn').click(); await sleep(700); await shot('scoreboard'); },
     async text() { await sleep(2000); say('font', { root: document.documentElement.style.fontSize || 'default', overflow: document.documentElement.scrollWidth - innerWidth }); await shot('home'); $('[data-mode="PARTY"]').click(); await sleep(600); await shot('party'); say('party overflow', document.documentElement.scrollWidth - innerWidth); $('#party-back-btn').click(); await sleep(700); await begin('[data-mode="BALLOON"]', 'CHRISTMAS'); await sleep(2500); await shot('play', 1200); await over(40000); await sleep(1500); await shot('results'); $('#share-open-btn').click(); await sleep(800); await shot('share'); },

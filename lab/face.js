@@ -26,7 +26,7 @@
     else ell(0, -45, 106, 108, p.hair);
     // Neck and shirt
     ctx.fillStyle = p.shade; ctx.fillRect(X(-38), Y(80), 76 * k, 110 * k);
-    ctx.fillStyle = p.top; ctx.beginPath(); ctx.moveTo(X(-215), Y(330)); ctx.bezierCurveTo(X(-205), Y(190), X(-110), Y(170), X(-46), Y(152)); ctx.quadraticCurveTo(X(0), Y(200), X(46), Y(152)); ctx.bezierCurveTo(X(110), Y(170), X(205), Y(190), X(215), Y(330)); ctx.fill();
+    ctx.fillStyle = p.top; ctx.beginPath(); ctx.moveTo(X(-215), Y(330)); ctx.bezierCurveTo(X(-205), Y(190), X(-110), Y(170), X(-46), Y(152)); ctx.quadraticCurveTo(X(0), Y(200), X(46), Y(152)); ctx.bezierCurveTo(X(110), Y(170), X(205), Y(190), X(215), Y(330)); ctx.lineTo(X(215), H + 9); ctx.lineTo(X(-215), H + 9); ctx.fill();
     // Ears
     if (!p.long) for (const s of [-1, 1]) { ell(s * 96, 2, 15, 25, p.shade); ell(s * 95, 2, 9, 17, p.skin); }
     // Head
