@@ -59,6 +59,9 @@ test('a camera that repeats the same picture counts as frozen; a live one never 
     assert.equal(check.frozen(1000, still), false, 'one look is not enough');
     assert.equal(check.frozen(1200, still), true);
     assert.equal(check.frozen(0, live, true), true, 'a camera the phone has muted');
+    // The same picture delivered over and over counts as frozen after two seconds of it.
+    assert.deepEqual([1, 2, 3, 4, 5].map(() => check.still(still)), [false, false, false, false, true]);
+    assert.equal(check.still(live), false, 'and it is over as soon as the picture changes');
 });
 
 test('a camera step that never answers fails by name instead of waiting forever', async () => {

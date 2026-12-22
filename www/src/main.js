@@ -938,6 +938,7 @@ async function startCameraLoop(session) {
 // isn't lost between fixed ticks. Browsers without per-frame callbacks check every 33 ms.
 const freezeCheck = createFreezeCheck();
 let cameraFrozen = false, freezeCheckedAt = -Infinity;
+let pictureStuck = false, stillCheckedAt = -Infinity;
 let frameCallbackId = null;
 let frameCallbackAt = -Infinity;
 function sendFrame(session) {
@@ -956,7 +957,7 @@ function startDetectionLoop(session) {
             if (session !== cameraSession) return;
             frameCallbackAt = performance.now();
             cameraFrozen = false;
-            sendFrame(session);
+            if (!pictureStuck) sendFrame(session);
             frameCallbackId = videoElement.requestVideoFrameCallback(onFrame);
         };
         frameCallbackId = videoElement.requestVideoFrameCallback(onFrame);
@@ -966,16 +967,18 @@ function startDetectionLoop(session) {
     // "Come back!" pause takes over until real pictures return.
     freezeCheck.reset();
     cameraFrozen = false;
+    pictureStuck = false;
     detectionInterval = setInterval(() => {
         const now = performance.now();
         const quiet = now - frameCallbackAt;
+        if (now - stillCheckedAt >= 500) { stillCheckedAt = now; pictureStuck = freezeCheck.still(smallPicture); }
         if (quiet <= 150) return;
         if (quiet > 600 && now - freezeCheckedAt >= 200) {
             freezeCheckedAt = now;
             const track = videoElement.srcObject?.getVideoTracks?.()[0];
             cameraFrozen = freezeCheck.frozen(quiet, smallPicture, !!track?.muted || !videoElement.videoWidth);
         } else if (quiet <= 600) cameraFrozen = false;
-        if (!cameraFrozen) sendFrame(session);
+        if (!cameraFrozen && !pictureStuck) sendFrame(session);
     }, 33);
 }
 

@@ -66,17 +66,29 @@ export function withTimeout(promise, ms, name = 'TimeoutError', schedule = setTi
 // A camera can freeze without saying so (a call banner, Control Center): the page keeps the
 // last picture, and scoring it would count as eyes held open. A live camera is never exactly
 // the same twice, even pointed at a wall, so two identical small copies mean it is frozen.
+// Some keep delivering that same picture over and over, so still() watches for that too: a real
+// face and a real camera are never pixel for pixel the same for two seconds.
+export const STILL_LIMIT = 4;
+const samePicture = (a, b) => a !== null && a.length === b.length && a.every((v, i) => v === b[i]);
 export function createFreezeCheck({ quietMs = 600 } = {}) {
-    let previous = null;
+    let previous = null, lastSeen = null, repeats = 0;
     return {
-        reset() { previous = null; },
+        reset() { previous = null; lastSeen = null; repeats = 0; },
+        // Ask about twice a second, whether or not pictures are arriving.
+        still(sample) {
+            const now = sample();
+            if (!now) return false;
+            repeats = samePicture(lastSeen, now) ? repeats + 1 : 0;
+            lastSeen = now;
+            return repeats >= STILL_LIMIT;
+        },
         // quiet: ms since the camera last delivered a picture; sample: () => small pixel copy.
         frozen(quiet, sample, muted = false) {
             if (muted) return true;
             if (!(quiet > quietMs)) { previous = null; return false; }
             const now = sample();
             if (!now) return false;
-            const same = previous !== null && previous.length === now.length && previous.every((v, i) => v === now[i]);
+            const same = samePicture(previous, now);
             previous = now;
             return same;
         },
