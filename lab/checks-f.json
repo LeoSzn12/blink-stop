@@ -1,0 +1,19 @@
+[
+ {
+  "device": [
+   "iPad Pro 13-inch (M5)",
+   "iPad Pro 13-inch (M4)"
+  ],
+  "appearance": "light",
+  "runs": [
+   {
+    "name": "ipad",
+    "run": "balloon",
+    "skin": "CHRISTMAS",
+    "goal": 5,
+    "burst": 0,
+    "share": "selfie"
+   }
+  ]
+ }
+]

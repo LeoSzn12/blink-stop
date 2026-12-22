@@ -1,0 +1,36 @@
+[
+ {
+  "device": [
+   "iPhone 17 Pro",
+   "iPhone 16 Pro"
+  ],
+  "appearance": "light",
+  "runs": [
+   {
+    "name": "bg",
+    "run": "balloon",
+    "skin": "CHRISTMAS",
+    "goal": 5,
+    "burst": 0,
+    "background": true
+   },
+   {
+    "name": "stare",
+    "skin": "NEWYEAR",
+    "hold": 5,
+    "share": "clip"
+   },
+   {
+    "name": "card",
+    "run": "stare",
+    "skin": "CLASSIC",
+    "hold": 3,
+    "share": "card"
+   },
+   {
+    "name": "beat",
+    "burst": 2
+   }
+  ]
+ }
+]

@@ -1,0 +1,19 @@
+[
+ {
+  "device": [
+   "iPhone 17 Pro",
+   "iPhone 16 Pro"
+  ],
+  "appearance": "dark",
+  "runs": [
+   {
+    "name": "seed",
+    "web": "old"
+   },
+   {
+    "name": "upgraded",
+    "web": "new"
+   }
+  ]
+ }
+]

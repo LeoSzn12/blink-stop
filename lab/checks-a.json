@@ -1,0 +1,32 @@
+[
+ {
+  "device": [
+   "iPhone 17 Pro",
+   "iPhone 16 Pro"
+  ],
+  "appearance": "light",
+  "runs": [
+   {
+    "name": "facts",
+    "camera": "fake"
+   },
+   {
+    "name": "realcam",
+    "camera": "real"
+   },
+   {
+    "name": "denied",
+    "camera": "denied"
+   },
+   {
+    "name": "balloon",
+    "skin": "CHRISTMAS",
+    "goal": 6,
+    "burst": 0,
+    "share": "selfie",
+    "shotPick": true,
+    "shotCal": true
+   }
+  ]
+ }
+]

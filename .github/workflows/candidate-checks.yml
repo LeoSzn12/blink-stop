@@ -4,16 +4,21 @@ on:
   workflow_dispatch:
     inputs:
       plan:
+        description: JSON list of plan names in lab/
         type: string
-        default: checks
+        default: '["checks-a"]'
 
 permissions:
   contents: read
 
 jobs:
   lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        plan: ${{ fromJSON(inputs.plan) }}
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -23,14 +28,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: e7121d7
+          ref: e7121d792997e1ee8408f9eac80a5434e908f466
           path: old
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: (cd old && npm ci && npm run build) && python3 lab/patch.py old/www
+      - if: matrix.plan == 'checks-d'
+        run: (cd old && npm ci && npm run build) && python3 lab/patch.py old/www
       - run: npm ci && npm run build && python3 lab/patch.py www && npx cap sync ios
       - run: xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
       - run: |
           plutil -p build/ios/Build/Products/Debug-iphonesimulator/App.app/Info.plist | grep -E "Usage|Orientation|Portrait|Landscape|InterfaceStyle|ShortVersion|Encryption|MinimumOS" | sed 's/^/LAB plist /'
-          python3 -u lab/run.py build/ios/Build/Products/Debug-iphonesimulator/App.app old/www "lab/${{ inputs.plan }}.json"
+          python3 -u lab/run.py build/ios/Build/Products/Debug-iphonesimulator/App.app old/www "lab/${{ matrix.plan }}.json"
