@@ -1886,6 +1886,7 @@ function startRushRound() {
     renderRushLives();
     faceStatus.classList.remove('hidden', 'not-detected');
     faceStatus.classList.add('quiet');
+    container.classList.add('clear-view');
     updateRushLoop();
 }
 function updateRushLoop() {
@@ -1966,6 +1967,7 @@ function startMidnight() {
     countdown = countdownFor();
     newYearAt = null;
     hudLabel.innerText = `${midnightYear()} IN`;
+    container.classList.add('clear-view');
     balloonLayer.classList.remove('hidden');
     sizeBalloonLayer();
 }

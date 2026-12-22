@@ -1651,6 +1651,8 @@ summary:focus-visible, .share-sheet :focus-visible { outline: 3px solid #fff; ou
 .challenge-outcome { text-align: center; }
 /* Blink Rush says everything on its own cards; the status line is for a lost face only. */
 .face-status.quiet:not(.not-detected) { display: none; }
+/* These two write their words on the canvas, so the dark edges must not dim them. */
+.clear-view .ui-overlay { background: none; }
 .challenge-hud.ahead { border-color: #39ff14; }
 .challenge-hud.ahead .digital-text-sm { color: #39ff14; }
 .challenge-hud.behind { border-color: var(--neon-pink); }
