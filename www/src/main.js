@@ -2687,6 +2687,7 @@ function resetLightTip() {
 function smallPicture() {
     if (!lightCtx || !videoElement.videoWidth) return null;
     try {
+        lightCtx.globalCompositeOperation = 'copy'; // replace the last picture, never blend with it
         lightCtx.drawImage(videoElement, 0, 0, lightCanvas.width, lightCanvas.height);
         return lightCtx.getImageData(0, 0, lightCanvas.width, lightCanvas.height).data || null;
     } catch { return null; }
