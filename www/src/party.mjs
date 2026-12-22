@@ -22,11 +22,11 @@ export function parseNames(text) {
     return names;
 }
 
-export const PARTY_GAMES = ['BALLOON', 'CLASSIC', 'DISTRACT'];
+export const PARTY_GAMES = ['BALLOON', 'CLASSIC', 'DISTRACT', 'RUSH'];
 
 // Everyone takes a solo turn; the top two meet in a head-to-head final.
-// game: what each turn plays. Balloon Pop (popped count), CLASSIC (longest stare) or
-// DISTRACT (longest stare while the table reads jokes).
+// game: what each turn plays. Balloon Pop (popped count), CLASSIC (longest stare),
+// DISTRACT (longest stare while the table reads jokes) or RUSH (tiny games won).
 export function createParty(names, { game = 'BALLOON' } = {}, restored = null) {
     if (!Array.isArray(names) || names.length < MIN_PLAYERS) throw new Error(`Add at least ${MIN_PLAYERS} players.`);
     if (names.length > MAX_PLAYERS) throw new Error(`Up to ${MAX_PLAYERS} players.`);

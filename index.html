@@ -10,7 +10,7 @@
     <!-- One home address: the plain domain, any forwarding subdomain and the hosting address all count as this one. -->
     <link rel="canonical" href="https://www.playblinkstop.com/">
     <meta name="theme-color" content="#050505">
-    <link rel="stylesheet" href="src/style.css?v=31">
+    <link rel="stylesheet" href="src/style.css?v=32">
 
     <link rel="manifest" href="manifest.json">
 
@@ -54,6 +54,9 @@
     <link rel="modulepreload" href="src/beat.mjs">
     <link rel="modulepreload" href="src/clip.mjs">
     <link rel="modulepreload" href="src/pump.mjs">
+    <link rel="modulepreload" href="src/race.mjs">
+    <link rel="modulepreload" href="src/rush.mjs">
+    <link rel="modulepreload" href="src/midnight.mjs">
     <link rel="modulepreload" href="src/feedback.mjs">
     <link rel="modulepreload" href="src/appBanner.mjs">
     <link rel="modulepreload" href="src/debugTrace.mjs">
@@ -106,7 +109,7 @@
 
 
                     <section id="challenge-banner" class="challenge-banner hidden" aria-live="polite" aria-label="Friend challenge">
-                        <p class="challenge-banner-kicker">YOU'VE BEEN CHALLENGED</p>
+                        <p id="challenge-banner-kicker" class="challenge-banner-kicker">YOU'VE BEEN CHALLENGED</p>
                         <p id="challenge-banner-title" class="challenge-banner-title"></p>
                         <p id="challenge-banner-line" class="challenge-banner-line"></p>
                         <button id="challenge-banner-play" class="neon-btn challenge-banner-play" type="button">TAKE THE CHALLENGE</button>
@@ -144,9 +147,11 @@
                         <!-- Pass the Phone right under Balloon Pop: the family game the headline sells. -->
                         <button class="neon-btn mode-btn main-mode-btn party-btn" data-mode="PARTY"><span class="mode-icon" aria-hidden="true">📱</span> PASS THE PHONE<span class="btn-sub">Family game for 2 to 8 players</span></button>
                         <!-- The rest are smaller rows, so the first two read as the main choices. -->
+                        <button class="neon-btn mode-btn main-mode-btn secondary-mode rush-btn" data-mode="RUSH"><span class="mode-icon" aria-hidden="true">🚀</span> BLINK RUSH <span class="new-tag">NEW</span><span class="btn-sub">Tiny games, one after another. Fast!</span></button>
                         <button class="neon-btn mode-btn main-mode-btn secondary-mode stare-btn" data-mode="CLASSIC"><span class="mode-icon" aria-hidden="true">👁️</span> DON'T BLINK<span class="btn-sub">Keep your eyes open longest</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn secondary-mode precision-btn" data-mode="PRECISION"><span class="mode-icon" aria-hidden="true">🎯</span> PRECISION<span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon" aria-hidden="true">⚡</span> MORE GAMES<span class="btn-sub">Flash, Blink Beat, Stare-Down, Jokes</span></button>
+                        <button class="neon-btn mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon" aria-hidden="true">⚡</span> MORE GAMES<span class="btn-sub">Precision, Stare-Down, Jokes, Flash, Blink Beat</span></button>
+                        <!-- New Year countdown: shown by main.js from December 26 to January 2, and by a #midnight link. -->
+                        <button id="midnight-card" class="neon-btn mode-btn main-mode-btn midnight-btn hidden" data-mode="MIDNIGHT"><span class="mode-icon" aria-hidden="true">🎆</span> <span id="midnight-title">BLINK INTO 2027</span><span class="btn-sub">The last 10 seconds of the year. Don't blink!</span></button>
                         <button id="scoreboard-btn" class="neon-btn-small scoreboard-btn" type="button">🏆 Family scoreboard</button>
                         <!-- 30 Seconds, Daily and Surprise are hidden for the holiday launch (fewer choices,
                              no jump scare on the family screen). Their code stays; challenge links still work. -->
@@ -164,6 +169,7 @@
 
                     <div id="olympics-options" class="options-container prototype-options hidden">
                         <h2>MORE GAMES</h2>
+                        <button class="neon-btn mode-btn precision-btn" data-mode="PRECISION"><span class="mode-icon" aria-hidden="true">🎯</span> PRECISION<span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></button>
                         <button class="neon-btn mode-btn flash-btn" data-mode="FLASH"><span class="mode-icon" aria-hidden="true">⚡</span> FLASH<span class="btn-sub">Blink the moment it turns green</span></button>
                         <button class="neon-btn mode-btn beat-btn" data-mode="BEAT"><span class="mode-icon" aria-hidden="true">🎵</span> BLINK BEAT<span class="btn-sub">Blink to the beat as notes hit the line</span></button>
                         <button class="neon-btn mode-btn" data-mode="VERSUS"><span class="mode-icon" aria-hidden="true">👀</span> STARE-DOWN<span class="btn-sub">2 players. First to blink loses.</span></button>
@@ -188,6 +194,7 @@
                         <fieldset class="party-game-choice">
                             <legend>Each turn plays</legend>
                             <label><input type="radio" name="party-game" value="BALLOON" checked> <span class="choice-name">🎈 Balloon Pop</span> <span class="choice-sub">most popped wins</span></label>
+                            <label><input type="radio" name="party-game" value="RUSH"> <span class="choice-name">🚀 Blink Rush</span> <span class="choice-sub">most tiny games won</span></label>
                             <label><input type="radio" name="party-game" value="CLASSIC"> <span class="choice-name">👁️ Don't Blink</span> <span class="choice-sub">longest stare wins</span></label>
                             <label><input type="radio" name="party-game" value="DISTRACT"> <span class="choice-name">😂 Jokes</span> <span class="choice-sub">don't blink at the jokes</span></label>
                         </fieldset>
@@ -229,7 +236,7 @@
                         <summary>Have a friend's code?</summary>
                         <form id="challenge-form">
                             <label for="challenge-input">Paste a friend's code or challenge caption</label>
-                            <textarea id="challenge-input" maxlength="1000" rows="2" placeholder="BS1-C-0-12340" spellcheck="false"></textarea>
+                            <textarea id="challenge-input" maxlength="2000" rows="2" placeholder="BS1-C-0-12340" spellcheck="false"></textarea>
                             <p class="social-note">Friendly, reported scores. No accounts or online ranking. Surprise challenges show a warning first.</p>
                             <button class="neon-btn-small" type="submit">Accept challenge</button>
                         </form>
@@ -338,7 +345,7 @@
                     <div class="hud-right">
                         <!-- World Record Display (Classic Mode) -->
                         <div id="challenge-hud" class="world-record-hud challenge-hud hidden">
-                            <span class="label">TO BEAT</span>
+                            <span id="challenge-hud-label" class="label">TO BEAT</span>
                             <span id="challenge-hud-value" class="digital-text-sm">--</span>
                         </div>
                         <div id="world-record-display" class="world-record-hud hidden">
@@ -409,7 +416,8 @@
                     </section>
                     <div class="game-over-btns">
                         <button id="restart-btn" class="neon-btn play-again-btn">PLAY AGAIN</button>
-                        <button id="share-open-btn" class="neon-btn share-open-btn" type="button" aria-haspopup="dialog" aria-controls="share-sheet">SHARE</button>
+                        <button id="dare-friend-btn" class="neon-btn dare-friend-btn hidden" type="button">⚔️ DARE A FRIEND</button>
+                        <button id="share-open-btn" class="neon-btn share-open-btn" type="button" aria-haspopup="dialog" aria-controls="share-sheet">CLIP &amp; PHOTO</button>
                         <button id="friend-turn-btn" class="neon-btn friend-turn-btn" type="button">FRIEND'S TURN</button>
                     </div>
                     <button id="menu-btn" class="neon-btn-small results-home-btn">⌂ HOME</button>
@@ -501,7 +509,7 @@
         <a href="https://apps.apple.com/app/blink-stop/id6822026817" class="footer-link app-store-footer hidden" rel="noopener">Get the iPhone app</a>
     </footer>
 
-    <script type="module" src="src/main.js?v=94"></script>
+    <script type="module" src="src/main.js?v=95"></script>
 </body>
 
 </html>
