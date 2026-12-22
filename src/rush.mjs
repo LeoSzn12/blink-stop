@@ -21,6 +21,7 @@ export const LIFE_BACK_EVERY = 10; // wins in a row that give a life back
 const SHOW_MS = 1150, SHOW_MIN_MS = 750, RESULT_MS = 750;
 const SETTLE_MS = 350;   // a blink left over from reading the prompt never counts
 const LAG_MS = 130;      // the camera sees a blink a moment after you do it: judge that moment too
+const LEAD_MS = 70;      // and a hair early is a good blink, not a miss
 const COOLDOWN_MS = 180;
 
 export function rushSpeed(level) { return Math.min(TOP_SPEED, 1 + Math.max(0, level) * 0.12); }
@@ -148,7 +149,8 @@ export function createRushRound({ seed = 1 } = {}) {
                 return blinks >= game.count ? finish(true, 'HIT', now) : { kind: 'COUNT', blinks, game };
             }
             // GREEN is judged as it is: a blink that began before the light is a false start.
-            if (game.good(t) || (game.kind !== 'GREEN' && game.good(Math.max(0, t - LAG_MS / 1000)))) return finish(true, 'HIT', now);
+            const near = game.kind !== 'GREEN' && (game.good(Math.max(0, t - LAG_MS / 1000)) || game.good(t + LEAD_MS / 1000));
+            if (game.good(t) || near) return finish(true, 'HIT', now);
             if (game.onEarly === 'FREE' && freeLeft > 0) { freeLeft--; return { kind: 'FREE', game }; }
             return finish(false, 'MISSED', now);
         },
@@ -185,7 +187,7 @@ const disc = (ctx, x, y, r, color) => { ctx.fillStyle = color; ctx.beginPath(); 
 
 // The play box sits in the lower part of the screen, so your face stays in view above it.
 export function rushBox(width, height) {
-    const top = height * 0.44, bottom = height * 0.88;
+    const top = height * 0.45, bottom = height * 0.89;
     const h = bottom - top, w = Math.min(width * 0.92, h * 1.25);
     return { x: (width - w) / 2, y: top, w, h };
 }
@@ -343,9 +345,14 @@ export function drawRush(ctx, round, width, height, now, { reducedMotion = false
     const line = box.y - unit * 0.085;
     if (phase === 'SHOW') {
         const grow = reducedMotion ? 1 : 1 + 0.35 * Math.max(0, 1 - spent / 0.18);
+        // The game waits dimmed behind its name, so the words are what you read first.
+        panel(ctx, box.x, box.y, box.w, box.h, unit * 0.04); ctx.fillStyle = 'rgba(8, 11, 20, .6)'; ctx.fill();
         text(g.prompt, box.y + box.h * 0.42, unit * 0.115 * grow, '#fff200');
         text(g.hint, box.y + box.h * 0.6, unit * 0.055, '#ffffff');
     } else if (done) text(hit ? (g.kind === 'STARE' ? 'EYES OF STEEL!' : 'YES!') : loseLine(g, round.result.why), line, unit * 0.09, color);
-    else text(g.prompt, line, unit * 0.075, '#fff200');
+    else {
+        text(g.prompt, line, unit * 0.075, '#fff200');
+        text(g.hint, box.y + box.h + unit * 0.05, unit * 0.042, '#ffffff');
+    }
     ctx.restore();
 }

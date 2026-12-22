@@ -159,6 +159,15 @@ test('a blink left over from reading the prompt never counts, and an early one i
     assert.equal(round.blink(now + 900), null, 'the round has moved on');
 });
 
+test('a blink a hair before the moment counts, but never before the green light', () => {
+    const at = kind => { for (let seed = 1; ; seed++) for (let n = 0; n < 8; n++) if (rushGame(seed, n).kind === kind) return { seed, n }; };
+    for (const [kind, won] of [['KICK', true], ['PUTT', true], ['GREEN', false]]) {
+        const { seed, n } = at(kind);
+        const { events } = run(seed, (g, t, r) => (r.number < n ? perfect(g, t, r) : r.number === n && t > 0.4 && !g.good(t) && g.good(t + 0.05)), { stop: r => r.number > n });
+        assert.equal(events.filter(e => e.kind === 'WIN' || e.kind === 'LOSE')[n].kind === 'WIN', won, kind);
+    }
+});
+
 test('ten wins in a row give a life back', () => {
     // Blink too early twice in the first game (one is free), then play perfectly.
     const { round, events } = run(8, (g, t, r) => (r.number === 0 ? t > 0.4 : perfect(g, t, r)), { stop: r => r.streak >= 10 });

@@ -16,7 +16,7 @@ import { dateKey, dailyNumber, dailySeed, seededRandom, readDaily, writeDaily, r
 import { drawReel } from './reel.mjs';
 import { createBalloonRound, drawBalloons, BALLOON_MISSES, balloonColors, balloonLevel } from './balloons.mjs';
 import { newSeed, encodeRace, createGhost } from './race.mjs';
-import { createRushRound, drawRush, rushTrail, loseLine, RUSH_LIVES } from './rush.mjs';
+import { createRushRound, drawRush, rushTrail, RUSH_LIVES } from './rush.mjs';
 import { midnightSeason, midnightFirst, midnightLinkOpen, midnightYear, countdownFor, drawMidnight, PARTY_MS } from './midnight.mjs';
 import { createFlashRound, FLASH_TIMEOUT_MS } from './flash.mjs';
 import { createBeatRound, BEAT_LIVES, drawBeat } from './beat.mjs';
@@ -1854,6 +1854,7 @@ function stopRush() {
     cancelAnimationFrame(rushFrameId);
     if (rushRound) tapAwayReset();
     rushRound = null;
+    faceStatus.classList.remove('quiet');
 }
 function renderRushLives() {
     const left = rushRound.livesLeft();
@@ -1884,7 +1885,7 @@ function startRushRound() {
     livesDisplay.classList.remove('hidden');
     renderRushLives();
     faceStatus.classList.remove('hidden', 'not-detected');
-    faceStatusText.innerText = party && partyTurn ? `${party.current()}'s turn. Do what it says, fast!` : 'Do what it says, fast!';
+    faceStatus.classList.add('quiet');
     updateRushLoop();
 }
 function updateRushLoop() {
@@ -1910,7 +1911,7 @@ if (debugTrace) window.blinkGameState = () => {
     if (balloonRound) return { kind: 'BALLOON', phase: 'PLAY', t: 1, good: balloonRound.balloons.some(b => !b.poppedAt && b.y > balloonRound.zone.top + 0.05 && b.y < balloonRound.zone.bottom - 0.05), score: balloonRound.score };
     if (!rushRound) return null;
     const t = rushRound.phaseTime(now) / 1000, game = rushRound.game;
-    return { number: rushRound.number, phase: rushRound.phase, kind: game.kind, t, good: rushRound.phase === 'PLAY' && game.good(t + 0.05), why: rushRound.result?.why, trail: rushTrail(rushRound.log) };
+    return { number: rushRound.number, phase: rushRound.phase, kind: game.kind, t, good: rushRound.phase === 'PLAY' && game.good(t), why: rushRound.result?.why, trail: rushTrail(rushRound.log) };
 };
 function drawRushFrame(now) {
     sizeBalloonLayer();
@@ -1920,7 +1921,6 @@ function drawRushFrame(now) {
 function showRushEvent(event) {
     if (!event) return;
     if (event.kind === 'NEXT') {
-        faceStatusText.innerText = event.game.hint;
         if (event.faster) { callout('FASTER!', '#ff6b35'); if (soundEnabled) audioManager.playLevelUp?.(); haptics.fire('heavy'); }
         else if (soundEnabled) audioManager.playTick?.();
     } else if (event.kind === 'WIN') {
@@ -1932,13 +1932,12 @@ function showRushEvent(event) {
         else if (event.streak >= 5 && event.streak % 5 === 0) callout(`${event.streak} IN A ROW!`, '#fff200');
     } else if (event.kind === 'LOSE') {
         renderRushLives();
-        faceStatusText.innerText = loseLine(event.game, event.why);
         if (soundEnabled) audioManager.playBeep?.(196);
         haptics.fire('warn');
     } else if (event.kind === 'COUNT') {
         if (soundEnabled) audioManager.playBeep?.(520 + event.blinks * 120);
         haptics.fire('tick');
-    } else if (event.kind === 'FREE') faceStatusText.innerText = 'Not yet! That one was free';
+    } else if (event.kind === 'FREE') callout('NOT YET!', '#ffd23f');
 }
 function handleRushEye(eye, now) {
     if (!rushRound) return;
@@ -3041,7 +3040,8 @@ function finishCalibration() {
     calibrationScreen.classList.add('hidden');
     calibrationScreen.classList.remove('active');
     // Flash and Blink Beat use green to mean "blink now", so no green GO there.
-    if (currentMode !== 'FLASH' && currentMode !== 'BEAT') showGo();
+    // Blink Rush opens with its first game's name in the same spot.
+    if (!['FLASH', 'BEAT', 'RUSH'].includes(currentMode)) showGo();
 
     // Start Audio Drone
     startGameAudio();
