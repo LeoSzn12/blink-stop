@@ -24,6 +24,7 @@ const PALETTES = {
     CLASSIC: ['#00f3ff', '#ff00ff', '#fff200', '#39ff14'],
     THANKSGIVING: ['#e8742a', '#c0392b', '#f4b63f', '#8d5524'],
     CHRISTMAS: ['#d62828', '#2a9d4b', '#f2c94c', '#f8f9fa'],
+    NEWYEAR: ['#ffd76a', '#7ab8ff', '#f8f9fa', '#c79bff'],
     PARTY: ['#ff4fa3', '#3d8bff', '#ffd23f', '#9b5de5'],
 };
 
@@ -77,22 +78,25 @@ export function createBalloonRound({ random = Math.random, firstBalloonMs = 600 
         return { hit: false, kind, misses, over, now };
     }
 
+    let lastX = null;
     function spawn(now) {
+        // Every balloon draws the same four random numbers whatever has happened so far, so a
+        // seeded run (the Daily) is the same for everyone however well they are doing.
+        const place = random(), roll = random(), shade = random(), sway = random();
         // Keep new balloons away from the previous one so a pop is never ambiguous.
-        const previous = balloons[balloons.length - 1];
-        let x = 0.18 + random() * 0.64;
-        if (previous && Math.abs(previous.x - x) < 0.2) x = x > 0.5 ? x - 0.25 : x + 0.25;
+        let x = 0.18 + place * 0.64;
+        if (lastX !== null && Math.abs(lastX - x) < 0.2) x = x > 0.5 ? x - 0.25 : x + 0.25;
+        lastX = x;
         const { speed } = difficulty(score);
         freeStray = true;
         // At most one special in the air at a time.
         let kind = 'NORMAL';
         if (score >= SPECIAL_FROM && !live().some(b => b.kind !== 'NORMAL')) {
-            const roll = random();
             if (roll > 1 - GOLD_CHANCE) kind = 'GOLD';
             else if (roll > 1 - GOLD_CHANCE - LIFE_CHANCE) kind = 'LIFE';
         }
         balloons.push({ id: nextId++, x, y: 1.12, speed: kind === 'GOLD' ? speed * 1.45 : speed, kind,
-            color: Math.floor(random() * 4), wobble: random() * Math.PI * 2, bornAt: now });
+            color: Math.floor(shade * 4), wobble: sway * Math.PI * 2, bornAt: now });
     }
 
     return {
@@ -251,7 +255,7 @@ export function drawBalloons(ctx, round, skinId, width, height, now) {
     }
 }
 
-const SPECIAL_COLORS = { THANKSGIVING: '#a0522d', CHRISTMAS: '#d62828', CLASSIC: '#ff4f7b', PARTY: '#ff4f7b' };
+const SPECIAL_COLORS = { THANKSGIVING: '#a0522d', CHRISTMAS: '#d62828', CLASSIC: '#ff4f7b', NEWYEAR: '#ff4f7b', PARTY: '#ff4f7b' };
 
 function drawSparkle(ctx, x, y, size) {
     ctx.beginPath();

@@ -316,4 +316,18 @@ class AudioManager {
     }
 }
 
-export const audioManager = new AudioManager();
+// Sound is an extra. A browser without Web Audio (or one that refuses it) gets a silent
+// stand-in with the same methods, so the games still work.
+export function createAudioManager(Manager = AudioManager) {
+    try { return new Manager(); }
+    catch (error) {
+        console.warn('Sound is not available here:', error);
+        const silent = {};
+        for (const name of Object.getOwnPropertyNames(Manager.prototype)) {
+            if (name !== 'constructor') silent[name] = () => {};
+        }
+        return silent;
+    }
+}
+
+export const audioManager = createAudioManager();

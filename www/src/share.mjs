@@ -1,6 +1,6 @@
 import { formatDollars } from './pump.mjs';
 
-const modes = { CLASSIC: 'Endurance', PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', SURPRISE: 'Surprise', DISTRACT: 'Distraction', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat' };
+export const modes = { CLASSIC: "Don't Blink", PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', SURPRISE: 'Surprise', DISTRACT: 'Jokes', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat' };
 const codes = { C: 'CLASSIC', P: 'PRECISION', E: 'ENDURANCE', S: 'SURPRISE', J: 'DISTRACT', B: 'BALLOON', F: 'FLASH', R: 'BEAT', G: 'PUMP' };
 // Modes where a smaller score wins.
 export const LOWER_WINS = ['PRECISION', 'FLASH', 'PUMP'];
@@ -65,8 +65,8 @@ export function challengeOutcome(result, challenge) {
 }
 
 // Skins that change how the brag reads ("as a turkey"). Classic adds nothing.
-const personas = { THANKSGIVING: 'as a turkey 🦃', CHRISTMAS: 'in a Santa hat 🎅', PARTY: 'in a party hat 🎉' };
-const linkSkins = ['CLASSIC', 'THANKSGIVING', 'CHRISTMAS', 'PARTY'];
+const personas = { THANKSGIVING: 'as a turkey 🦃', CHRISTMAS: 'in a Santa hat 🎅', NEWYEAR: 'in a New Year hat 🎆', PARTY: 'in a party hat 🎉' };
+const linkSkins = ['CLASSIC', 'THANKSGIVING', 'CHRISTMAS', 'NEWYEAR', 'PARTY'];
 export function skinPersona(skinId) { return personas[skinId] || ''; }
 
 // The link a friend taps: opens straight onto this challenge, wearing the same skin.

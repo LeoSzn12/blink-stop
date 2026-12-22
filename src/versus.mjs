@@ -110,3 +110,34 @@ export function largestFace(faces) {
     }
     return best;
 }
+
+// Solo rounds with people crowding in behind the player: stay with the same person from
+// frame to frame, so someone leaning in never lends the player their eyes (or their blink).
+// Another face takes over only when it is clearly closer to the phone, or the player has
+// been out of view for a moment.
+export function createFaceLock({ switchRatio = 1.4, holdMs = 700 } = {}) {
+    let last = null;
+    const measure = face => {
+        const a = face?.[234], b = face?.[454];
+        if (!a || !b || !Number.isFinite(a.x) || !Number.isFinite(b.x) || !Number.isFinite(a.y) || !Number.isFinite(b.y)) return null;
+        return { face, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, width: Math.abs(a.x - b.x) };
+    };
+    return {
+        reset() { last = null; },
+        pick(faces, now) {
+            const biggest = largestFace(faces);
+            const seen = (Array.isArray(faces) ? faces : []).map(measure).filter(Boolean);
+            if (!seen.length) return biggest;
+            const top = seen.find(item => item.face === biggest) || seen[0];
+            let chosen = top;
+            if (last && now - last.at < holdMs) {
+                const near = seen.filter(item => Math.hypot(item.x - last.x, item.y - last.y) < Math.max(last.width * 0.75, 0.08))
+                    .sort((a, b) => Math.hypot(a.x - last.x, a.y - last.y) - Math.hypot(b.x - last.x, b.y - last.y))[0];
+                if (near) chosen = top.width > near.width * switchRatio ? top : near;
+                else return undefined; // the player just left the picture: don't score a bystander
+            }
+            last = { x: chosen.x, y: chosen.y, width: chosen.width, at: now };
+            return chosen.face;
+        },
+    };
+}

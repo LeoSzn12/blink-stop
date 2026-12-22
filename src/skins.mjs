@@ -10,21 +10,27 @@ export const SKINS = {
         colors: { primary: '#ffb347', secondary: '#ff6b35', text: '#fff6e6', muted: '#f3d9b8', bgTop: '#3b1a08', bgBottom: '#8a3410' } },
     CHRISTMAS: { id: 'CHRISTMAS', name: 'Christmas', icon: '🎄', greeting: 'MERRY CHRISTMAS', menuLine: 'Santa hat on. Merry Christmas!',
         colors: { primary: '#ff4d5e', secondary: '#3ddc84', text: '#ffffff', muted: '#d7f5e3', bgTop: '#0b2a1a', bgBottom: '#5c0a14' } },
+    NEWYEAR: { id: 'NEWYEAR', name: 'New Year', icon: '🎆', greeting: 'HAPPY NEW YEAR', menuLine: 'Top hat on. Don\'t blink into the new year!',
+        colors: { primary: '#ffd76a', secondary: '#7ab8ff', text: '#ffffff', muted: '#d5def5', bgTop: '#070b24', bgBottom: '#2a1a55' } },
     PARTY: { id: 'PARTY', name: 'Party', icon: '🎉', greeting: "DON'T BLINK!", menuLine: 'Party hats on. Let\'s go!',
         colors: { primary: '#ffd23f', secondary: '#ff5fd2', text: '#ffffff', muted: '#e6dcff', bgTop: '#1a0b3d', bgBottom: '#0b3d5c' } },
 };
-export const SKIN_ORDER = ['CLASSIC', 'THANKSGIVING', 'CHRISTMAS', 'PARTY'];
+export const SKIN_ORDER = ['CLASSIC', 'THANKSGIVING', 'CHRISTMAS', 'NEWYEAR', 'PARTY'];
 export const SKIN_STORAGE_KEY = 'blink_skin';
 
 const monthKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
-// November defaults to Thanksgiving, December to Christmas, otherwise Classic.
+// November defaults to Thanksgiving, December to Christmas until the 25th, then New Year
+// through January 6, otherwise Classic.
 export function seasonalSkin(date = new Date()) {
-    const month = date.getMonth();
+    const month = date.getMonth(), day = date.getDate();
     if (month === 10) return 'THANKSGIVING';
-    if (month === 11) return 'CHRISTMAS';
+    if (month === 11) return day <= 25 ? 'CHRISTMAS' : 'NEWYEAR';
+    if (month === 0 && day <= 6) return 'NEWYEAR';
     return 'CLASSIC';
 }
+// The year being welcomed: next year in December, this year from January on.
+export function newYear(date = new Date()) { return date.getFullYear() + (date.getMonth() >= 10 ? 1 : 0); }
 
 // A picked skin is remembered for the rest of that calendar month only, so a
 // Thanksgiving pick never lingers into December.
@@ -103,6 +109,25 @@ function santaHat(ctx, f) {
     ctx.beginPath(); ctx.arc(0.74, y - 0.48, 0.14, 0, Math.PI * 2); ctx.fill();
 }
 
+// Midnight-blue top hat with a gold band and the new year on it.
+function newYearHat(ctx, f) {
+    const y = -f.topOffset + 0.04;
+    ctx.fillStyle = '#101a4a';
+    ctx.beginPath(); ctx.ellipse(0, y, 0.74, 0.12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-0.42, y); ctx.lineTo(-0.47, y - 0.8); ctx.lineTo(0.47, y - 0.8); ctx.lineTo(0.42, y);
+    ctx.closePath(); ctx.fillStyle = '#18246b'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, y - 0.8, 0.47, 0.07, 0, 0, Math.PI * 2); ctx.fillStyle = '#25349a'; ctx.fill();
+    ctx.fillStyle = '#ffd76a'; ctx.fillRect(-0.44, y - 0.32, 0.88, 0.24);
+    // The page mirrors the camera, so the number is drawn mirrored to read the right way.
+    ctx.save();
+    ctx.translate(0, y - 0.2); ctx.scale(-0.01, 0.01);
+    ctx.fillStyle = '#101a4a'; ctx.font = '900 22px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(newYear()), 0, 0);
+    ctx.restore();
+}
+
 function partyHat(ctx, f) {
     const y = -f.topOffset + 0.02;
     ctx.save();
@@ -122,7 +147,7 @@ function partyHat(ctx, f) {
     ctx.restore();
 }
 
-const HEADWEAR = { THANKSGIVING: pilgrimHat, CHRISTMAS: santaHat, PARTY: partyHat };
+const HEADWEAR = { THANKSGIVING: pilgrimHat, CHRISTMAS: santaHat, NEWYEAR: newYearHat, PARTY: partyHat };
 
 export function drawHeadwear(ctx, skinId, landmarks, width, height) {
     const draw = HEADWEAR[skinId];
@@ -143,6 +168,7 @@ const seeded = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return
 const PARTICLES = {
     THANKSGIVING: { count: 18, colors: ['#d9822b', '#b5451b', '#f2c14e', '#8b3a1a'], speed: 0.05, shape: 'leaf' },
     CHRISTMAS: { count: 36, colors: ['#ffffff'], speed: 0.07, shape: 'snow' },
+    NEWYEAR: { count: 30, colors: ['#ffd76a', '#ffffff', '#7ab8ff', '#ffe9b0'], speed: 0.08, shape: 'confetti' },
     PARTY: { count: 30, colors: ['#ffd23f', '#ff5fd2', '#30f2d5', '#7b5cff'], speed: 0.09, shape: 'confetti' },
 };
 

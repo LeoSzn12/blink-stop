@@ -254,6 +254,26 @@ test('every game plays through in every skin on a phone screen', { timeout: 4200
             await page.locator('.mode-selection').waitFor({ state: 'visible' });
         });
 
+        await step('balloon-pop-on-a-computer', async () => {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            try {
+                await home();
+                await shot('desktop-0-home');
+                assert.equal(await page.locator('.desk-panel img').evaluate(img => img.naturalWidth > 0 && img.getBoundingClientRect().right <= innerWidth), true, 'QR panel');
+                await page.locator('[data-mode="BALLOON"]').click();
+                await pickAndCalibrate('NEWYEAR', 'desktop');
+                await sleep(1500);
+                await shot('desktop-4-playing');
+                const box = await page.evaluate(() => ({ home: document.querySelector('#home-btn').getBoundingClientRect().top,
+                    score: document.querySelector('#score').getBoundingClientRect().top, scrolled: document.querySelector('.video-wrapper').scrollTop + scrollY }));
+                assert.ok(box.home >= 0 && box.score >= 0 && box.scrolled === 0, `Home or the score is off the top: ${JSON.stringify(box)}`);
+                await set({ testFaces: 0 });
+                await gameOver(20000);
+                await set({ testFaces: 1 });
+                await shot('desktop-5-result');
+            } finally { await page.setViewportSize({ width: 390, height: 844 }); }
+        });
+
         await step('flash-classic', async () => {
             await home();
             await page.locator('[data-mode="OLYMPICS"]').click();

@@ -1,4 +1,4 @@
-import { parseChallenge, parseChallengeLink, challengeCode, challengeOutcome, sharePayload } from './share.mjs';
+import { parseChallenge, parseChallengeLink, challengeCode, challengeOutcome, sharePayload, modes } from './share.mjs';
 import { drawScoreCard } from './scoreCard.mjs';
 import { exportNativeCard } from './deviceActions.mjs';
 
@@ -12,7 +12,7 @@ export function createSocialUI(startChallenge, { onLinkedChallenge = () => {} } 
         try {
             const { code, skin: linkSkin, challenge } = parseChallengeLink(window.location.hash);
             el('challenge-input').value = code;
-            el('challenge-status').textContent = `${challenge.mode} friend challenge ready. Camera is off until you tap to play.`;
+            el('challenge-status').textContent = `${modes[challenge.mode]} challenge ready. The camera stays off until you tap to play.`;
             onLinkedChallenge(challenge, linkSkin);
         } catch (error) { el('challenge-status').textContent = 'Invalid challenge link. Ask your friend for a new code.'; }
       }
@@ -57,15 +57,21 @@ export function createSocialUI(startChallenge, { onLinkedChallenge = () => {} } 
             if (!value) return;
             result = value;
             skin = skinId;
-            cardUrl = drawScoreCard(document.createElement('canvas'), result, skinId);
-            // Prepare bytes before the tap to preserve browser share activation.
-            const bytes = Uint8Array.from(atob(cardUrl.split(',')[1]), c => c.charCodeAt(0));
-            cardFile = typeof File === 'function' ? new File([bytes], 'blink-stop-challenge.png', { type: 'image/png' }) : null;
-            card.src = cardUrl;
             el('challenge-caption').value = sharePayload(result, skinId).text;
             el('friend-turn-btn').disabled = !challengeCode(result);
             el('challenge-outcome').textContent = challengeOutcome(result, challenge);
             panel.classList.remove('hidden');
+        },
+        // The picture card takes a moment to draw, so the game asks for it once the round's
+        // clip has its frames, or when the share sheet opens. Its bytes are ready before any
+        // tap, which browsers require for sharing.
+        drawCard() {
+            if (!result || cardUrl) return;
+            cardUrl = drawScoreCard(document.createElement('canvas'), result, skin);
+            const text = atob(cardUrl.split(',')[1]), bytes = new Uint8Array(text.length);
+            for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+            cardFile = typeof File === 'function' ? new File([bytes], 'blink-stop-challenge.png', { type: 'image/png' }) : null;
+            card.src = cardUrl;
         }
     };
 }

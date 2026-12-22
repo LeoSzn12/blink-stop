@@ -1,5 +1,6 @@
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
+import { stampVersion } from './stamp-version.mjs';
 
 // Root is the web hosting source; Capacitor serves www. Rebuild both from pinned npm assets.
 const files = ['index.html', 'privacy.html', 'tos.html', 'support.html', 'notices.html', 'how-to-play.html', 'manifest.json', 'service-worker.js', 'favicon.ico', 'apple-touch-icon.png'];
@@ -26,3 +27,6 @@ for (const output of ['vendor/face_mesh', 'www/vendor/face_mesh']) {
         cpSync(`node_modules/@mediapipe/face_mesh/${file}`, `${output}/${file}`);
     }
 }
+
+// Last, once every file is in place: the offline copy's version comes from their content.
+console.log(`Offline copy version: ${stampVersion()}`);

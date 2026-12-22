@@ -18,7 +18,10 @@ test('Vercel serves only the built web payload, never the repository root', () =
 
 test('native entrypoint loads locally packaged inference, without ad or Firebase scripts', () => {
     const html = read('www/index.html');
-    assert.match(html, /src="vendor\/face_mesh\/face_mesh\.js"/);
+    // main.js adds the tracker's script itself, so a failed download can be tried again; the
+    // page only asks the browser to fetch it early.
+    assert.match(html, /<link rel="preload" as="script" href="vendor\/face_mesh\/face_mesh\.js">/);
+    assert.match(read('www/src/main.js'), /script\.src = `vendor\/face_mesh\/face_mesh\.js/);
     assert.doesNotMatch(html, /cdn\.jsdelivr|adsbygoogle|googlesyndication/);
     assert.match(read('www/src/main.js'), /vendor\/face_mesh/);
     assert.doesNotMatch(read('www/src/main.js'), /cdn\.jsdelivr/);
@@ -35,7 +38,7 @@ test('native saves remain local and privacy description does not falsely promise
 
 test('camera failures remain visible in menu without a blocking browser alert', () => {
     assert.match(read('index.html'), /id="camera-error"[^>]*role="alert"/);
-    assert.match(read('src/main.js'), /cameraErrorMessage\(err\)/);
+    assert.match(read('src/main.js'), /cameraErrorMessage\(err, \{ native: isNativeApp\(\) \}\)/);
     assert.doesNotMatch(read('src/main.js'), /alert\(errorMsg\)/);
 });
 
@@ -69,8 +72,8 @@ test('candidate pages and styles contain no remote font fetch or borrowed social
             assert.doesNotMatch(html, /fonts\.googleapis|fonts\.gstatic|raw\.githubusercontent/i, `${prefix}${page}`);
             // A link-preview image is allowed only when it is our own artwork on our own site.
             for (const [, url] of html.matchAll(/og:image"\s+content="([^"]+)"/gi)) {
-                assert.match(url, /^https:\/\/playblinkstop\.com\/icons\/[\w-]+\.png$/, `${prefix}${page}`);
-                assert.ok(existsSync(new URL(`${prefix}${url.replace('https://playblinkstop.com/', '')}`, root)), url);
+                assert.match(url, /^https:\/\/www\.playblinkstop\.com\/icons\/[\w-]+\.png$/, `${prefix}${page}`);
+                assert.ok(existsSync(new URL(`${prefix}${url.replace('https://www.playblinkstop.com/', '')}`, root)), url);
             }
         }
         assert.doesNotMatch(read(`${prefix}src/style.css`), /fonts\.googleapis|fonts\.gstatic|@import\s+url/i);

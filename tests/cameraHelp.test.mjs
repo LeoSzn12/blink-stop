@@ -1,12 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraErrorMessage, graphicsAvailable, noGraphicsError } from '../src/cameraHelp.mjs';
+import { cameraErrorMessage, inAppBrowser, graphicsAvailable, noGraphicsError } from '../src/cameraHelp.mjs';
 
-test('denied camera gives platform-neutral recovery instructions', () => {
-    const message = cameraErrorMessage({ name: 'NotAllowedError' });
-    assert.match(message, /camera permission/i);
-    assert.match(message, /device or site settings/i);
-    assert.doesNotMatch(message, /Safari|AA|refresh/i);
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+
+test('a denied camera says where the switch is on this kind of device', () => {
+    const denied = { name: 'NotAllowedError' };
+    assert.match(cameraErrorMessage(denied, { ua: ANDROID }), /camera permission is off.*icon next to the address/i);
+    assert.match(cameraErrorMessage(denied, { ua: `${IPHONE} Version/19.1 Mobile/15E148 Safari/604.1` }), /camera permission is off.*Website Settings/i);
+    const app = cameraErrorMessage(denied, { ua: IPHONE, native: true });
+    assert.match(app, /Settings/);
+    assert.doesNotMatch(app, /site|address|Safari|browser/i, 'the app has no address bar to point at');
+});
+
+test("a link opened inside another app's browser is sent to a real browser", () => {
+    const denied = { name: 'NotAllowedError' };
+    assert.equal(inAppBrowser(`${IPHONE} Mobile/15E148 Instagram 412.0.0`), 'Instagram');
+    assert.equal(inAppBrowser(`${ANDROID} musical_ly_2022803040`), 'TikTok');
+    assert.equal(inAppBrowser(ANDROID), null);
+    assert.match(cameraErrorMessage(denied, { ua: `${IPHONE} Instagram 412.0.0` }), /Instagram's.*Open in Safari/);
+    assert.match(cameraErrorMessage({ name: 'NoCameraApiError' }, { ua: `${ANDROID} [FBAN/FB4A]` }), /Facebook's.*Open in Chrome/);
+});
+
+test('a stuck camera and an unfinished download each say what to do', () => {
+    assert.match(cameraErrorMessage({ name: 'CameraStuckError' }), /didn't start.*close other apps/i);
+    assert.match(cameraErrorMessage({ name: 'TrackerDownloadError' }), /connection/i);
 });
 
 test('camera missing or occupied has distinct actionable recovery', () => {

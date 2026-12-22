@@ -50,7 +50,7 @@
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Blink Stop uses the camera to detect facial landmarks and blinks locally on your device.</string>
+	<string>Blink Stop watches your eyes to see when you blink. The camera picture is used on this device only and is never uploaded.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Blink Stop saves the photo or challenge card you choose to share to your photo library.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
