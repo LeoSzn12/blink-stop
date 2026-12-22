@@ -45,3 +45,11 @@ test('the iPhone app stays upright, keeps light status bar text, and both build 
     assert.equal(versions.length, 2);
     assert.equal(new Set(versions).size, 1);
 });
+
+test('the help and policy pages keep their Back link clear of the clock in the app', () => {
+    for (const page of ['privacy', 'support', 'tos', 'notices', 'how-to-play']) {
+        const html = readFileSync(new URL(`../${page}.html`, import.meta.url), 'utf8');
+        assert.match(html, /viewport-fit=cover/, page);
+        assert.match(html, /body \{[^}]*padding: ?calc\([\d.]+rem \+ var\(--safe-top\)\)/, page);
+    }
+});

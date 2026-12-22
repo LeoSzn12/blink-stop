@@ -1614,6 +1614,7 @@ summary:focus-visible, .share-sheet :focus-visible { outline: 3px solid #fff; ou
 .game-over-btns .play-again-btn { grid-column: 1 / -1; }
 .game-over-btns .share-open-btn, .game-over-btns .friend-turn-btn { font-size: clamp(.95rem, 4.3vw, 1.2rem); }
 .game-over-btns:has(.friend-turn-btn:disabled) .share-open-btn { grid-column: 1 / -1; }
+#game-over-screen.party-turn .share-open-btn, #game-over-screen.versus-result .share-open-btn { grid-column: 1 / -1; }
 .score-sub { font-family: var(--font-main); font-size: 1rem; font-weight: 600; color: #e3e8ee; }
 .results-home-btn { margin-top: 0; margin-bottom: 1rem; }
 
