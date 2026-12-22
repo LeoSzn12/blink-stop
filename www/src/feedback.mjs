@@ -81,6 +81,8 @@ export function confetti({ doc = globalThis.document, win = globalThis.window, c
 // A big word that pops in and fades (LEVEL 2!, 10 IN A ROW!, +1 LIFE), drawn on the game's
 // own canvas so it never covers the score or buttons.
 export const CALLOUT_MS = 1000;
+// Just above the balloon zone, and under the score, lives and party clock on a notched phone.
+export const CALLOUT_Y = 0.265;
 export function drawCallout(ctx, callout, width, height, now, { reducedMotion = false } = {}) {
     if (!ctx || !callout || !Number.isFinite(callout.at)) return;
     const age = now - callout.at;
@@ -90,7 +92,7 @@ export function drawCallout(ctx, callout, width, height, now, { reducedMotion = 
     const scale = reducedMotion ? 1 : t < 0.15 ? 0.6 + (t / 0.15) * 0.5 : 1.1 - Math.min(0.1, (t - 0.15));
     ctx.save();
     ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-    ctx.translate(width / 2, height * 0.2);
+    ctx.translate(width / 2, height * CALLOUT_Y);
     ctx.scale(scale, scale);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
