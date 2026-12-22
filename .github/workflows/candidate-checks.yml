@@ -29,6 +29,10 @@ jobs:
       - run: cd app && npm ci && npm run build
       - run: CHROME_PATH="$(command -v google-chrome)" APP=app TAG=branch ONLY="${{ matrix.part }}" node lab/next.cjs
       - if: matrix.part == 'speed'
-        run: |
-          cd app && git fetch -q --depth=1 origin main && git checkout -q FETCH_HEAD && npm ci && npm run build && cd ..
-          CHROME_PATH="$(command -v google-chrome)" APP=app TAG=main ONLY=speed node lab/next.cjs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: main
+          path: old
+      - if: matrix.part == 'speed'
+        run: cd old && npm ci && npm run build && cd .. && CHROME_PATH="$(command -v google-chrome)" APP=old TAG=main ONLY=speed node lab/next.cjs
