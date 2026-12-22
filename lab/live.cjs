@@ -3,7 +3,7 @@ const path = require('node:path'), LAB = __dirname, PROFILE = '/tmp/returning', 
 const { chromium } = require(path.join(path.resolve(process.env.APP), 'node_modules/playwright'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const out = (k, v) => console.log(`LIVE ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
-const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${path.join(LAB, 'media/blinker.mjpeg')}`, '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'];
+const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${path.join(LAB, 'media/' + (process.env.VIDEO || 'live') + '.mjpeg')}`, '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'];
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const open = opts => chromium.launchPersistentContext(opts.dir, { executablePath: process.env.CHROME_PATH, headless: true, args, permissions: ['camera'], ...opts.view });
 async function shot(page, name) { const s = (await page.screenshot({ type: 'jpeg', quality: 45 })).toString('base64'); for (let i = 0, n = 0; i < s.length; i += 6000, n++) console.log(`IMG ${name} ${n} ${s.slice(i, i + 6000)}`); }
