@@ -35,4 +35,11 @@ jobs:
           cd app && npm audit 2>&1 | sed 's/^/FACT audit /' | head -60; npm outdated 2>&1 | sed 's/^/FACT outdated /'
           grep -n -E "UIApplication.shared.open|navigationType|targetFrame|reload" -A3 node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewDelegationHandler.swift | sed 's/^/FACT cap /' | head -90
           grep -o -E 'new Function|eval\(|createContextLost|webglcontextlost|\.reset=' node_modules/@mediapipe/face_mesh/*.js | sort | uniq -c | sed 's/^/FACT mp /'
-      - run: CHROME_PATH="$(command -v google-chrome)" APP=app node lab/lab.cjs
+      - name: Save the old live version
+        if: env.LIVE == '1'
+        run: CHROME_PATH="$(command -v google-chrome)" APP=app PHASE=old node lab/live.cjs
+      - name: Wait for the new live version and play it
+        if: env.LIVE == '1'
+        run: CHROME_PATH="$(command -v google-chrome)" APP=app PHASE=new node lab/live.cjs
+      - if: env.LIVE != '1'
+        run: CHROME_PATH="$(command -v google-chrome)" APP=app node lab/lab.cjs
