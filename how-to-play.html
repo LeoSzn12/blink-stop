@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <!-- iPhone Safari: Apple's own "Open in the App Store" banner. Ignored everywhere else. -->
     <meta name="apple-itunes-app" content="app-id=6822026817">
     <title>How to Play - Blink Stop</title>
     <link rel="stylesheet" href="src/style.css?v=31">
     <style>
-        body { overflow: auto; display: block; padding: 1.25rem 1rem 2.5rem; }
+        body { overflow: auto; display: block; padding: calc(1.25rem + var(--safe-top)) max(1rem, var(--safe-right)) calc(2.5rem + var(--safe-bottom)) max(1rem, var(--safe-left)); }
         .content { max-width: 34rem; margin: 0 auto; color: #fff; line-height: 1.45; }
         .back-link { display: inline-block; color: var(--neon-cyan); text-decoration: none; font-weight: 800; padding: .4rem 0; }
         h1 { color: var(--neon-cyan); font-size: clamp(1.7rem, 7vw, 2.3rem); margin: .6rem 0 .25rem; line-height: 1.15; }
