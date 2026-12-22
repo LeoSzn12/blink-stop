@@ -8,7 +8,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         var last: Bool? = nil
-        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+            // Scripts sent by the app count as the player's own tap.
+            (self.window?.rootViewController as? CAPBridgeViewController)?.webView?.evaluateJavaScript("window.__tap ? window.__tap() : 0")
             let now = UIApplication.shared.isIdleTimerDisabled
             if now != last { last = now; print("LAB native idle timer disabled: \(now)"); fflush(stdout) }
         }
