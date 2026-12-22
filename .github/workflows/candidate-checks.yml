@@ -9,37 +9,26 @@ permissions:
 jobs:
   lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['home,midnight', 'rushPhone', 'rushOther', 'race', 'real', 'speed']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - id: cfg
-        run: cat lab/target.env >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: ${{ env.TARGET }}
+          ref: claude/next-level
           path: app
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - run: cd app && npm ci && npm run build
-      - name: Site and address facts
-        if: env.FACTS == '1'
-        continue-on-error: true
+      - run: CHROME_PATH="$(command -v google-chrome)" APP=app TAG=branch ONLY="${{ matrix.part }}" node lab/next.cjs
+      - if: matrix.part == 'speed'
         run: |
-          for h in ankitpatel.si; do for t in NS A CNAME TXT CAA; do echo "FACT $h $t: $(dig +short $h $t | tr '\n' ' ')"; done; done
-          for h in blinkstop.ankitpatel.si blink.ankitpatel.si firstweek.ankitpatel.si astro.ankitpatel.si www.ankitpatel.si nothing-here-xyz.ankitpatel.si www.playblinkstop.com playblinkstop.com; do echo "FACT $h: $(dig +short $h A | tr '\n' ' ') cname=$(dig +short $h CNAME)"; done
-          for u in https://www.playblinkstop.com/ https://playblinkstop.com/ https://www.playblinkstop.com/service-worker.js https://www.playblinkstop.com/vendor/face_mesh/face_mesh_solution_simd_wasm_bin.wasm https://blink-stop.vercel.app/; do echo "FACT headers $u"; curl -sI "$u" | sed 's/^/FACT   /'; done
-          cd app && npm audit 2>&1 | sed 's/^/FACT audit /' | head -60; npm outdated 2>&1 | sed 's/^/FACT outdated /'
-          grep -n -E "UIApplication.shared.open|navigationType|targetFrame|reload" -A3 node_modules/@capacitor/ios/Capacitor/Capacitor/WebViewDelegationHandler.swift | sed 's/^/FACT cap /' | head -90
-          grep -o -E 'new Function|eval\(|createContextLost|webglcontextlost|\.reset=' node_modules/@mediapipe/face_mesh/*.js | sort | uniq -c | sed 's/^/FACT mp /'
-      - name: Save the old live version
-        if: env.LIVE == '1'
-        run: CHROME_PATH="$(command -v google-chrome)" APP=app PHASE=old node lab/live.cjs
-      - name: Wait for the new live version and play it
-        if: env.LIVE == '1'
-        run: CHROME_PATH="$(command -v google-chrome)" APP=app PHASE=new node lab/live.cjs
-      - if: env.LIVE != '1'
-        run: CHROME_PATH="$(command -v google-chrome)" APP=app node lab/lab.cjs
+          cd app && git fetch -q --depth=1 origin main && git checkout -q FETCH_HEAD && npm ci && npm run build && cd ..
+          CHROME_PATH="$(command -v google-chrome)" APP=app TAG=main ONLY=speed node lab/next.cjs
