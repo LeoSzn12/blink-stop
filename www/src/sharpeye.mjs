@@ -218,13 +218,18 @@ export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion =
         ctx.globalAlpha = 1 - p; ctx.strokeStyle = e.centre ? '#ffd23f' : '#fff'; ctx.lineWidth = unit * 0.018 * (1 - p); ctx.beginPath(); ctx.arc(x, y, unit * (0.07 + out * 0.13), 0, TAU); ctx.stroke();
         const colors = ['#ff5964', '#ffd23f', '#ffffff', '#5df2a8', '#4aa8ff'];
         for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + e.at, d = unit * (0.05 + out * (0.13 + (i % 4) * 0.035)); ctx.save(); ctx.translate(x + Math.cos(a) * d, y + Math.sin(a) * d + age * age * unit * 0.5); ctx.rotate(a + age * 9); ctx.fillStyle = colors[i % 5]; ctx.fillRect(-unit * 0.012, -unit * 0.007, unit * 0.024, unit * 0.014); ctx.restore(); }
-        const q = Math.min(1, age / 0.9), grow = q < 0.16 ? 0.6 + q * 3.4 : 1.14 - Math.min(0.14, q - 0.16);
-        const room = e.centre ? 0.27 : 0.12;
-        ctx.globalAlpha = q < 0.6 ? 1 : 1 - (q - 0.6) / 0.4; ctx.translate(Math.min(width - unit * room, Math.max(unit * room, x)), y - unit * (0.13 + q * 0.06)); ctx.scale(grow, grow);
-        bigText(ctx, e.centre ? `Bullseye! +${e.points}` : `+${e.points}`, Math.round(unit * (e.centre ? 0.066 : 0.095)), e.centre ? '#ffd23f' : '#ffffff'); ctx.restore();
+        ctx.restore();
     }
 
     if (aim) drawScope(ctx, X(aim.x), Y(aim.y), unit, now, { locked: !!locked, shot: round.effects.length ? now - round.effects[round.effects.length - 1].at : Infinity, reducedMotion, settling });
+    // The points go on top of everything, clear of the scope.
+    for (const e of round.effects) {
+        if (e.kind !== 'HIT') continue;
+        const x = X(e.x), y = Y(e.y), q = Math.min(1, (now - e.at) / 900), grow = q < 0.16 ? 0.6 + q * 3.4 : 1.14 - Math.min(0.14, q - 0.16), room = e.centre ? 0.27 : 0.12;
+        ctx.save(); ctx.globalAlpha = q < 0.6 ? 1 : 1 - (q - 0.6) / 0.4;
+        ctx.translate(Math.min(width - unit * room, Math.max(unit * room, x)), y - unit * (0.19 + q * 0.05)); ctx.scale(grow, grow);
+        bigText(ctx, e.centre ? `Bullseye! +${e.points}` : `+${e.points}`, Math.round(unit * (e.centre ? 0.066 : 0.095)), e.centre ? '#ffd23f' : '#ffffff'); ctx.restore();
+    }
     if (aim && settling > 0) smallText(ctx, 'Look straight at the circle', width / 2, Y(aim.y) - unit * 0.27, unit * 0.055, width * 0.9);
     ctx.restore();
 }
