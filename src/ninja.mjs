@@ -19,8 +19,8 @@ export const FRUITS = {
     ORANGE: { skin: '#ff9d2e', rind: '#fff0d6', flesh: '#ffb84d', seed: null },
     LIME: { skin: '#7ed321', rind: '#f1ffd9', flesh: '#c2f06b', seed: null },
     PLUM: { skin: '#8b6cff', rind: '#5b3bc4', flesh: '#ffc06b', seed: '#7a3f1d' },
-    KIWI: { skin: '#a97c50', rind: '#e9f7c0', flesh: '#8fd14f', seed: '#2b1155' },
-    BERRY: { skin: '#ff4b57', rind: '#ff8d8d', flesh: '#ffd5cf', seed: null },
+    BLUEBERRY: { skin: '#3f7bff', rind: '#cfe0ff', flesh: '#a9b8ff', juice: '#6f8dff', seed: '#4b57c9' },
+    BERRY: { skin: '#ff4b57', rind: '#ff8d8d', flesh: '#ffd5cf', juice: '#ff4b57', seed: null },
 };
 const KINDS = Object.keys(FRUITS);
 
@@ -175,8 +175,7 @@ function paintWhole(ctx, r, type, gold) {
     const outline = () => {
         ctx.beginPath();
         if (type === 'BERRY') { ctx.moveTo(0, r); ctx.bezierCurveTo(-r * 0.75, r * 0.62, -r * 1.2, -r * 0.45, -r * 0.55, -r * 0.72); ctx.quadraticCurveTo(0, -r * 0.95, r * 0.55, -r * 0.72); ctx.bezierCurveTo(r * 1.2, -r * 0.45, r * 0.75, r * 0.62, 0, r); }
-        else if (type === 'KIWI') ctx.ellipse(0, 0, r * 0.86, r, 0, 0, TAU);
-        else if (type === 'LIME') ctx.ellipse(0, 0, r, r * 0.82, 0, 0, TAU);
+        else if (type === 'LIME') { ctx.moveTo(-r * 1.14, 0); ctx.bezierCurveTo(-r * 0.86, -r * 0.16, -r * 0.8, -r * 0.8, 0, -r * 0.82); ctx.bezierCurveTo(r * 0.8, -r * 0.8, r * 0.86, -r * 0.16, r * 1.14, 0); ctx.bezierCurveTo(r * 0.86, r * 0.16, r * 0.8, r * 0.8, 0, r * 0.82); ctx.bezierCurveTo(-r * 0.8, r * 0.8, -r * 0.86, r * 0.16, -r * 1.14, 0); }
         else ctx.arc(0, 0, r, 0, TAU);
     };
     ctx.fillStyle = body; outline(); ctx.fill();
@@ -185,9 +184,10 @@ function paintWhole(ctx, r, type, gold) {
     if (type === 'BERRY') { ctx.fillStyle = gold ? '#b37400' : '#ffe08a'; for (const [x, y] of [[-0.45, -0.3], [0, -0.42], [0.45, -0.3], [-0.25, 0.05], [0.25, 0.05], [0, 0.42], [-0.6, 0.05], [0.6, 0.05]]) { ctx.beginPath(); ctx.ellipse(x * r, y * r, r * 0.05, r * 0.085, 0, 0, TAU); ctx.fill(); } }
     if (type === 'ORANGE' && !gold) { ctx.fillStyle = 'rgba(190, 90, 0, .28)'; for (let i = 0; i < 14; i++) { ctx.beginPath(); ctx.arc(Math.cos(i * 2.4) * r * (0.25 + (i % 5) * 0.16), Math.sin(i * 2.4) * r * (0.25 + (i % 5) * 0.16), r * 0.035, 0, TAU); ctx.fill(); } }
     ctx.restore();
-    if (type !== 'KIWI') {
+    if (type === 'BLUEBERRY') { ctx.fillStyle = gold ? '#b37400' : '#1f3fa8'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.2 : r * 0.42; ctx.lineTo(Math.cos(a) * d + r * 0.12, Math.sin(a) * d * 0.8 - r * 0.38); } ctx.closePath(); ctx.fill(); }
+    else if (type !== 'LIME') {
         ctx.fillStyle = '#2f9e44'; ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = r * 0.09; ctx.lineCap = 'round';
-        const top = type === 'LIME' ? -r * 0.8 : type === 'BERRY' ? -r * 0.74 : -r * 0.95;
+        const top = type === 'BERRY' ? -r * 0.74 : -r * 0.95;
         if (type === 'BERRY') { for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) { ctx.save(); ctx.translate(0, top); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -r * 0.02 + r * 0.16, r * 0.11, r * 0.24, 0, 0, TAU); ctx.fill(); ctx.restore(); } }
         else { ctx.beginPath(); ctx.moveTo(0, top + r * 0.08); ctx.quadraticCurveTo(r * 0.03, top - r * 0.12, r * 0.1, top - r * 0.2); ctx.stroke(); ctx.save(); ctx.translate(r * 0.08, top - r * 0.06); ctx.rotate(-0.5); ctx.beginPath(); ctx.ellipse(r * 0.22, 0, r * 0.24, r * 0.1, 0, 0, TAU); ctx.fill(); ctx.restore(); }
     }
@@ -200,7 +200,6 @@ function paintHalf(ctx, r, type, gold) {
     ctx.fillStyle = gold ? '#fff3c4' : f.rind; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.34, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = gold ? '#ffd95c' : f.flesh; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.84, r * 0.27, 0, 0, TAU); ctx.fill();
     if (type === 'ORANGE' || type === 'LIME') { ctx.strokeStyle = 'rgba(255, 255, 255, .85)'; ctx.lineWidth = r * 0.05; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4 + 0.2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.25); ctx.lineTo(-Math.cos(a) * r * 0.8, -Math.sin(a) * r * 0.25); ctx.stroke(); } }
-    else if (type === 'KIWI') { ctx.fillStyle = '#f6ffe0'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.26, r * 0.09, 0, 0, TAU); ctx.fill(); }
     if (f.seed) { ctx.fillStyle = f.seed; const seeds = type === 'PLUM' ? [[0, 0, 0.2]] : [[-0.5, 0.02, 0.06], [-0.2, -0.1, 0.06], [0.15, 0.1, 0.06], [0.45, -0.04, 0.06], [-0.1, 0.13, 0.06]]; for (const [x, y, s] of seeds) { ctx.beginPath(); ctx.ellipse(x * r, y * r, s * r, s * r * 0.6, 0, 0, TAU); ctx.fill(); } }
     ctx.strokeStyle = 'rgba(255, 255, 255, .35)'; ctx.lineWidth = r * 0.05; ctx.beginPath(); ctx.arc(0, 0, r * 0.86, Math.PI * 0.15, Math.PI * 0.5); ctx.stroke();
 }
@@ -280,7 +279,7 @@ export function drawNinja(ctx, round, width, height, now, { reducedMotion = fals
     for (const e of round.effects) {
         const age = (now - e.at) / 1000, p = Math.min(1, age / 0.9), x = X(e.x), yy = Y(e.y);
         if (e.kind !== 'CUT') continue;
-        const f = FRUITS[e.type], juice = e.gold ? '#ffd23f' : e.type === 'KIWI' || e.type === 'LIME' ? f.flesh : f.flesh === '#ffd5cf' ? '#ff4b57' : f.flesh;
+        const f = FRUITS[e.type], juice = e.gold ? '#ffd23f' : f.juice || f.flesh;
         ctx.save(); ctx.translate(x, yy); ctx.rotate(e.angle);
         // Juice: a ring of drops thrown out along the cut, falling as they go.
         for (let i = 0; i < 14; i++) {

@@ -95,7 +95,7 @@ export function createArcade({ audio, soundOn = () => true, haptics, callout, on
         // For the automatic play tests only.
         debug(now) {
             if (mode === 'SHARPEYE') return { kind: mode, score: round.score, hits: round.hits, shots: round.shots, left: round.timeLeft(), ready: aim.ready, aim: point, on: round.onTarget(point, now)?.kind || null, targets: round.targets.filter(t => !t.hitAt && !t.leftAt).map(t => ({ kind: t.kind, ...round.placeOf(t, now), age: now - t.bornAt })) };
-            return { kind: mode, score: round.score, number: round.number, signal: round.signal(now), up: round.itemsUp(now).length, fruit: round.wave.items.filter(i => i.kind !== 'BOMB').length, lives: round.livesLeft(), shape: round.wave.shape };
+            return { kind: mode, score: round.score, number: round.number, signal: round.signal(now), up: round.itemsUp(now).length, fruit: round.wave.items.filter(i => i.kind !== 'BOMB').length, lives: round.livesLeft(), shape: round.wave.shape, boom: !!round.boom };
         },
     };
 }
