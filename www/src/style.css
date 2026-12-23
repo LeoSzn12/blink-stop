@@ -523,3 +523,8 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
     .glass, .options-container, .challenge-banner, .party-resume, .app-banner, .desk-panel, .camera-problem .camera-error, .final-score { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
     #game-over-screen { background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 50%, var(--sky-3)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* The iPhone app draws under the clock and battery, whose text is light: a soft plum tint keeps
+   them readable over the sky and over a scrolled page. No notch or not the app: no height. */
+body::after { content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 150; height: calc(var(--safe-top) * 1.15); background: linear-gradient(rgba(43, 17, 85, .72) 60%, rgba(43, 17, 85, 0)); pointer-events: none; }
+body.in-game::after { display: none; }

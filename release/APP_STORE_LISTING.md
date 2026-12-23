@@ -1,130 +1,100 @@
-# App Store listing and launch checklist (iOS 1.0)
+# App Store listing (iPhone and iPad, version 1.0.2)
 
-Prepared November 18, 2026. Copy below is ready to paste into App Store Connect.
-Everything here describes the build on this branch; re-read it against the final
-TestFlight build before submitting. See STORE_SUBMISSION.md for the privacy and
-content-rating reasoning and DEVICE_TESTS.md for the phone checks.
+Prepared December 22, 2026 for version 1.0.2. See STORE_SUBMISSION.md for the privacy
+reasoning, IOS_CLOUD_SIGNING.md for signing, and DEVICE_TESTS.md for the phone checks.
 
-## Where things stand
+## How a version ships
 
-- Signing already works: the `iOS cloud archive and TestFlight` workflow ran a
-  signed archive on main on October 14, 2026 with the `ios-signing` environment,
-  and the owner installed TestFlight build 1.0 (2.1) on an iPhone 14.
-- The calibration fix (PR #3) has not been confirmed on that iPhone yet.
-- `Info.plist` now declares `ITSAppUsesNonExemptEncryption = false` (the app only
-  uses the operating system's standard encryption), so App Store Connect stops
-  asking the export-compliance question for every build, and
-  `NSPhotoLibraryAddUsageDescription`, which iOS requires before the share
-  sheet's Save Image action can write a photo or card to the library.
-- Store screenshots: Candidate checks, run manually (Actions > Candidate checks >
-  Run workflow), uploads `ios-store-menu-screenshots` with a 6.9-inch iPhone and a
-  13-inch iPad capture of the real native menu. Those are the two required sizes
-  for a universal app. Add real gameplay shots too if you can.
-
-## Owner steps, in order
-
-1. Merge the holiday skins pull request into main.
-2. GitHub > Actions > iOS cloud archive and TestFlight > Run workflow on main,
-   with "upload to TestFlight" ticked.
-3. When Apple finishes processing (TestFlight shows the new build), install it on
-   your iPhone and play one round with each skin in normal and dim light. Check
-   that calibration completes and Share Photo opens the share sheet.
-4. GitHub > Actions > Candidate checks > Run workflow on main, then download the
-   `ios-store-menu-screenshots` artifact.
-5. App Store Connect > Blink Stop > the 1.0 version page: paste the listing below,
-   upload the screenshots, choose the new build, and complete App Privacy, Age
-   Rating and pricing (Free).
-6. Add for Review > Submit. Apple's review usually takes a day or two; a rejection
-   comes with a reason you can reply to from the same page.
+1. Set MARKETING_VERSION in ios/App/App.xcodeproj/project.pbxproj (two places) and merge to main.
+   The build number comes from the workflow run, so it is never typed.
+2. GitHub > Actions > iOS cloud archive and TestFlight > Run workflow on main, with
+   "upload to TestFlight" ticked. The owner approves the ios-signing step.
+3. Play the TestFlight build on a real iPhone.
+4. App Store Connect: new version, paste the copy below, choose the build, Add for Review, Submit.
+5. After Apple's approval the owner presses Release. Release is set to manual.
 
 ## Listing copy
 
-This copy matches builds from November 18, 2026 on: the home screen has
-Endurance, Precision and Blink Olympics, with 30 Seconds, Daily and Surprise
-under More ways to play. Build 1.0 (8.1) predates it, so don't submit that one
-with this copy.
-
 - **Name (30):** Blink Stop
 - **Subtitle (30):** Staring contest party game
-- **Promotional text (170):** New for the holidays: Thanksgiving, Christmas and Party skins put a hat on your head while you play, then frame the moment you blinked for the group chat.
-- **Keywords (100):** staring contest,dont blink,party game,family,holiday,thanksgiving,christmas,friends,challenge,eyes
+- **Promotional text (170), until December 31:** Christmas table or New Year countdown: who blinks first? Pop balloons with a blink, pass the phone around, and play today's Daily Balloon Pop. Free, no ads.
+- **Promotional text (170), from January 1:** New year, new streak. Everyone gets the same balloons in the Daily Balloon Pop. Blink to pop them, then dare a friend to beat you. Free, no ads, no account.
+- **Keywords (100):** family,friends,balloon,pop,eye,face,camera,filter,challenge,christmas,new year,holiday,jokes,dare
 - **Primary category:** Games. Subcategories: Casual, Family.
 - **Support URL:** https://www.playblinkstop.com/support.html
 - **Marketing URL:** https://www.playblinkstop.com/
 - **Privacy Policy URL:** https://www.playblinkstop.com/privacy.html
-- **Copyright:** 2026 Nova Acquisitions LLC (or the seller's legal name if the
-  Apple membership stays Individual)
 - **Price:** Free. No in-app purchases.
+
+### What's New
+
+A big one for the holidays.
+
+NEW
+• Daily Balloon Pop: everyone gets the same balloons each day. Play every day to grow your streak, then share your score.
+• New Year look: a top hat with the year on it.
+• Jokes in Pass the Phone, plus lots of new jokes and dares.
+• Balloon Pop turns in Pass the Phone now last 60 seconds at most, so nobody waits long.
+
+BETTER
+• The game now watches your smile too, so a laugh is less likely to count as a blink.
+• Less waiting between rounds.
+• Your party is saved. If a call comes in or the camera stops, carry on where you left off.
+• The screen stays on while you play.
+• Text grows with your iPhone's Text Size setting.
+• If the camera is off, a button takes you straight to Settings.
 
 ### Description
 
-Don't blink.
+Don't blink. Or blink at exactly the right moment.
 
-Blink Stop is a staring contest against your own camera. Hold your eyes open as
-long as you can. The moment you blink, the round ends and the game catches you
-mid-blink.
+Blink Stop is a game you play with your eyes. The front camera sees when you blink, and that's the only button you need.
 
-Made for get-togethers: pass the phone around the Thanksgiving table, settle
-who does the dishes at the Christmas party, or kill time in a long line.
+Made for get-togethers: pass the phone around the Christmas table, settle who does the dishes, or fill the last ten minutes before midnight on New Year's Eve.
 
-HOLIDAY SKINS
-• Thanksgiving: a pilgrim hat and turkey feathers follow your face
-• Christmas: a Santa hat and falling snow
-• Party: a party hat and confetti for any celebration
-After each round, Share Photo frames the moment you blinked with your time,
-ready for the family group chat.
+BALLOON POP
+Blink when a balloon is in the zone to pop it. You have 3 lives, and it speeds up as you go. Catch the fast golden balloons for bonus points.
 
-GAME MODES
-• Endurance: how long can you keep your eyes open?
-• Precision: blink right at 10 seconds (or pick 5 or 15)
-• Blink Olympics: party games for family and friends (below)
-• More ways to play: 30 Seconds, Daily (a new twist every day), and Surprise
-  (an optional 30-second round with a sudden face that can startle you)
+DAILY BALLOON POP
+Everyone gets the same balloons each day. Play daily to grow your streak and share your score.
 
-BLINK OLYMPICS
-• Balloon Pop: blink to pop balloons as they float through the zone
+PASS THE PHONE
+2 to 8 players take turns on one phone with Balloon Pop, Don't Blink or Jokes. The top two meet in a stare-down final. The champion gets the crown, and last place gets a dare.
+
+MORE GAMES
+• Don't Blink: keep your eyes open as long as you can
+• Precision: blink right at 5, 10 or 15 seconds, or stop the gas pump at exactly $10.00
+• Flash: blink the moment it turns green
+• Blink Beat: blink to the beat as notes hit the line
 • Stare-Down: two faces, one phone, first to blink loses
-• Pass the Phone: 2 to 8 players take turns, the top two meet in a final, and the champion gets a crown
-• Blink Reel: everyone's caught-blinking photos in one picture
-• Dares for whoever blinks first, themed for each holiday
-• Distraction: the phone tells jokes while you try not to blink
+• Jokes: the phone tells jokes while you try not to blink
 
-CHALLENGE FRIENDS
-Send a challenge link in your holiday skin, or a short blink clip made on your
-phone. Friends play the same mode and target on their own phone, or hand yours
-over with Friend's Turn.
+PICK YOUR LOOK
+Wear a Santa hat for Christmas, a top hat for New Year, a pilgrim hat for Thanksgiving, or a party hat any day. They're drawn on your face while you play.
+
+SHARE THE MOMENT
+After a round, share a framed photo, a short clip of the blink, or a challenge link so a friend can try to beat you. Keep the best scores on your family scoreboard.
 
 PRIVATE BY DESIGN
-Blink detection runs entirely on your device. Camera frames are never uploaded,
-there are no accounts, ads or tracking, and scores stay on your phone. Photos
-are only shared when you tap Share Photo.
+Your blinks are read on your phone. The camera picture is never uploaded. There are no accounts, no ads and no tracking, and your scores stay on your phone. Photos and clips only leave it when you share them.
 
-Blink normally between rounds and take breaks. Blink Stop is entertainment, not a
-health or vision tool.
+Blink normally between rounds and take breaks. Blink Stop is entertainment, not a health or vision tool.
 
 ## App Review notes
 
-No sign-in, payment or server is needed. Open the app, choose a skin (optional),
-then tap Endurance and allow front-camera access. Keep your face in view with
-eyes open while it calibrates, then blink to end the round. The hat is drawn on
-the device over the camera preview; detection reads the camera frames, not the
-drawings.
+No sign-in, payment or server is needed.
 
-The home screen has three games: Endurance (how long you can keep your eyes
-open), Precision (blink right at 10 seconds; Change target time picks 5 or 15)
-and Blink Olympics. Blink Olympics holds Balloon Pop, Stare-Down (two people in
-front of the front camera, first to blink loses), Pass the Phone (2 to 8 players
-take turns on one phone; typed names and round photos stay in memory only and
-are discarded when the game ends) and Distraction (on-screen jokes). More ways
-to play holds 30 Seconds, Daily and Surprise. Surprise is opt-in, shows a warning
-first, and has sound off by default.
+To test: open the app and tap BALLOON POP, allow the front camera, pick a look (optional) and tap PLAY. Hold the phone at eye level in good light with your eyes open while it sets up. The first time, it asks for one blink. Then blink when a balloon is inside the zone. Missing three ends the round.
 
-After a round, Share Photo opens the system share sheet with a framed JPEG,
-Share Card exports a photo-free PNG, and Share Clip makes a short video of the
-blink on the device and opens the share sheet. A challenge link carries only the
-mode, target, score and skin. Nothing is shared unless the player taps a share
-button. There are no ads, accounts or tracking. Camera frames, landmarks and
-scores never leave the device.
+Home also has Daily Balloon Pop (the same balloons for everyone that day), Pass the Phone (2 to 8 players on one phone), Don't Blink, Precision (including Gas Pump) and More Games (Flash, Blink Beat, Stare-Down for two people, Jokes).
+
+A 30-second Surprise round, in which a drawn face appears suddenly, is not on the menu. It opens only from a friend's challenge code, shows a warning first and has sound off by default. To see it, open "Have a friend's code?" on the home screen and enter BS1-S-0-10000.
+
+Hats and decorations are drawn on the device over the camera view. Blinks are read from the camera frames on the device, and frames are never uploaded. Scores and names stay on the device. Names typed for Pass the Phone are saved on the device only while that party is on. Photo, Clip, Card and Challenge each open the system share sheet and send nothing unless the player taps them. Challenge links carry the game, target, score and look, with no name or photo.
+
+No ads, tracking, accounts or in-app purchases.
+Privacy: https://www.playblinkstop.com/privacy.html
+Support: https://www.playblinkstop.com/support.html
 
 ## App Privacy answers
 
@@ -134,6 +104,6 @@ report before submitting.
 
 ## Age rating questionnaire
 
-Answer from the final build. Surprise Mode shows a sudden illustrated face, so
-answer the fear/horror question as infrequent and mild. No violence, gambling,
+Answer from the final build. Surprise shows a sudden drawn face, only from a friend's code and
+after a warning, so the fear/horror question is infrequent at most. No violence, gambling,
 purchases, messaging, user-generated content, web browsing or location.

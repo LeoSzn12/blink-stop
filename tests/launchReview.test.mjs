@@ -85,6 +85,33 @@ test('the screen stays on during a game and is let go after', async () => {
     await createWakeLock({ wakeLock: { request: async () => { throw new Error('low battery'); } } }).on();
 });
 
+test('in the iPhone app the screen is kept on by the app itself', async () => {
+    const calls = []; let refuse = false, asked = 0;
+    const nav = { wakeLock: { request: async () => { asked++; return { release: async () => {}, addEventListener() {} }; } } };
+    const app = { isNativePlatform: () => true, isPluginAvailable: name => name === 'KeepAwake',
+        Plugins: { KeepAwake: { set: async ({ on }) => { if (refuse) throw new Error('no'); calls.push(on); } } } };
+    const lock = createWakeLock(nav, app);
+    await lock.on();
+    assert.equal(lock.held, true);
+    lock.off(); await null; await null;
+    assert.equal(lock.held, false);
+    // Off once at the start (in case the page restarted mid-game), then on, then off.
+    assert.deepEqual(calls, [false, true, false]);
+    assert.equal(asked, 0);
+    // Ended while the app was still answering: not left on.
+    const late = lock.on(); lock.off(); await late; await null;
+    assert.equal(calls.at(-1), false);
+    // An app without the switch (Android) uses the browser's lock.
+    await createWakeLock(nav, { isNativePlatform: () => true, isPluginAvailable: () => false }).on();
+    assert.equal(asked, 1);
+    refuse = true; await lock.on();
+    assert.equal(asked, 2);
+    const swift = readFileSync(new URL('../ios/App/App/AppDelegate.swift', import.meta.url), 'utf8');
+    assert.match(swift, /jsName = "KeepAwake"/);
+    assert.match(swift, /isIdleTimerDisabled = on/);
+    assert.match(readFileSync(new URL('../ios/App/App/Base.lproj/Main.storyboard', import.meta.url), 'utf8'), /customClass="GameViewController" customModule="App"/);
+});
+
 test('a browser that blocks storage still gets a working game, with scores for this visit', () => {
     const store = safeStorage(() => { throw new Error('SecurityError'); });
     assert.equal(store.getItem('a'), null);
