@@ -1,6 +1,6 @@
 // One saved copy per version of the site. The build writes the version here, from the content
 // of every file below (scripts/stamp-version.mjs), so a deploy can never forget to change it.
-const BUILD = 'd18fe3bf9c76';
+const BUILD = '80f9ab39effd';
 const CACHE_NAME = `blink-stop-${BUILD}`;
 // The 10 MB face model rarely changes, so it lives in its own cache: app updates
 // re-download only the small files, not the model. Bump only when vendor/face_mesh changes.
