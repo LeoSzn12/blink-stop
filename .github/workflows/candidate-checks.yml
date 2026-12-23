@@ -1,0 +1,43 @@
+name: Candidate checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: Branch or commit of the game, type: string, default: claude/sharpeye-blink-ninja }
+      script: { description: Lab script, type: string, default: aim }
+      only: { description: Scenes, type: string, default: '["all"]' }
+      engine: { description: webkit or chrome, type: string, default: chrome }
+      tag: { description: Name put on the pictures, type: string, default: now }
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        only: ${{ fromJSON(inputs.only) }}
+    runs-on: ${{ inputs.engine == 'chrome' && 'ubuntu-latest' || 'macos-15' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+          path: app
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - env:
+          ENGINE: ${{ inputs.engine }}
+        run: cd app && npm ci --silent && npm run build --silent && if [ "$ENGINE" != chrome ]; then npx playwright install webkit > /dev/null; fi
+      - env:
+          TAG: ${{ inputs.tag }}
+          ONLY: ${{ matrix.only }}
+          ENGINE: ${{ inputs.engine }}
+          SCRIPT: ${{ inputs.script }}
+        run: CHROME_PATH="$(command -v google-chrome || true)" APP=app node "lab/$SCRIPT.cjs"
