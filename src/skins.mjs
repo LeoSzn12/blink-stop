@@ -229,6 +229,14 @@ export function selfieCaption({ reason, mode, elapsed, target, score }) {
         const n = Number.isFinite(score) ? score : 0;
         return { headline: `${n} NOTE${n === 1 ? '' : 'S'} HIT!`, detail: 'Hit the beat just by blinking. Your turn?' };
     }
+    if (mode === 'RUSH') {
+        const n = Number.isFinite(score) ? score : 0;
+        return { headline: `${n} WON IN BLINK RUSH!`, detail: 'Tiny games, all played by blinking. Your turn?' };
+    }
+    if (mode === 'MIDNIGHT' && reason !== 'DISQUALIFIED') {
+        if (reason === 'WIN_MIDNIGHT') return { headline: `HELLO ${newYear()}!`, detail: 'Stared into the New Year without blinking' };
+        return { headline: 'BLINKED AND MISSED IT!', detail: `Held out ${time} of the last 10 seconds` };
+    }
     if (mode === 'BALLOON') {
         const n = Number.isFinite(score) ? score : 0;
         return { headline: `${n} BALLOON${n === 1 ? '' : 'S'} POPPED!`, detail: 'Popped just by blinking. Your turn?' };

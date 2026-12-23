@@ -24,14 +24,16 @@ test('offline reload loads versioned scripts, styles, policies, and the inferenc
         assert.equal(saved.filter(name => name.endsWith('.wasm')).length, 1, saved.join(', '));
         await context.setOffline(true);
         await page.reload();
-        assert.equal(await page.locator('.mode-btn').count(), 13);
+        assert.equal(await page.locator('.mode-btn').count(), 15);
         // The daily card text is filled in by daily.mjs, so it proves that module loaded offline.
         assert.match(await page.locator('#daily-card').innerText(), /Daily #\d+/);
         assert.equal(await page.locator('.mode-selection').evaluate(el => getComputedStyle(el).display), 'flex');
         // Back must respond: this proves main.js and its imports actually executed offline.
+        await page.locator('[data-mode="OLYMPICS"]').click();
+        await page.waitForTimeout(500);
         await page.locator('[data-mode="PRECISION"]').click();
         await page.locator('#precision-back-btn').click();
-        assert.equal(await page.locator('.mode-selection').isVisible(), true);
+        assert.equal(await page.locator('#olympics-options').isVisible(), true);
         await page.waitForFunction(() => typeof FaceMesh === 'function'); // main.js adds the tracker's script itself
         const result = await page.evaluate(async () => {
             const mesh = new FaceMesh({ locateFile: file => `vendor/face_mesh/${file}` });
