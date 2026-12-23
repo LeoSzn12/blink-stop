@@ -393,7 +393,7 @@ test('party: every player takes a turn, photos go to the reel, and the champion 
   h.el('party-names').value = 'Ana\nBen';
   h.click('party-start-btn');
   assert.equal(h.debug.getState(), 'PARTY');
-  assert.match(h.el('party-message').textContent, /Ana, you're up/);
+  assert.match(h.el('party-message').textContent, /Turn 1 of \d: Ana/);
   h.click('party-go-btn'); await h.settle();
   h.debug.endGame('BLINK');
   assert.equal(h.el('party-next-btn').classList.contains('hidden'), false);
@@ -406,7 +406,7 @@ test('party: every player takes a turn, photos go to the reel, and the champion 
   h.debug.endGame('BLINK');
   assert.match(h.el('party-next-btn').textContent, /final/);
   h.click('party-next-btn');
-  assert.equal(h.el('party-title').textContent, 'The final');
+  assert.equal(h.el('party-title').textContent.slice(0, 9), 'The final');
   h.click('party-skip-btn');
   await h.settle();
   assert.match(h.el('party-title').textContent, /wins!/);

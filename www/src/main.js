@@ -290,15 +290,15 @@ function startClip(reason, elapsed, score) {
     }
     const caption = selfieCaption({ reason, mode: currentMode, elapsed, target: precisionTarget, score });
     if (currentMode === 'PUMP') caption.timeLabel = seconds => formatDollars(pumpDollars(seconds));
-    beginClip(balloonOver ? { ...caption, stamp: 'GAME OVER', before: 'POP THEM ALL...' }
-        : rushOver ? { ...caption, stamp: 'GAME OVER', before: 'BLINK RUSH...' }
-            : currentMode === 'MIDNIGHT' ? { ...caption, stamp: newYearSeen ? `${midnightYear()}!` : 'BLINK!', before: "DON'T BLINK INTO THE NEW YEAR..." } : caption);
+    beginClip(balloonOver ? { ...caption, stamp: 'Game over', before: 'Pop them all…' }
+        : rushOver ? { ...caption, stamp: 'Game over', before: 'Blink Rush…' }
+            : currentMode === 'MIDNIGHT' ? { ...caption, stamp: newYearSeen ? `${midnightYear()}!` : 'Blink!', before: "Don't blink into the New Year…" } : caption);
 }
 
 // The stare-down final (and any stare-down) gets a clip of the blink that decided it.
 function startVersusClip(caption, elapsed) {
     if (!clipCanMake || !clip.mark(lastFrameAt, elapsed)) { clip.reset(); return; }
-    beginClip({ ...caption, before: 'FIRST TO BLINK LOSES...' });
+    beginClip({ ...caption, before: 'First to blink loses…' });
 }
 
 function beginClip(caption) {
@@ -2050,7 +2050,7 @@ function renderQuickLives() {
     const icons = [];
     for (let i = 0; i < BEAT_LIVES; i++) {
         const icon = document.createElement('span');
-        icon.textContent = '🎵';
+        icon.textContent = '❤️';
         icon.className = i < left ? 'life' : 'life lost';
         icons.push(icon);
     }
@@ -2083,7 +2083,7 @@ function startQuickRound(mode) {
         scoreDisplay.innerText = '0';
         balloonLayer.classList.remove('hidden');
         sizeBalloonLayer();
-        faceStatusText.innerText = 'Listen to the beat. Blink as each note hits the line';
+        faceStatusText.innerText = 'Blink as each note reaches the ring';
         livesDisplay.classList.remove('hidden');
         renderQuickLives();
     }
@@ -2167,7 +2167,7 @@ function handleQuickEye(eye, now) {
                     if (result.lifeBack) renderQuickLives();
                     faceStatusText.innerText = result.lifeBack ? `${result.combo} in a row! Life back` : result.combo >= 3 ? `${result.combo} in a row!` : result.kind === 'PERFECT' ? 'Perfect!' : 'Good!';
                 } else if (result.kind === 'STRAY') {
-                    faceStatusText.innerText = 'Wait for a note to reach the line';
+                    faceStatusText.innerText = 'Wait for a note to reach the ring';
                 }
             }
             if (quickRound.over) return endQuick(false);
@@ -2210,22 +2210,26 @@ document.getElementById('olympics-back-btn').addEventListener('click', () => {
 });
 
 // Family scoreboard: everyone's best scores on this phone, per game. Saved on the device only.
-const SCOREBOARD_GAMES = [['BALLOON', '🎈 Balloon Pop'], ['RUSH', '🚀 Blink Rush'], ['CLASSIC', "👁️ Don't Blink"], ['PRECISION', '🎯 Precision'], ['PUMP', '⛽ Gas Pump'],
-    ['FLASH', '⚡ Flash'], ['BEAT', '🎵 Blink Beat'], ['DISTRACT', '😂 Jokes']];
+const SCOREBOARD_GAMES = [['BALLOON', 'Balloon Pop', 'blue', 'balloon'], ['RUSH', 'Blink Rush', 'coral', 'rocket'], ['CLASSIC', "Don't Blink", 'violet', 'eye'], ['PRECISION', 'Precision', 'coral', 'target'],
+    ['PUMP', 'Gas Pump', 'mint', 'pump'], ['FLASH', 'Flash', 'sun', 'bolt'], ['BEAT', 'Blink Beat', 'violet', 'note'], ['DISTRACT', 'Jokes', 'mint', 'laugh']];
 const scoreboardOptions = document.getElementById('scoreboard-options');
 function renderScoreboard() {
     const list = document.getElementById('scoreboard-list');
     if (!list) return;
     list.innerHTML = '';
     let any = false;
-    for (const [mode, title] of SCOREBOARD_GAMES) {
+    for (const [mode, title, tint, picture] of SCOREBOARD_GAMES) {
         const scores = Leaderboard.get(mode);
         if (!scores || !scores.length) continue;
         any = true;
         const section = document.createElement('section');
         section.className = 'scoreboard-game';
         const heading = document.createElement('h3');
-        heading.textContent = title;
+        const icon = document.createElement('span');
+        icon.className = `mode-icon tint-${tint}`;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = `<svg><use href="#i-${picture}"/></svg>`;
+        heading.append(icon, title);
         const ol = document.createElement('ul');
         scores.slice(0, 5).forEach((entry, index) => appendScore(ol, entry, index, mode, document));
         section.append(heading, ol);
@@ -2400,6 +2404,7 @@ function renderStandings() {
 const championCrown = document.getElementById('champion-crown');
 function showPartyScreen(stage) {
     partyStage = stage;
+    partyScreen.dataset.stage = stage;
     // Every landing on the party screen is a settled point: keep it, in case the page reloads.
     savePartySnapshot(store, party);
     hidePartyResume();
@@ -2416,17 +2421,17 @@ function showPartyScreen(stage) {
     partyReelStatus.textContent = '';
     renderStandings();
     if (stage === 'NEXT_TURN') {
-        partyTitle.textContent = 'Pass the phone';
-        partyMessage.textContent = party.game === 'BALLOON'
-            ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Pop as many balloons as you can in ${PARTY_TURN_S} seconds. 3 lives.`
-            : party.game === 'RUSH' ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Win as many tiny games as you can in ${PARTY_TURN_S} seconds. 3 lives.`
-            : party.game === 'DISTRACT' ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Everyone else, read the jokes out loud!`
-                : `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Eyes open, no do-overs.`;
+        partyTitle.textContent = `${party.current()}, you're up!`;
+        const turn = `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}.`;
+        partyMessage.textContent = party.game === 'BALLOON' ? `${turn} Pop all you can in ${PARTY_TURN_S} seconds. 3 lives.`
+            : party.game === 'RUSH' ? `${turn} Win all the tiny games you can in ${PARTY_TURN_S} seconds. 3 lives.`
+            : party.game === 'DISTRACT' ? `${turn} Everyone else, read the jokes out loud!`
+                : `${turn} Eyes open, no do-overs.`;
         partyGoBtn.textContent = `Start ${party.current()}'s turn`;
     } else if (stage === 'FINAL') {
         const [left, right] = party.finalists();
-        partyTitle.textContent = 'The final';
-        partyMessage.textContent = `${left} vs ${right}, head-to-head. Sit side by side with a light in front of you: ${left} on the left, ${right} on the right. First to blink loses.`;
+        partyTitle.textContent = `The final: ${left} vs ${right}`;
+        partyMessage.textContent = `${left} sits on the left, ${right} on the right, with a light in front of you. First to blink loses.`;
         partyGoBtn.textContent = 'Start the final';
         partySkipBtn.classList.remove('hidden');
     } else {
@@ -2712,6 +2717,7 @@ function startGame(mode) {
         let best = null, readable = true;
         try { best = Number.parseFloat(store.getItem(bestKey('CLASSIC'))); } catch { readable = false; }
         wrValue.innerText = !readable ? 'Unavailable' : Number.isFinite(best) ? `${best.toFixed(2)}s` : 'None yet';
+        worldRecordDisplay.classList.toggle('hidden', !Number.isFinite(best));
     } else {
         // Endurance, Daily, Surprise, Distraction and Head-to-head
         hudLabel.innerText = mode === 'VERSUS' ? 'Stare-down' : mode === 'MIDNIGHT' ? `${midnightYear()} in` : 'Time';
@@ -2765,7 +2771,7 @@ function roundTipFor(mode) {
         case 'RUSH': return 'Tiny games, a few seconds each. Do what it says with a blink. It speeds up!';
         case 'MIDNIGHT': return `The last 10 seconds of the year. Don't blink until it's ${midnightYear()}!`;
         case 'FLASH': return 'Wait for green, then blink as fast as you can.';
-        case 'BEAT': return 'Notes slide down to the line with the beat. Blink as each one hits it.';
+        case 'BEAT': return 'Notes slide in with the beat. Blink as each one reaches the ring.';
         case 'VERSUS': return 'First to blink loses.';
         default: return 'Keep your eyes open as long as you can.';
     }
@@ -3417,7 +3423,9 @@ function onResults(results, session) {
         // Update face tracking status
         if (gameState === 'PLAYING' || gameState === 'ENDURANCE') {
             faceStatus.classList.remove('hidden', 'not-detected');
-            faceStatusText.innerText = currentMode === 'MIDNIGHT' ? "Don't blink!" : gameState === 'PLAYING' && currentMode === 'PRECISION' && (Date.now() - startTime) / 1000 >= PRECISION_CLOCK_SHOWN_S ? 'Clock hidden. Count it in your head' : party && partyTurn ? `${party.current()}'s turn. Don't blink!` : 'Tracking eyes...';
+            const line = currentMode === 'MIDNIGHT' ? "Don't blink!" : gameState === 'PLAYING' && currentMode === 'PRECISION' && (Date.now() - startTime) / 1000 >= PRECISION_CLOCK_SHOWN_S ? 'Clock hidden. Count it in your head' : party && partyTurn ? `${party.current()}'s turn. Don't blink!` : '';
+            faceStatus.classList.toggle('quiet', !line); // the face is on screen: no need to say it is seen
+            if (line) faceStatusText.innerText = line;
         }
 
         // Visual Debug: Show if face is detected

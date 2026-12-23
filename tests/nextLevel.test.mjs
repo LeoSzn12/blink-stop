@@ -184,7 +184,7 @@ test('the trail shows wins by icon and misses by a cross, and every miss has its
 
 test('Blink Rush scores share, challenge and play in a party', () => {
     assert.equal(resultDetails({ mode: 'RUSH', score: 14 }).metric, '14 won');
-    assert.match(challengeOutcome({ mode: 'RUSH', score: 5 }, { mode: 'RUSH', score: 4 }), /BEATEN/);
+    assert.match(challengeOutcome({ mode: 'RUSH', score: 5 }, { mode: 'RUSH', score: 4 }), /beaten/);
     assert.throws(() => resultDetails({ mode: 'RUSH', score: 1.5 }));
     const party = createParty(['Mom', 'Zed'], { game: 'RUSH' });
     party.record(4);

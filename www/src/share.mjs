@@ -81,9 +81,9 @@ export function challengeFrom(result) {
 export function challengeOutcome(result, challenge) {
     if (!challenge || result.mode !== challenge.mode || (result.mode === 'PRECISION' && result.target !== challenge.target)) return '';
     const difference = Math.round(result.score * 1000) - Math.round(challenge.score * 1000);
-    if (difference === 0) return 'TIE! Rematch?';
+    if (difference === 0) return "It's a tie! Rematch?";
     const won = LOWER_WINS.includes(result.mode) ? difference < 0 : difference > 0;
-    return won ? 'CHALLENGE BEATEN! Your friend is up next.' : 'FRIEND TAKES THIS ROUND. Rematch when ready?';
+    return won ? 'Challenge beaten! Your friend is up next.' : 'Your friend takes this round. Rematch?';
 }
 
 // Skins that change how the brag reads ("as a turkey"). Classic adds nothing.

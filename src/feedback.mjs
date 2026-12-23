@@ -1,4 +1,4 @@
-import { bigText } from './balloons.mjs';
+import { bigText } from './look.mjs';
 // Game feel: haptics, confetti and big callouts. Everything is made in code (no images or
 // sound files), and every effect respects reduced motion.
 

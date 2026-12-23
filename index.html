@@ -10,7 +10,7 @@
     <!-- One home address: the plain domain, any forwarding subdomain and the hosting address all count as this one. -->
     <link rel="canonical" href="https://www.playblinkstop.com/">
     <meta name="theme-color" content="#5bb8ff">
-    <link rel="stylesheet" href="src/style.css?v=34">
+    <link rel="stylesheet" href="src/style.css?v=35">
 
     <link rel="manifest" href="manifest.json">
 
@@ -55,6 +55,7 @@
     <link rel="modulepreload" href="src/clip.mjs">
     <link rel="modulepreload" href="src/pump.mjs">
     <link rel="modulepreload" href="src/race.mjs">
+    <link rel="modulepreload" href="src/look.mjs">
     <link rel="modulepreload" href="src/rush.mjs">
     <link rel="modulepreload" href="src/midnight.mjs">
     <link rel="modulepreload" href="src/feedback.mjs">
@@ -89,6 +90,8 @@
         <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 4.700 20 2.500v13.300a3.400 3.400 0 1 1-2.300-3.200V7.200L11.300 8.500v10a3.400 3.400 0 1 1-2.300-3.200z"/></symbol>
         <symbol id="i-duel" viewBox="0 0 24 24"><circle cx="6.500" cy="12" r="5"/><circle cx="17.500" cy="12" r="5"/><circle cx="8.300" cy="12" r="1.900" fill="var(--chip-deep,#0f4f99)"/><circle cx="15.700" cy="12" r="1.900" fill="var(--chip-deep,#0f4f99)"/></symbol>
         <symbol id="i-laugh" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M6.500 9.800c.7-1.300 2.500-1.300 3.200 0M14.300 9.800c.7-1.300 2.500-1.300 3.200 0" fill="none" stroke="var(--chip-deep,#8a5a00)" stroke-width="1.700" stroke-linecap="round"/><path d="M6.800 13h10.400a5.200 5.200 0 0 1-10.400 0z" fill="var(--chip-deep,#8a5a00)"/></symbol>
+        <symbol id="i-balloon" viewBox="0 0 24 24"><ellipse cx="12" cy="9.500" rx="6.800" ry="8"/><path d="m10.200 19.600 1.800-3 1.800 3z"/><path d="M12 19.500c-1.500 1.300 1 1.900 0 3.500" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></symbol>
+        <symbol id="i-pump" viewBox="0 0 24 24"><path d="M4 21V5.500A2.500 2.500 0 0 1 6.500 3h5A2.500 2.500 0 0 1 14 5.500V21zM6.500 6v4h5V6z" fill-rule="evenodd"/><path d="M14 12h1.500c1 0 1.500.7 1.500 1.500V17c0 2.500 3.500 2.500 3.500 0V9l-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
         <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10V7.500a5 5 0 0 1 10 0V10" fill="none" stroke="currentColor" stroke-width="2.200"/><rect x="4.500" y="10" width="15" height="11" rx="3"/></symbol>
         <!-- Wink Buddy, 120 by 120. .blinker is the eye that closes; CSS moves it. -->
         <symbol id="buddy" viewBox="0 0 120 120" overflow="visible">
@@ -243,13 +246,13 @@
 
                     <div id="party-options" class="options-container prototype-options hidden">
                         <h2>Pass the phone</h2>
-                        <p>Everyone takes one turn. The top two meet in a stare-down final, and the champion gets the crown.</p>
+                        <p>One turn each. The top two meet in a stare-down final.</p>
                         <fieldset class="party-game-choice">
                             <legend>Each turn plays</legend>
-                            <label><input type="radio" name="party-game" value="BALLOON" checked> <span class="choice-name">🎈 Balloon Pop</span> <span class="choice-sub">most popped wins</span></label>
-                            <label><input type="radio" name="party-game" value="RUSH"> <span class="choice-name">🚀 Blink Rush</span> <span class="choice-sub">most tiny games won</span></label>
-                            <label><input type="radio" name="party-game" value="CLASSIC"> <span class="choice-name">👁️ Don't Blink</span> <span class="choice-sub">longest stare wins</span></label>
-                            <label><input type="radio" name="party-game" value="DISTRACT"> <span class="choice-name">😂 Jokes</span> <span class="choice-sub">don't blink at the jokes</span></label>
+                            <label><input type="radio" name="party-game" value="BALLOON" checked> <span class="mode-icon tint-blue" aria-hidden="true"><svg><use href="#i-balloon"/></svg></span><span class="choice-name">Balloon Pop</span> <span class="choice-sub">Most popped wins</span></label>
+                            <label><input type="radio" name="party-game" value="RUSH"> <span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-rocket"/></svg></span><span class="choice-name">Blink Rush</span> <span class="choice-sub">Most games won</span></label>
+                            <label><input type="radio" name="party-game" value="CLASSIC"> <span class="mode-icon tint-violet" aria-hidden="true"><svg><use href="#i-eye"/></svg></span><span class="choice-name">Don't Blink</span> <span class="choice-sub">Longest stare wins</span></label>
+                            <label><input type="radio" name="party-game" value="DISTRACT"> <span class="mode-icon tint-mint" aria-hidden="true"><svg><use href="#i-laugh"/></svg></span><span class="choice-name">Jokes</span> <span class="choice-sub">Last one to blink</span></label>
                         </fieldset>
                         <label for="party-names">Players, one per line (2 to 8)</label>
                         <textarea id="party-names" rows="4" maxlength="200" placeholder="Mom&#10;Dad&#10;Priya" spellcheck="false"></textarea>
@@ -274,14 +277,13 @@
                     <!-- Precision Options (Hidden by default) -->
                     <div id="precision-options" class="options-container hidden">
                         <h2>Precision</h2>
-                        <p class="label">Pick a challenge</p>
-                        <p class="precision-choice-title">🎯 Classic: blink right at</p>
+                        <p class="precision-choice-title"><span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-target"/></svg></span>Blink right at</p>
                         <div class="option-btns">
                             <button class="neon-btn-small option-btn" data-time="5">5 sec</button>
                             <button class="neon-btn-small option-btn active" data-time="10">10 sec</button>
                             <button class="neon-btn-small option-btn" data-time="15">15 sec</button>
                         </div>
-                        <button id="pump-start-btn" class="neon-btn pump-btn" type="button"><span class="mode-icon" aria-hidden="true">⛽</span> Gas Pump<span class="btn-sub">Blink to stop the pump at exactly $10.00</span></button>
+                        <button id="pump-start-btn" class="glass tile pump-btn" type="button"><span class="mode-icon tint-mint" aria-hidden="true"><svg><use href="#i-pump"/></svg></span><span class="tile-text"><span class="tile-title">Gas Pump</span><span class="btn-sub">Stop the pump at exactly $10.00</span></span><span class="chev" aria-hidden="true"></span></button>
                         <button id="precision-back-btn" class="neon-btn-small" type="button">Back</button>
                     </div>
 
@@ -310,6 +312,14 @@
                 <!-- Party: pass the phone, standings, final and champion -->
                 <div id="party-screen" class="screen hidden">
                     <div id="champion-crown" class="champion-crown hidden" aria-hidden="true">👑</div>
+                    <div class="party-buddy" aria-hidden="true"><svg class="buddy " viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                                <use href="#buddy"/>
+                                <g class="buddy-eye"><circle cx="41" cy="50" r="17.500" fill="#fff" stroke="#2b1155" stroke-width="4"/><g class="buddy-pupil"><circle cx="44" cy="52" r="8.600" fill="#2b1155"/><circle cx="47" cy="48.500" r="2.700" fill="#fff"/></g></g>
+                                <path class="buddy-shut" d="M27 53q14 11 28 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-wink" d="M71 52q12-13 24 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-smile" d="M47 78q14 13 28 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-oh" d="M61 76a7 8 0 1 0 .01 0z" fill="#2b1155"/>
+                            </svg></div>
                     <h2 id="party-title" class="party-title">Pass the phone</h2>
                     <p id="party-message" class="party-message" role="status" aria-live="polite"></p>
                     <ol id="party-standings" class="party-standings"></ol>

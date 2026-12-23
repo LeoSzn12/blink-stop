@@ -179,7 +179,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         await page.evaluate(() => { window.testTimeOffset += 10000; window.testBlink = true; });
         await page.locator('#game-over-screen').waitFor({ state: 'visible' });
         assert.match(await page.locator('#challenge-caption').inputValue(), /Precision: .*s off.*Target 10s/);
-        assert.match(await page.locator('#challenge-outcome').innerText(), /CHALLENGE BEATEN/);
+        assert.match(await page.locator('#challenge-outcome').innerText(), /Challenge beaten/);
         await page.evaluate(() => { window.testBlink = false; });
         await page.locator('#friend-turn-btn').click();
         await page.locator('#game-hud').waitFor({ state: 'visible' });

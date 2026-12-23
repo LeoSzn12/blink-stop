@@ -2,6 +2,8 @@
 // Pure game logic (no DOM, no camera) so it can be tested on its own.
 // Positions are fractions of the play area: x 0..1 left to right, y 0 top .. 1 bottom.
 
+import { READY, ROUND_FONT, bigText, paintBalloon, roundedBox, shade, tab } from './look.mjs';
+
 export const BALLOON_MISSES = 3;
 // A tall zone so a blink anywhere near a balloon pops it. It sits below the score in the
 // top corner, so a balloon in the zone is never hidden under it.
@@ -27,10 +29,6 @@ const PALETTES = {
     NEWYEAR: ['#ffc94d', '#5aa2ff', '#f3f5fb', '#a97bff'],
     PARTY: ['#ff4fa3', '#3d8bff', '#ffc22e', '#9b5de5'],
 };
-// The phone's own rounded font where it has one (iPhone, iPad, Mac), else its normal one.
-export const ROUND_FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
-const INK = '#2b1155', READY = '#5df2a8';
-
 export function balloonColors(skinId) {
     return PALETTES[skinId] || PALETTES.CLASSIC;
 }
@@ -85,7 +83,7 @@ export function createBalloonRound({ random = Math.random, firstBalloonMs = 600 
     function spawn(now) {
         // Every balloon draws the same four random numbers whatever has happened so far, so a
         // seeded run (the Daily) is the same for everyone however well they are doing.
-        const place = random(), roll = random(), shade = random(), sway = random();
+        const place = random(), roll = random(), tint = random(), sway = random();
         // Keep new balloons away from the previous one so a pop is never ambiguous.
         let x = 0.18 + place * 0.64;
         if (lastX !== null && Math.abs(lastX - x) < 0.2) x = x > 0.5 ? x - 0.25 : x + 0.25;
@@ -99,7 +97,7 @@ export function createBalloonRound({ random = Math.random, firstBalloonMs = 600 
             else if (roll > 1 - GOLD_CHANCE - LIFE_CHANCE) kind = 'LIFE';
         }
         balloons.push({ id: nextId++, x, y: 1.12, speed: kind === 'GOLD' ? speed * 1.45 : speed, kind,
-            color: Math.floor(shade * 4), wobble: sway * Math.PI * 2, bornAt: now });
+            color: Math.floor(tint * 4), wobble: sway * Math.PI * 2, bornAt: now });
     }
 
     return {
@@ -160,43 +158,6 @@ export function createBalloonRound({ random = Math.random, firstBalloonMs = 600 
     };
 }
 
-// A lighter or darker shade of a #rrggbb colour: amount 1 is white, -1 is black.
-export function shade(hex, amount) {
-    const n = Number.parseInt(hex.slice(1), 16), to = amount > 0 ? 255 : 0, k = Math.abs(amount);
-    return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) + (to - ((n >> s) & 255)) * k)).join(', ')})`;
-}
-function roundedBox(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-}
-// A shiny balloon centred on 0,0: lit from the top left, with a rim of light underneath.
-function paintBalloon(ctx, r, color) {
-    const w = r * 0.88, h = r * 1.06;
-    ctx.fillStyle = shade(color, -0.28);
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.17, h * 1.16); ctx.quadraticCurveTo(0, h * 0.86, r * 0.17, h * 1.16);
-    ctx.quadraticCurveTo(0, h * 1.09, -r * 0.17, h * 1.16);
-    ctx.closePath(); ctx.fill();
-    const body = ctx.createRadialGradient(-w * 0.35, -h * 0.42, r * 0.05, 0, 0, h * 1.12);
-    if (body?.addColorStop) {
-        body.addColorStop(0, shade(color, 0.55)); body.addColorStop(0.35, shade(color, 0.12));
-        body.addColorStop(0.72, color); body.addColorStop(1, shade(color, -0.3));
-    }
-    ctx.fillStyle = body?.addColorStop ? body : color;
-    ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = Math.max(1, r * 0.05);
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.86, h * 0.88, 0, Math.PI * 0.12, Math.PI * 0.42); ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.beginPath(); ctx.ellipse(-w * 0.42, -h * 0.46, r * 0.13, r * 0.24, 0.55, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(-w * 0.56, -h * 0.1, r * 0.055, 0, Math.PI * 2); ctx.fill();
-}
 // Each colour is painted once and then stamped, so shine costs nothing per frame.
 const stamps = new Map();
 function stampBalloon(ctx, r, color, x, y) {
@@ -235,14 +196,7 @@ function drawZone(ctx, top, bottom, width, unit, ready, now) {
         ctx.stroke();
     }
     // The label sits on the top edge like a tab: balloons come in from below and would cover it there.
-    const text = ready ? 'Blink!' : 'Pop zone', size = Math.round(unit * (ready ? 0.052 : 0.04));
-    ctx.font = `800 ${size}px ${ROUND_FONT}`;
-    const tw = (ctx.measureText?.(text)?.width || text.length * size * 0.55) + size * 1.5, th = size * 1.75;
-    ctx.fillStyle = ready ? READY : 'rgba(24, 12, 48, 0.72)';
-    roundedBox(ctx, width / 2 - tw / 2, top - th / 2, tw, th, th / 2); ctx.fill();
-    ctx.fillStyle = ready ? '#0b3a26' : '#ffffff';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, width / 2, top + size * 0.04);
+    tab(ctx, ready ? 'Blink!' : 'Pop zone', width / 2, top, unit * (ready ? 0.052 : 0.04), ready ? READY : 'rgba(24, 12, 48, 0.72)', ready ? '#0b3a26' : '#ffffff');
 }
 
 // Draws the zone, the balloons and pop bursts on an unmirrored overlay canvas.
@@ -319,17 +273,6 @@ function targetRing(ctx, x, y, r, unit, now) {
     ctx.beginPath(); ctx.arc(x, y, r * (1.42 + Math.sin(now / 90) * 0.06), 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
 }
-// Rounded white letters with a soft plum edge: readable over any face or room.
-export function bigText(ctx, text, size, fill, maxWidth) {
-    ctx.font = `900 ${size}px ${ROUND_FONT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = size * 0.2;
-    ctx.strokeStyle = INK;
-    if (maxWidth) { ctx.strokeText(text, 0, 0, maxWidth); ctx.fillStyle = fill; ctx.fillText(text, 0, 0, maxWidth); }
-    else { ctx.strokeText(text, 0, 0); ctx.fillStyle = fill; ctx.fillText(text, 0, 0); }
-}
-
 const SPECIAL_COLORS = { THANKSGIVING: '#a0522d', CHRISTMAS: '#d62828', CLASSIC: '#ff4f7b', NEWYEAR: '#ff4f7b', PARTY: '#ff4f7b' };
 
 function drawSparkle(ctx, x, y, size) {

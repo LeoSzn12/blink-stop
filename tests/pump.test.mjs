@@ -30,16 +30,16 @@ test('a Gas Pump result travels as a friend challenge and smaller misses win', (
     assert.equal(code, 'BS1-G-0-70');
     assert.deepEqual(parseChallenge(`Beat me ${code}`), { mode: 'PUMP', score: 0.07, target: 0 });
     assert.throws(() => parseChallenge('BS1-G-10-70'), /target/);
-    assert.equal(challengeOutcome({ mode: 'PUMP', score: 0.02 }, { mode: 'PUMP', score: 0.07 }), 'CHALLENGE BEATEN! Your friend is up next.');
+    assert.equal(challengeOutcome({ mode: 'PUMP', score: 0.02 }, { mode: 'PUMP', score: 0.07 }), 'Challenge beaten! Your friend is up next.');
     assert.match(challengeHeadline({ mode: 'PUMP', score: 0.07 }).line, /gas pump \$0\.07 off \$10\.00/);
     assert.match(inviteLine({ mode: 'PUMP', score: 0.07 }, 'CLASSIC'), /\$0\.07 off \$10\.00/);
     assert.match(inviteLine({ mode: 'PUMP', score: 0 }, 'CLASSIC'), /exactly \$10\.00/);
 });
 
 test('the shared photo names the pump amount', () => {
-    assert.equal(selfieCaption({ reason: 'BLINK', mode: 'PUMP', elapsed: 6.4, score: 2 }).headline, '$8.00 AT THE PUMP');
-    assert.equal(selfieCaption({ reason: 'BLINK', mode: 'PUMP', elapsed: 7.65, score: 0 }).headline, 'EXACTLY $10.00!');
-    assert.equal(selfieCaption({ reason: 'DISQUALIFIED', mode: 'PUMP', elapsed: 3, score: 0 }).headline, 'FACE LOST!');
+    assert.equal(selfieCaption({ reason: 'BLINK', mode: 'PUMP', elapsed: 6.4, score: 2 }).headline, '$8.00 at the pump');
+    assert.equal(selfieCaption({ reason: 'BLINK', mode: 'PUMP', elapsed: 7.65, score: 0 }).headline, 'Exactly $10.00!');
+    assert.equal(selfieCaption({ reason: 'DISQUALIFIED', mode: 'PUMP', elapsed: 3, score: 0 }).headline, 'Face lost!');
 });
 
 test('haptics use the phone engine in the app, vibration on the web, and the toggle turns both off', async () => {
