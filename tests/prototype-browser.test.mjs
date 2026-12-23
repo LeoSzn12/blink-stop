@@ -71,7 +71,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         assert.equal(await page.evaluate(() => document.body.classList.contains('skin-christmas')), true);
         assert.equal(await page.locator('#skin-pick-screen [data-skin="CHRISTMAS"]').getAttribute('aria-checked'), 'true');
         assert.match(await page.evaluate(() => localStorage.getItem('blink_skin')), /^CHRISTMAS@\d{4}-\d{2}$/);
-        assert.equal(await page.locator('#skin-pick-mode').innerText(), 'SURPRISE');
+        assert.equal(await page.locator('#skin-pick-mode').innerText(), 'Surprise');
         if (process.env.PROTOTYPE_SCREENSHOTS) await page.screenshot({ path: `${process.env.PROTOTYPE_SCREENSHOTS}/pick-your-look.png` });
         await page.locator('#skin-pick-play').click();
         console.log('Prototype: opt-in/start clicked');

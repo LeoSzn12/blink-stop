@@ -110,13 +110,13 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await page.waitForFunction(() => {
                 const s = document.querySelector('#calibration-status')?.innerText || '';
                 const playing = !document.querySelector('#game-hud').classList.contains('hidden') || !document.querySelector('#endurance-screen')?.classList.contains('hidden');
-                return s.includes('BLINK ONCE') || playing;
+                return /blink once/i.test(s) || playing;
             }, null, { timeout: 15000 });
-            if ((await page.locator('#calibration-status').innerText()).includes('BLINK ONCE')) {
+            if (/blink once/i.test(await page.locator('#calibration-status').innerText())) {
                 await shot(`${name}-2-blink-check`);
                 await sleep(400);
                 await blink(200);
-                await page.waitForFunction(() => document.querySelector('#calibration-status').innerText.includes('GOT IT'), null, { timeout: 4000 });
+                await page.waitForFunction(() => document.querySelector('#calibration-status').innerText.match(/got it/i), null, { timeout: 4000 });
                 await shot(`${name}-3-blink-seen`);
             }
             await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 8000 });
@@ -419,7 +419,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await shot('rush-9-result');
             assert.ok(Number(await page.locator('#final-score-val').innerText()) >= 7, `final ${score}`);
             assert.match(await page.locator('#final-score-sub').innerText(), /🎈/u);
-            assert.match(await page.locator('#dare-friend-btn').innerText(), /RACE A FRIEND/);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /Race a friend/);
             await page.evaluate(() => { window.dared = null; navigator.share = async data => { window.dared = data; }; });
             await page.locator('#dare-friend-btn').click();
             const dared = await page.evaluate(() => window.dared);
@@ -435,7 +435,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await shot('rush-link-1-banner');
             await page.locator('#challenge-banner-play').click();
             await calibrate('rush-link');
-            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'TO BEAT');
+            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'To beat');
             await set({ testFaces: 0 });
             await gameOver(20000);
             await set({ testFaces: 1 });
@@ -466,13 +466,13 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await shot('race-2-banner');
             await page.locator('#challenge-banner-play').click();
             await calibrate('race-friend');
-            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'FRIEND');
+            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'Friend');
             // Not blinking: the friend's score must climb by itself.
             await page.waitForFunction(() => Number(document.querySelector('#challenge-hud-value').innerText) > 0, null, { timeout: 20000 });
             await shot('race-3-playing');
             await gameOver(60000);
             await sleep(400);
-            assert.match(await page.locator('#dare-friend-btn').innerText(), /SEND IT BACK/);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /Send it back/);
             await shot('race-4-friend-result');
             notes.push(`Race: first player ${first}, outcome line "${await page.locator('#challenge-outcome').innerText()}"`);
             // Friend's Turn on the same phone races the last run too.
@@ -501,7 +501,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
                 await sleep(300);
                 await shot(wins ? 'midnight-4-win' : 'midnight-5-missed');
                 const title = await page.locator('#game-over-title').innerText();
-                assert.match(title, wins ? /HAPPY NEW YEAR/ : /YOU MISSED \d{4}/);
+                assert.match(title, wins ? /Happy New Year/ : /You missed \d{4}/);
                 notes.push(`New Year countdown: ${title} / ${await page.locator('#final-score-val').innerText()}`);
                 if (wins) {
                     await page.locator('#clip-preview').waitFor({ state: 'visible', timeout: 25000 }).then(() => shot('midnight-6-clip')).catch(() => notes.push('New Year clip: not made here'));

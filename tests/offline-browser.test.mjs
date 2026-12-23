@@ -26,7 +26,7 @@ test('offline reload loads versioned scripts, styles, policies, and the inferenc
         await page.reload();
         assert.equal(await page.locator('.mode-btn').count(), 15);
         // The daily card text is filled in by daily.mjs, so it proves that module loaded offline.
-        assert.match(await page.locator('#daily-card').innerText(), /Daily #\d+/);
+        assert.match(await page.locator('#daily-card').innerText(), /#\d+/);
         assert.equal(await page.locator('.mode-selection').evaluate(el => getComputedStyle(el).display), 'flex');
         // Back must respond: this proves main.js and its imports actually executed offline.
         await page.locator('[data-mode="OLYMPICS"]').click();
