@@ -1404,9 +1404,7 @@ shareSheet.addEventListener('keydown', event => {
 document.getElementById('share-open-btn').addEventListener('click', () => {
     flushPhoto();
     shareSheet.classList.remove('hidden');
-    const panel = shareSheet.firstElementChild;
-    if (panel) panel.scrollTop = 0;
-    document.getElementById('share-close-btn').focus?.();
+    document.getElementById('share-close-btn').focus?.({ preventScroll: true }); // open at the top, on the clip and photo
 });
 document.getElementById('share-close-btn').addEventListener('click', closeShareSheet);
 shareSheet.addEventListener('click', event => { if (event.target === shareSheet) closeShareSheet(); });

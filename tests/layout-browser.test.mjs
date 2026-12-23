@@ -60,6 +60,7 @@ test('game-over actions remain reachable on narrow and enlarged-text screens', a
         }
         // The share sheet's options all fit on screen (scrolling inside the sheet if needed).
         await page.evaluate(() => document.querySelector('#share-sheet').classList.remove('hidden'));
+        await page.waitForTimeout(500); // it slides up
         for (const selector of ['#selfie-btn', '#share-btn', '#share-card-btn', '#save-card-btn', '#share-close-btn']) {
           await page.locator(selector).evaluate(el => el.scrollIntoView({ block: 'center' }));
           const box = await page.locator(selector).boundingBox();
