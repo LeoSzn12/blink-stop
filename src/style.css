@@ -356,7 +356,7 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 #game-hud.hidden { display: none; }
 #game-hud .hud-left { grid-column: 1; grid-row: 1; justify-self: start; }
 #game-hud .hud-right { display: contents; }
-#game-hud .score-container { grid-column: 2; grid-row: 1; min-width: 6.600rem; padding: .4rem 1.1rem .5rem; border-radius: 26px; text-align: center; line-height: 1; }
+#game-hud .score-container { grid-column: 2; grid-row: 1; min-width: min(6.600rem, 28vw); padding: .4rem 1.1rem .5rem; border-radius: 26px; text-align: center; line-height: 1; }
 #game-hud .score-container .label { display: block; margin-bottom: .1rem; font-size: .84rem; color: #fff; }
 #game-hud.no-face .score-container { opacity: .75; }
 #game-hud #score { display: inline-block; font-size: min(2.500rem, 11vw); font-weight: 900; font-variant-numeric: tabular-nums; }
