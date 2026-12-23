@@ -1197,7 +1197,7 @@ body.skin-party { --neon-cyan: #ffd23f; --neon-pink: #ff5fd2; --glass-bg: rgba(2
    with color (hover with a mouse, or the brief fill while a finger presses it). */
 .btn-sub { color: #c4c4c4; }
 .neon-btn:active { background: var(--neon-cyan); color: black; }
-.neon-btn:active .btn-sub, .neon-btn:focus-visible .btn-sub { color: #111; }
+.neon-btn:active .btn-sub { color: #111; }
 @media (hover: hover) { .neon-btn:hover .btn-sub { color: #111; } }
 
 /* ---------- Readability over the camera (playtest, Nov 2026) ----------
@@ -1614,6 +1614,7 @@ summary:focus-visible, .share-sheet :focus-visible { outline: 3px solid #fff; ou
 .game-over-btns .play-again-btn { grid-column: 1 / -1; }
 .game-over-btns .share-open-btn, .game-over-btns .friend-turn-btn { font-size: clamp(.95rem, 4.3vw, 1.2rem); }
 .game-over-btns:has(.friend-turn-btn:disabled) .share-open-btn { grid-column: 1 / -1; }
+#game-over-screen.party-turn .share-open-btn, #game-over-screen.versus-result .share-open-btn { grid-column: 1 / -1; }
 .score-sub { font-family: var(--font-main); font-size: 1rem; font-weight: 600; color: #e3e8ee; }
 .results-home-btn { margin-top: 0; margin-bottom: 1rem; }
 
@@ -1636,6 +1637,10 @@ summary:focus-visible, .share-sheet :focus-visible { outline: 3px solid #fff; ou
 .quick-share .neon-btn, #quick-share-btn { font-size: clamp(1rem, 4.6vw, 1.35rem); letter-spacing: .02em; }
 /* A computer already shows the QR panel, so the app banner would say it twice. */
 @media (min-width: 1080px) { #app-banner { display: none !important; } }
+/* The app draws under the phone's clock and battery. Without this, a scrolled menu or results
+   page runs straight through them. No notch or not the app: the height is zero. */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; z-index: 150; height: calc(var(--safe-top) * 1.15); background: linear-gradient(rgba(5, 5, 5, .97) 70%, rgba(5, 5, 5, 0)); pointer-events: none; }
+body.in-game::before { display: none; }
 /* Never scrollable, not even by a script or a focused button (see updateHomeFab). */
 @supports (overflow: clip) { .video-wrapper { overflow: clip; } }
 

@@ -47,3 +47,28 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+// The game's page can't always keep the screen lit by itself inside an app (and never before
+// iOS 16.4), so it asks the app. Nobody touches the phone during a stare, and it would dim.
+class GameViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(KeepAwakePlugin())
+    }
+}
+
+@objc(KeepAwakePlugin)
+public class KeepAwakePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "KeepAwakePlugin"
+    public let jsName = "KeepAwake"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func set(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = on
+            call.resolve()
+        }
+    }
+}
