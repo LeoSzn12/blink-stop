@@ -44,19 +44,18 @@ test('the footer App Store link shows on the web, except Android and the app its
     assert.equal(shouldShowAppStoreLink({ userAgent: UA.iphoneSafari, isNative: true }), false);
 });
 
-test('the menu headline matches the first two games (Balloon Pop, then Pass the Phone) and one short safety line', async () => {
+test('home leads with Balloon Pop, then the Daily and Pass the Phone, with one camera line and one safety line', async () => {
     const { readFile } = await import('node:fs/promises');
     const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
     const menu = html.slice(html.indexOf('id="menu-screen"'), html.indexOf('class="mode-selection"'));
-    assert.match(menu, /<p class="pitch"><strong>Blink to pop the balloons\.<\/strong> Then pass the phone around the table: 2 to 8 players\.<\/p>/);
     // Home order: Balloon Pop, the Daily strip, Pass the Phone, then the smaller rows.
-    const games = html.slice(html.indexOf('class="mode-selection"'), html.indexOf('id="scoreboard-btn"'));
+    const games = html.slice(html.indexOf('class="mode-selection"'), html.indexOf('id="more-modes"'));
     const order = [...games.matchAll(/data-mode="([A-Z_]+)"/g)].map(m => m[1]);
     assert.deepEqual(order, ['BALLOON', 'DAILY_POP', 'PARTY', 'RUSH', 'CLASSIC', 'OLYMPICS', 'MIDNIGHT']);
-    assert.match(games, /class="[^"]*daily-strip[^"]*" data-mode="DAILY_POP"><span class="mode-icon" aria-hidden="true">🔥<\/span>/);
+    assert.match(games, /class="[^"]*daily-strip[^"]*" data-mode="DAILY_POP"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-flame"\/>/);
     assert.match(games, /id="midnight-card" class="[^"]*\bhidden\b/, 'the New Year countdown stays hidden until its days');
     for (const mode of ['RUSH', 'CLASSIC', 'OLYMPICS']) assert.match(games, new RegExp(`secondary-mode[^"]*" data-mode="${mode}"`));
-    assert.ok(menu.indexOf('class="pitch"') < menu.indexOf('class="camera-promise"'));
+    assert.match(menu, /class="camera-promise"/);
     assert.match(html, /Ages 13\+\. Blink normally and stop if uncomfortable\./);
     assert.doesNotMatch(html, /Camera frames stay on your device/);
     assert.ok(html.includes('href="privacy.html"'));
