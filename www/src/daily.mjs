@@ -97,12 +97,13 @@ export function dailyCardText(state, key = dateKey()) {
 }
 
 // What a player pastes into the family chat. Short, emoji-led, no camera picture, no name.
-export function dailyShareText({ key = dateKey(), score, streak }) {
+// url: a race link when there is one, so friends play today's balloons against your run.
+export function dailyShareText({ key = dateKey(), score, streak, url = DAILY_URL }) {
     const points = Math.max(0, Math.floor(Number(score) || 0));
     const days = Math.max(0, Math.floor(Number(streak) || 0));
     const balloons = '🎈'.repeat(Math.min(10, Math.max(1, Math.ceil(points / 5))));
     const lines = [`Blink Stop Daily #${dailyNumber(key)}`, `${balloons} ${points} popped`];
     if (days >= 2) lines.push(`🔥 ${days}-day streak`);
     lines.push('Same balloons for everyone today. Beat me?');
-    return { text: lines.join('\n'), url: DAILY_URL };
+    return { text: lines.join('\n'), url };
 }

@@ -52,9 +52,10 @@ test('the menu headline matches the first two games (Balloon Pop, then Pass the 
     // Home order: Balloon Pop, the Daily strip, Pass the Phone, then the smaller rows.
     const games = html.slice(html.indexOf('class="mode-selection"'), html.indexOf('id="scoreboard-btn"'));
     const order = [...games.matchAll(/data-mode="([A-Z_]+)"/g)].map(m => m[1]);
-    assert.deepEqual(order, ['BALLOON', 'DAILY_POP', 'PARTY', 'CLASSIC', 'PRECISION', 'OLYMPICS']);
+    assert.deepEqual(order, ['BALLOON', 'DAILY_POP', 'PARTY', 'RUSH', 'CLASSIC', 'OLYMPICS', 'MIDNIGHT']);
     assert.match(games, /class="[^"]*daily-strip[^"]*" data-mode="DAILY_POP"><span class="mode-icon" aria-hidden="true">🔥<\/span>/);
-    for (const mode of ['CLASSIC', 'PRECISION', 'OLYMPICS']) assert.match(games, new RegExp(`secondary-mode[^"]*" data-mode="${mode}"`));
+    assert.match(games, /id="midnight-card" class="[^"]*\bhidden\b/, 'the New Year countdown stays hidden until its days');
+    for (const mode of ['RUSH', 'CLASSIC', 'OLYMPICS']) assert.match(games, new RegExp(`secondary-mode[^"]*" data-mode="${mode}"`));
     assert.ok(menu.indexOf('class="pitch"') < menu.indexOf('class="camera-promise"'));
     assert.match(html, /Ages 13\+\. Blink normally and stop if uncomfortable\./);
     assert.doesNotMatch(html, /Camera frames stay on your device/);

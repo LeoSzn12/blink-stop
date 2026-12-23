@@ -1,10 +1,12 @@
 import { formatDollars } from './pump.mjs';
+import { parseRace } from './race.mjs';
 
-export const modes = { CLASSIC: "Don't Blink", PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', SURPRISE: 'Surprise', DISTRACT: 'Jokes', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat' };
-const codes = { C: 'CLASSIC', P: 'PRECISION', E: 'ENDURANCE', S: 'SURPRISE', J: 'DISTRACT', B: 'BALLOON', F: 'FLASH', R: 'BEAT', G: 'PUMP' };
+export const modes = { CLASSIC: "Don't Blink", PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', SURPRISE: 'Surprise', DISTRACT: 'Jokes', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat', RUSH: 'Blink Rush', MIDNIGHT: 'Midnight' };
+const codes = { C: 'CLASSIC', P: 'PRECISION', E: 'ENDURANCE', S: 'SURPRISE', J: 'DISTRACT', B: 'BALLOON', F: 'FLASH', R: 'BEAT', G: 'PUMP', X: 'RUSH' };
 // Modes where a smaller score wins.
 export const LOWER_WINS = ['PRECISION', 'FLASH', 'PUMP'];
 export const PUBLIC_PLAY_URL = 'https://www.playblinkstop.com/';
+export const MIDNIGHT_URL = `${PUBLIC_PLAY_URL}#midnight`;
 
 export function resultDetails(result) {
     if (typeof result === 'number') result = { mode: 'CLASSIC', score: result, elapsed: result };
@@ -30,6 +32,13 @@ export function resultDetails(result) {
         if (!Number.isInteger(score) || score > 9999) throw new Error('Invalid note count');
         return { ...result, score, label: modes.BEAT, metric: formatScore('BEAT', score), detail: 'Notes hit to the beat just by blinking', invitation: 'Can you hit more?' };
     }
+    if (result.mode === 'RUSH') {
+        if (!Number.isInteger(score) || score > 9999) throw new Error('Invalid game count');
+        return { ...result, score, label: modes.RUSH, metric: formatScore('RUSH', score), detail: 'Tiny games won just by blinking', invitation: 'Can you win more?' };
+    }
+    if (result.mode === 'MIDNIGHT') {
+        return { ...result, score, label: modes.MIDNIGHT, metric: formatScore('MIDNIGHT', score), detail: 'The last 10 seconds of the year, eyes open', invitation: 'Can you make it to midnight?' };
+    }
     return { ...result, score, label: modes[result.mode],
         metric: formatScore(result.mode, score),
         detail: precision ? `Target ${result.target}s · blinked at ${result.elapsed.toFixed(2)}s` : 'Without blinking',
@@ -45,15 +54,28 @@ export function challengeCode(result) {
 }
 
 export function parseChallenge(text) {
-    if (typeof text !== 'string' || text.length > 1000) throw new Error('Paste a Blink Stop challenge code.');
-    const found = [...text.toUpperCase().matchAll(/\bBS1-([CPESJBFRG])-(0|5|10|15)-(\d{1,8})\b/g)];
+    if (typeof text !== 'string' || text.length > 2000) throw new Error('Paste a Blink Stop challenge code.');
+    const found = [...text.toUpperCase().matchAll(/\bBS1-([CPESJBFRGX])-(0|5|10|15)-(\d{1,8})\b/g)];
     const matches = [...new Map(found.map(match => [match[0], match])).values()];
     if (matches.length !== 1) throw new Error('Paste one valid Blink Stop challenge code.');
     const [, key, target, value] = matches[0];
     const mode = codes[key], score = Number(value) / 1000;
     if ((mode === 'PRECISION') !== (Number(target) !== 0)) throw new Error('Invalid challenge target.');
     const r = resultDetails({ mode, score, target: Number(target), elapsed: Number(target) + score });
-    return { mode: r.mode, score: r.score, target: r.target };
+    // A pasted link brings its race along; one that doesn't fit is a plain challenge.
+    return withRace({ mode: r.mode, score: r.score, target: r.target }, /[&]race=([\w.-]*\w)/.exec(text)?.[1], /[&]day=(\d{4}-\d{2}-\d{2})/.exec(text)?.[1]);
+}
+
+// Same balloons (or the same Blink Rush games) as the friend had, with their run beside yours.
+export const RACE_MODES = ['BALLOON', 'RUSH'];
+function withRace(challenge, race, day) {
+    const parsed = race && RACE_MODES.includes(challenge.mode) ? parseRace(race, challenge.score) : null;
+    if (!parsed) return challenge;
+    return { ...challenge, race: parsed, ...(day ? { day } : {}) };
+}
+// A finished round as the next player's challenge (Friend's Turn on the same phone).
+export function challengeFrom(result) {
+    return withRace(parseChallenge(challengeCode(result)), result.race, result.day);
 }
 
 export function challengeOutcome(result, challenge) {
@@ -73,23 +95,27 @@ export function skinPersona(skinId) { return personas[skinId] || ''; }
 export function challengeUrl(result, skinId) {
     let code = null;
     try { code = challengeCode(result); } catch { code = null; }
-    if (!code) return PUBLIC_PLAY_URL;
-    return `${PUBLIC_PLAY_URL}#challenge=${code}${personas[skinId] ? `&skin=${skinId.toLowerCase()}` : ''}`;
+    if (!code) return result?.mode === 'MIDNIGHT' ? MIDNIGHT_URL : PUBLIC_PLAY_URL;
+    // The race goes last and ends in a letter or digit, so chat apps keep the whole link.
+    const race = RACE_MODES.includes(result.mode) && result.race ? `${result.day ? `&day=${result.day}` : ''}&race=${result.race}` : '';
+    return `${PUBLIC_PLAY_URL}#challenge=${code}${personas[skinId] ? `&skin=${skinId.toLowerCase()}` : ''}${race}`;
 }
 
 // Reads "#challenge=BS1-C-0-14000&skin=thanksgiving". Returns null when the hash has no challenge.
 export function parseChallengeLink(hash) {
     if (typeof hash !== 'string' || !hash.startsWith('#challenge=')) return null;
     const parts = hash.slice(1).split('&');
-    let code = '', skin = null;
+    let code = '', skin = null, race = null, day = null;
     for (const part of parts) {
         const [key, value = ''] = part.split('=');
         let decoded = value;
         try { decoded = decodeURIComponent(value); } catch { decoded = value; }
         if (key === 'challenge') code = decoded;
         if (key === 'skin' && linkSkins.includes(decoded.toUpperCase())) skin = decoded.toUpperCase();
+        if (key === 'race') race = decoded;
+        if (key === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(decoded)) day = decoded;
     }
-    return { code, skin, challenge: parseChallenge(code) };
+    return { code, skin, challenge: withRace(parseChallenge(code), race, day) };
 }
 
 // What the person opening the link sees: the number to beat, in one line.
@@ -100,6 +126,8 @@ export function challengeHeadline(challenge, skinId) {
     if (challenge.mode === 'PUMP') return { title: `Get closer than ${formatScore('PUMP', challenge.score)} $10`, line: `Your friend stopped the gas pump ${formatScore('PUMP', challenge.score)} $10.00${as}. Your turn.` };
     if (challenge.mode === 'FLASH') return { title: `Blink faster than ${challenge.score} ms`, line: `Your friend blinked ${challenge.score} ms after the flash${as}. Your turn.` };
     if (challenge.mode === 'BEAT') return { title: `Hit more than ${formatScore('BEAT', challenge.score)}`, line: `Your friend hit ${formatScore('BEAT', challenge.score)} to the beat just by blinking${as}. Your turn.` };
+    if (challenge.mode === 'RUSH') return { title: `Win more than ${challenge.score}`, line: `Your friend won ${challenge.score} tiny game${challenge.score === 1 ? '' : 's'} in Blink Rush${as}. ${challenge.race ? 'You get the same games, in the same order.' : 'Your turn.'}` };
+    if (challenge.mode === 'BALLOON' && challenge.race?.pops.length) return { title: `Race to ${challenge.score}`, line: `Your friend popped ${challenge.score} just by blinking${as}. Same balloons for you, and their score climbs next to yours.` };
     if (challenge.mode === 'BALLOON') return { title: `Pop more than ${challenge.score}`, line: `Your friend popped ${formatScore('BALLOON', challenge.score).replace(' popped', '')} just by blinking${as}. Your turn.` };
     return { title: `Beat ${formatScore(challenge.mode, challenge.score)}`, line: `Your friend kept their eyes open for ${formatScore(challenge.mode, challenge.score)} in ${modes[challenge.mode]}${as}. Your turn.` };
 }
@@ -107,7 +135,17 @@ export function challengeHeadline(challenge, skinId) {
 export function sharePayload(result, skinId) {
     const r = resultDetails(result), code = challengeCode(r);
     const url = challengeUrl(r, skinId);
-    return { title: 'Blink Stop', url, text: `${inviteLine(r, skinId)}\n👁️ Blink Stop · ${r.label}: ${r.metric}. ${r.mode === 'PRECISION' ? r.detail + '. ' : ''}${r.invitation}\n${code ? `Challenge code: ${code}\nTap the link to take the challenge. Or paste this code under Have a friend's code? on the home screen.\n` : "Try today's Daily twist on your device.\n"}${url}\n#BlinkStop` };
+    return { title: 'Blink Stop', url, text: `${inviteLine(r, skinId)}\n👁️ Blink Stop · ${r.label}: ${r.metric}. ${r.mode === 'PRECISION' ? r.detail + '. ' : ''}${r.invitation}\n${code ? `Challenge code: ${code}\nTap the link to take the challenge. Or paste this code under Have a friend's code? on the home screen.\n` : r.mode === 'MIDNIGHT' ? '' : "Try today's Daily twist on your device.\n"}${url}\n#BlinkStop` };
+}
+
+// The one-tap dare: one short line and the link, the way a friend would text it.
+export function dareMessage(result, skinId, { trail = '' } = {}) {
+    const r = resultDetails(result), url = challengeUrl(r, skinId);
+    let text = inviteLine(r, skinId);
+    if (r.mode === 'BALLOON' && r.race) text = `${text.replace(/ Can you beat me\?$/, '')} Race me on the same balloons:`;
+    if (r.mode === 'RUSH') text = `Blink Rush: ${r.score} ${r.score === 1 ? 'win' : 'wins'} ⚡${trail ? `\n${trail}` : ''}\nSame games for you. Beat me?`;
+    if (r.mode === 'MIDNIGHT') text = r.score >= 10 ? 'I stared into the New Year without blinking 🎆 Can you?' : `I blinked and missed midnight 🎆 Can you make it?`;
+    return { title: 'Blink Stop', text, url };
 }
 
 export function shareClipboardText(result) { return sharePayload(result).text; }
@@ -117,6 +155,7 @@ export function formatScore(mode, score) {
     if (mode === 'BALLOON') return `${score} balloon${score === 1 ? '' : 's'} popped`;
     if (mode === 'FLASH') return `${Math.round(score)} ms`;
     if (mode === 'BEAT') return `${score} note${score === 1 ? '' : 's'}`;
+    if (mode === 'RUSH') return `${score} won`;
     if (mode === 'PRECISION') return `${score.toFixed(3)}s off`;
     if (mode === 'PUMP') return `${formatDollars(score)} off`;
     return `${score.toFixed(2)}s`;
@@ -130,6 +169,8 @@ export function inviteLine(result, skinId) {
         if (r.mode === 'BALLOON') return `I popped ${r.metric.replace(' popped', '')} just by blinking${persona ? `, ${persona}` : ' 🎈'} Can you beat me?`;
         if (r.mode === 'FLASH') return `I blinked ${r.metric} after the flash ${persona || '⚡'} Can you beat me?`;
         if (r.mode === 'BEAT') return `I hit ${r.metric} to the beat just by blinking ${persona || '🎵'} Can you beat me?`;
+        if (r.mode === 'RUSH') return `I won ${r.score} tiny game${r.score === 1 ? '' : 's'} just by blinking ${persona || '⚡'} Can you beat me?`;
+        if (r.mode === 'MIDNIGHT') return r.score >= 10 ? 'I stared into the New Year without blinking 🎆' : 'I blinked and missed midnight 🎆';
         if (r.mode === 'PUMP') return r.score === 0 ? `I stopped the pump at exactly $10.00 just by blinking ${persona || '⛽'} Can you?` : `I stopped the pump ${r.metric} $10.00 just by blinking ${persona || '⛽'} Can you get closer?`;
         if (r.mode === 'PRECISION') return `I blinked ${r.metric} the ${r.target}-second mark ${persona || '🎯'} Can you get closer?`;
         return `I kept my eyes open for ${r.metric} ${persona || '👀'} Can you beat me?`;

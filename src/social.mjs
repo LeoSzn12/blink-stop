@@ -1,4 +1,4 @@
-import { parseChallenge, parseChallengeLink, challengeCode, challengeOutcome, sharePayload, modes } from './share.mjs';
+import { parseChallenge, parseChallengeLink, challengeCode, challengeFrom, challengeOutcome, sharePayload, modes } from './share.mjs';
 import { drawScoreCard } from './scoreCard.mjs';
 import { exportNativeCard } from './deviceActions.mjs';
 
@@ -29,7 +29,7 @@ export function createSocialUI(startChallenge, { onLinkedChallenge = () => {} } 
     });
     el('friend-turn-btn').addEventListener('click', () => {
         if (!result || busy) return;
-        startChallenge(parseChallenge(challengeCode(result)));
+        startChallenge(challengeFrom(result));
     });
     el('share-card-btn').addEventListener('click', async () => {
         if (!result || busy) return;

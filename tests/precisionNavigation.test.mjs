@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('Precision target picker has a named Back control wired to restore mode selection', () => {
+test('Precision target picker has a named Back control wired to go back to More Games', () => {
     const html = read('index.html');
     const picker = html.match(/<div id="precision-options"[\s\S]*?<\/div>\s*<\/div>/)?.[0];
     assert.ok(picker, 'Precision target picker exists');
     assert.match(picker, /<button\b[^>]*id="precision-back-btn"[^>]*>\s*Back\s*<\/button>/i);
     const js = read('src/main.js');
-    assert.match(js, /precisionBackBtn\.addEventListener\('click',\s*\(\)\s*=>\s*\{[\s\S]*?precisionOptions\.classList\.add\('hidden'\);[\s\S]*?modeSelection\.classList\.remove\('hidden'\);[\s\S]*?\}\)/);
+    assert.match(js, /precisionBackBtn\.addEventListener\('click',\s*\(\)\s*=>\s*\{[\s\S]*?precisionOptions\.classList\.add\('hidden'\);[\s\S]*?showMoreGames\(\);[\s\S]*?\}\)/);
+    assert.match(html.slice(html.indexOf('id="olympics-options"')), /data-mode="PRECISION"/, 'Precision is in More Games');
 });
 
 test('Precision asks for the target time after you tap it, not on the home screen', () => {
