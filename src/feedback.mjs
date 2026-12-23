@@ -1,3 +1,4 @@
+import { bigText } from './balloons.mjs';
 // Game feel: haptics, confetti and big callouts. Everything is made in code (no images or
 // sound files), and every effect respects reduced motion.
 
@@ -41,7 +42,7 @@ export function prefersReducedMotion(win = globalThis.window) {
 
 // Confetti burst on a canvas laid over the whole screen; removes itself when done.
 // Reduced motion: nothing moves, so it shows nothing (the crown and text still celebrate).
-export function confetti({ doc = globalThis.document, win = globalThis.window, colors = ['#00f3ff', '#ff00ff', '#fff200', '#39ff14', '#ff8a3d'], count = 120, durationMs = 2600 } = {}) {
+export function confetti({ doc = globalThis.document, win = globalThis.window, colors = ['#ff5964', '#ffb520', '#2f9bff', '#1fc48d', '#a97bff'], count = 120, durationMs = 2600 } = {}) {
     if (!doc?.body || prefersReducedMotion(win) || typeof win?.requestAnimationFrame !== 'function') return null;
     const canvas = doc.createElement('canvas');
     canvas.className = 'confetti-layer';
@@ -54,7 +55,7 @@ export function confetti({ doc = globalThis.document, win = globalThis.window, c
     const bits = Array.from({ length: count }, (_, i) => ({
         x: w / 2 + (Math.random() - 0.5) * w * 0.3, y: h * 0.35,
         vx: (Math.random() - 0.5) * w * 0.9, vy: -h * (0.5 + Math.random() * 0.7),
-        size: 5 + Math.random() * 7, spin: Math.random() * Math.PI, color: colors[i % colors.length],
+        size: 5 + Math.random() * 7, spin: Math.random() * Math.PI, dot: i % 3 === 0, color: colors[i % colors.length],
     }));
     let start = null;
     function frame(now) {
@@ -68,7 +69,7 @@ export function confetti({ doc = globalThis.document, win = globalThis.window, c
             ctx.translate(x, y);
             ctx.rotate(b.spin + t * 6);
             ctx.fillStyle = b.color;
-            ctx.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
+            if (b.dot) { ctx.beginPath(); ctx.arc(0, 0, b.size / 3, 0, Math.PI * 2); ctx.fill(); } else ctx.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
             ctx.restore();
         }
         if (now - start < durationMs) win.requestAnimationFrame(frame);
@@ -90,16 +91,9 @@ export function drawCallout(ctx, callout, width, height, now, { reducedMotion = 
     const scale = reducedMotion ? 1 : t < 0.15 ? 0.6 + (t / 0.15) * 0.5 : 1.1 - Math.min(0.1, (t - 0.15));
     ctx.save();
     ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-    ctx.translate(width / 2, height * 0.2);
+    ctx.translate(width / 2, height * 0.245);
     ctx.scale(scale, scale);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `900 ${Math.round(unit * 0.09)}px system-ui, sans-serif`;
-    ctx.lineWidth = Math.max(3, unit * 0.012);
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
-    ctx.strokeText(callout.text, 0, 0, width * 0.9);
-    ctx.fillStyle = callout.color || '#fff200';
-    ctx.fillText(callout.text, 0, 0, width * 0.9);
+    bigText(ctx, callout.text, Math.round(unit * 0.1), callout.color || '#ffe066', width * 0.86);
     ctx.restore();
 }
 

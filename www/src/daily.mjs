@@ -86,13 +86,14 @@ export function recordDaily(state, key, score) {
 }
 
 // The one-line strip under Balloon Pop on home (its 🔥 icon sits beside it):
-// "Daily #12 · 4-day streak · Best today 31".
+// "#12 · 4-day streak · Best today 31". Short enough for one line on a small phone.
 export function dailyCardText(state, key = dateKey()) {
-    const parts = [`Daily #${dailyNumber(key)}`];
+    const parts = [`#${dailyNumber(key)}`];
     const streak = currentStreak(state, key);
     if (streak > 0) parts.push(`${streak}-day streak`);
     const best = bestToday(state, key);
-    parts.push(best === null ? 'Same balloons for everyone today' : `Best today ${best}`);
+    if (best !== null) parts.push(`Best today ${best}`);
+    else if (streak === 0) parts.push('Same balloons for everyone');
     return parts.join(' · ');
 }
 

@@ -21,12 +21,15 @@ const POP_ANIMATION_MS = 450;
 const BLINK_COOLDOWN_MS = 250;
 
 const PALETTES = {
-    CLASSIC: ['#00f3ff', '#ff00ff', '#fff200', '#39ff14'],
+    CLASSIC: ['#ff5964', '#ffb520', '#2f9bff', '#1fc48d'],
     THANKSGIVING: ['#e8742a', '#c0392b', '#f4b63f', '#8d5524'],
-    CHRISTMAS: ['#d62828', '#2a9d4b', '#f2c94c', '#f8f9fa'],
-    NEWYEAR: ['#ffd76a', '#7ab8ff', '#f8f9fa', '#c79bff'],
-    PARTY: ['#ff4fa3', '#3d8bff', '#ffd23f', '#9b5de5'],
+    CHRISTMAS: ['#e03a3e', '#1f9d55', '#f2b63c', '#eef3f8'],
+    NEWYEAR: ['#ffc94d', '#5aa2ff', '#f3f5fb', '#a97bff'],
+    PARTY: ['#ff4fa3', '#3d8bff', '#ffc22e', '#9b5de5'],
 };
+// The phone's own rounded font where it has one (iPhone, iPad, Mac), else its normal one.
+export const ROUND_FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+const INK = '#2b1155', READY = '#5df2a8';
 
 export function balloonColors(skinId) {
     return PALETTES[skinId] || PALETTES.CLASSIC;
@@ -157,102 +160,174 @@ export function createBalloonRound({ random = Math.random, firstBalloonMs = 600 
     };
 }
 
-// Draws the ring, the balloons and pop bursts on an unmirrored overlay canvas.
+// A lighter or darker shade of a #rrggbb colour: amount 1 is white, -1 is black.
+export function shade(hex, amount) {
+    const n = Number.parseInt(hex.slice(1), 16), to = amount > 0 ? 255 : 0, k = Math.abs(amount);
+    return `rgb(${[16, 8, 0].map(s => Math.round(((n >> s) & 255) + (to - ((n >> s) & 255)) * k)).join(', ')})`;
+}
+function roundedBox(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+// A shiny balloon centred on 0,0: lit from the top left, with a rim of light underneath.
+function paintBalloon(ctx, r, color) {
+    const w = r * 0.88, h = r * 1.06;
+    ctx.fillStyle = shade(color, -0.28);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.17, h * 1.16); ctx.quadraticCurveTo(0, h * 0.86, r * 0.17, h * 1.16);
+    ctx.quadraticCurveTo(0, h * 1.09, -r * 0.17, h * 1.16);
+    ctx.closePath(); ctx.fill();
+    const body = ctx.createRadialGradient(-w * 0.35, -h * 0.42, r * 0.05, 0, 0, h * 1.12);
+    if (body?.addColorStop) {
+        body.addColorStop(0, shade(color, 0.55)); body.addColorStop(0.35, shade(color, 0.12));
+        body.addColorStop(0.72, color); body.addColorStop(1, shade(color, -0.3));
+    }
+    ctx.fillStyle = body?.addColorStop ? body : color;
+    ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = Math.max(1, r * 0.05);
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.86, h * 0.88, 0, Math.PI * 0.12, Math.PI * 0.42); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath(); ctx.ellipse(-w * 0.42, -h * 0.46, r * 0.13, r * 0.24, 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-w * 0.56, -h * 0.1, r * 0.055, 0, Math.PI * 2); ctx.fill();
+}
+// Each colour is painted once and then stamped, so shine costs nothing per frame.
+const stamps = new Map();
+function stampBalloon(ctx, r, color, x, y) {
+    const size = Math.round(r), key = `${color}|${size}`;
+    let stamp = stamps.get(key);
+    if (!stamp && typeof document !== 'undefined') {
+        if (stamps.size > 24) stamps.clear();
+        stamp = document.createElement('canvas');
+        stamp.width = Math.ceil(size * 2.2); stamp.height = Math.ceil(size * 2.8);
+        const own = stamp.getContext('2d');
+        if (own) { own.translate(stamp.width / 2, size * 1.2); paintBalloon(own, size, color); stamps.set(key, stamp); } else stamp = null;
+    }
+    if (stamp) ctx.drawImage(stamp, x - stamp.width / 2, y - size * 1.2);
+    else { ctx.save(); ctx.translate(x, y); paintBalloon(ctx, r, color); ctx.restore(); }
+}
+
+// The pop zone: a clear pane with bright corners. It turns green, and the balloon gets a ring,
+// the moment a blink would pop it.
+function drawZone(ctx, top, bottom, width, unit, ready, now) {
+    const inset = unit * 0.035, w = width - inset * 2, h = bottom - top, r = unit * 0.07;
+    ctx.fillStyle = ready ? 'rgba(93, 242, 168, 0.14)' : 'rgba(255, 255, 255, 0.07)';
+    roundedBox(ctx, inset, top, w, h, r); ctx.fill();
+    ctx.lineWidth = Math.max(1, unit * 0.004);
+    ctx.strokeStyle = ready ? 'rgba(93, 242, 168, 0.75)' : 'rgba(255, 255, 255, 0.45)';
+    ctx.stroke();
+    // Corners
+    ctx.lineWidth = unit * 0.014;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = ready ? READY : '#ffffff';
+    const arm = unit * (ready ? 0.09 + Math.sin(now / 90) * 0.008 : 0.075);
+    for (const [cx, cy, dx, dy] of [[inset, top, 1, 1], [inset + w, top, -1, 1], [inset, bottom, 1, -1], [inset + w, bottom, -1, -1]]) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + dy * (r + arm * 0.35)); ctx.lineTo(cx, cy + dy * r);
+        ctx.quadraticCurveTo(cx, cy, cx + dx * r, cy);
+        ctx.lineTo(cx + dx * (r + arm * 0.35), cy);
+        ctx.stroke();
+    }
+    // The label sits on the bottom edge like a tab.
+    const text = ready ? 'Blink!' : 'Pop zone', size = Math.round(unit * (ready ? 0.052 : 0.04));
+    ctx.font = `800 ${size}px ${ROUND_FONT}`;
+    const tw = (ctx.measureText?.(text)?.width || text.length * size * 0.55) + size * 1.5, th = size * 1.75;
+    ctx.fillStyle = ready ? READY : 'rgba(24, 12, 48, 0.72)';
+    roundedBox(ctx, width / 2 - tw / 2, bottom - th / 2, tw, th, th / 2); ctx.fill();
+    ctx.fillStyle = ready ? '#0b3a26' : '#ffffff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, width / 2, bottom + size * 0.04);
+}
+
+// Draws the zone, the balloons and pop bursts on an unmirrored overlay canvas.
 export function drawBalloons(ctx, round, skinId, width, height, now) {
     const colors = balloonColors(skinId);
     ctx.clearRect(0, 0, width, height);
     const unit = Math.min(width, height);
-    const r = unit * 0.075;
+    const r = unit * 0.088;
     const zone = round.zone || POP_ZONE;
-    const zoneTop = zone.top * height, zoneBottom = zone.bottom * height;
-    const ready = round.balloons.some(b => !b.poppedAt && b.y >= zone.top && b.y <= zone.bottom);
-
+    const inZone = b => !b.poppedAt && b.y >= zone.top && b.y <= zone.bottom;
     ctx.save();
-    ctx.fillStyle = ready ? 'rgba(57, 255, 20, 0.12)' : 'rgba(255, 255, 255, 0.05)';
-    ctx.fillRect(0, zoneTop, width, zoneBottom - zoneTop);
-    ctx.setLineDash([unit * 0.03, unit * 0.02]);
-    ctx.lineWidth = Math.max(2, unit * 0.006);
-    ctx.strokeStyle = ready ? '#39ff14' : 'rgba(255, 255, 255, 0.55)';
-    for (const y of [zoneTop, zoneBottom]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
-    ctx.setLineDash([]);
-    ctx.fillStyle = ready ? '#39ff14' : 'rgba(255, 255, 255, 0.8)';
-    ctx.font = `bold ${Math.round(unit * 0.04)}px system-ui, sans-serif`;
-    // Under the zone on the left, clear of the score in the top right.
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(ready ? 'BLINK!' : 'POP ZONE', unit * 0.03, zoneBottom + unit * 0.01);
+    drawZone(ctx, zone.top * height, zone.bottom * height, width, unit, round.balloons.some(inZone), now);
     ctx.restore();
 
     for (const b of round.balloons) {
-        const x = (b.x + Math.sin(now / 600 + b.wobble) * 0.015) * width, y = b.y * height;
-        const color = b.kind === 'GOLD' ? '#ffd23f' : b.kind === 'LIFE' ? SPECIAL_COLORS[skinId] || SPECIAL_COLORS.CLASSIC : colors[b.color % colors.length];
+        const drift = Math.sin(now / 600 + b.wobble);
+        const x = (b.x + drift * 0.015) * width, y = b.y * height;
+        const color = b.kind === 'GOLD' ? '#ffc21a' : b.kind === 'LIFE' ? SPECIAL_COLORS[skinId] || SPECIAL_COLORS.CLASSIC : colors[b.color % colors.length];
         ctx.save();
         if (b.poppedAt) {
-            const t = Math.min(1, (now - b.poppedAt) / 450);
-            // Bits of balloon fly out and fall (fixed per balloon, so it looks the same each frame).
-            ctx.fillStyle = color;
+            const t = Math.min(1, (now - b.poppedAt) / 450), out = 1 - (1 - t) ** 3;
+            // A ring of air, scraps of balloon tumbling out and down, and the points.
+            ctx.globalAlpha = (1 - t) * 0.9;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1, unit * 0.016 * (1 - t));
+            ctx.beginPath(); ctx.arc(x, y, r * (0.8 + out * 1.5), 0, Math.PI * 2); ctx.stroke();
             for (let i = 0; i < 12; i++) {
-                const a = (i / 12) * Math.PI * 2 + b.wobble;
-                const dist = r * (0.6 + t * (1.8 + (i % 3) * 0.5));
-                const px = x + Math.cos(a) * dist, py = y + Math.sin(a) * dist + t * t * r * 1.5;
-                ctx.globalAlpha = 1 - t;
-                ctx.beginPath(); ctx.arc(px, py, r * 0.12 * (1 - t * 0.5), 0, Math.PI * 2); ctx.fill();
+                const a = (i / 12) * Math.PI * 2 + b.wobble, dist = r * (0.5 + out * (1.7 + (i % 3) * 0.55));
+                ctx.save();
+                ctx.translate(x + Math.cos(a) * dist, y + Math.sin(a) * dist + t * t * r * 1.8);
+                ctx.rotate(a + t * 7);
+                ctx.globalAlpha = 1 - t * t;
+                ctx.fillStyle = i % 4 === 0 ? '#ffffff' : i % 2 ? color : shade(color, 0.35);
+                const size = r * (0.2 - (i % 3) * 0.04) * (1 - t * 0.4);
+                roundedBox(ctx, -size, -size * 0.55, size * 2, size * 1.1, size * 0.5); ctx.fill();
+                ctx.restore();
             }
-            ctx.globalAlpha = 1 - t;
-            ctx.strokeStyle = color;
-            ctx.lineWidth = Math.max(2, unit * 0.008);
-            for (let i = 0; i < 10; i++) {
-                const a = (i / 10) * Math.PI * 2;
-                const inner = r * (0.4 + t), outer = r * (0.9 + t * 1.4);
-                ctx.beginPath();
-                ctx.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner);
-                ctx.lineTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer);
-                ctx.stroke();
-            }
-            ctx.fillStyle = '#ffffff';
-            ctx.font = `bold ${Math.round(unit * 0.06)}px system-ui, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(b.kind === 'LIFE' ? '+❤' : `+${b.points || 1}`, x, y - r * (1 + t));
+            const pop = t < 0.25 ? 0.6 + t * 2.4 : 1.2 - (t - 0.25) * 0.25;
+            ctx.globalAlpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+            ctx.translate(x, y - r * out * 1.1);
+            ctx.scale(pop, pop);
+            bigText(ctx, b.kind === 'LIFE' ? '+❤' : `+${b.points || 1}`, Math.round(unit * 0.1), '#ffffff');
         } else if (b.kind === 'LIFE') {
+            if (inZone(b)) targetRing(ctx, x, y, r, unit, now);
             drawLifeBalloon(ctx, skinId, x, y, r, now);
         } else {
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-            ctx.lineWidth = Math.max(1, unit * 0.003);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = Math.max(1, unit * 0.0045);
+            ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(x, y + r * 1.2);
-            ctx.quadraticCurveTo(x - r * 0.3, y + r * 1.8, x, y + r * 2.4);
+            ctx.bezierCurveTo(x - r * (0.35 + drift * 0.15), y + r * 1.6, x + r * 0.35, y + r * 1.95, x - drift * r * 0.2, y + r * 2.5);
             ctx.stroke();
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.ellipse(x, y, r * 0.85, r * 1.05, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(x - r * 0.15, y + r * 1.2);
-            ctx.lineTo(x + r * 0.15, y + r * 1.2);
-            ctx.lineTo(x, y + r * 1.0);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-            ctx.beginPath();
-            ctx.ellipse(x - r * 0.3, y - r * 0.4, r * 0.18, r * 0.3, -0.4, 0, Math.PI * 2);
-            ctx.fill();
+            if (inZone(b)) targetRing(ctx, x, y, r, unit, now);
+            stampBalloon(ctx, r, color, x, y);
             if (b.kind === 'GOLD') {
                 // A glint that sweeps round and a "×5" so it reads as worth chasing.
-                ctx.strokeStyle = '#fff6c2';
-                ctx.lineWidth = Math.max(2, unit * 0.006);
-                ctx.beginPath(); ctx.ellipse(x, y, r * 0.95, r * 1.15, 0, 0, Math.PI * 2); ctx.stroke();
                 const a = now / 220;
                 ctx.fillStyle = '#ffffff';
                 drawSparkle(ctx, x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.35, r * 0.28);
-                ctx.fillStyle = '#5a3d00';
-                ctx.font = `900 ${Math.round(r * 0.7)}px system-ui, sans-serif`;
+                ctx.fillStyle = '#5a3400';
+                ctx.font = `900 ${Math.round(r * 0.7)}px ${ROUND_FONT}`;
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.fillText(`×${GOLD_POINTS}`, x, y + r * 0.1);
             }
         }
         ctx.restore();
     }
+}
+function targetRing(ctx, x, y, r, unit, now) {
+    ctx.save();
+    ctx.strokeStyle = READY;
+    ctx.lineWidth = unit * 0.012;
+    ctx.beginPath(); ctx.arc(x, y, r * (1.42 + Math.sin(now / 90) * 0.06), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+}
+// Rounded white letters with a soft plum edge: readable over any face or room.
+export function bigText(ctx, text, size, fill, maxWidth) {
+    ctx.font = `900 ${size}px ${ROUND_FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.2;
+    ctx.strokeStyle = INK;
+    if (maxWidth) { ctx.strokeText(text, 0, 0, maxWidth); ctx.fillStyle = fill; ctx.fillText(text, 0, 0, maxWidth); }
+    else { ctx.strokeText(text, 0, 0); ctx.fillStyle = fill; ctx.fillText(text, 0, 0); }
 }
 
 const SPECIAL_COLORS = { THANKSGIVING: '#a0522d', CHRISTMAS: '#d62828', CLASSIC: '#ff4f7b', NEWYEAR: '#ff4f7b', PARTY: '#ff4f7b' };
@@ -302,7 +377,6 @@ function drawLifeBalloon(ctx, skinId, x, y, r, now) {
         ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-r * 0.4, -r * 0.4, r * 0.14, r * 0.22, -0.5, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = '#ffffff';
-    ctx.font = `900 ${Math.round(r * 0.5)}px system-ui, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('+1 LIFE', 0, r * 1.45);
+    ctx.translate(0, r * 1.45);
+    bigText(ctx, '+1 life', Math.round(r * 0.46), '#ffffff');
 }

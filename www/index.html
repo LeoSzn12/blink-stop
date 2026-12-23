@@ -9,7 +9,7 @@
     <title>Blink Stop - Don't Blink Challenge</title>
     <!-- One home address: the plain domain, any forwarding subdomain and the hosting address all count as this one. -->
     <link rel="canonical" href="https://www.playblinkstop.com/">
-    <meta name="theme-color" content="#050505">
+    <meta name="theme-color" content="#5bb8ff">
     <link rel="stylesheet" href="src/style.css?v=32">
 
     <link rel="manifest" href="manifest.json">
@@ -68,6 +68,35 @@
 </head>
 
 <body>
+    <!-- Drawn once, used in many places: Wink Buddy (the face of the app icon) and the game icons. -->
+    <svg class="sprite" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="buddy-skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffde5c"/><stop offset=".55" stop-color="#ffb24a"/><stop offset="1" stop-color="#ff7f4a"/></linearGradient>
+            <radialGradient id="buddy-shine" cx=".28" cy=".16" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="b-coral" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#ffb3b8"/><stop offset=".4" stop-color="#ff6b75"/><stop offset=".75" stop-color="#ff4b57"/><stop offset="1" stop-color="#c92f43"/></radialGradient>
+            <radialGradient id="b-blue" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#b5dcff"/><stop offset=".4" stop-color="#4aa8ff"/><stop offset=".75" stop-color="#2b8ef0"/><stop offset="1" stop-color="#1c63bb"/></radialGradient>
+            <radialGradient id="b-mint" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#b9f5dd"/><stop offset=".4" stop-color="#3dd6a3"/><stop offset=".75" stop-color="#1fbd88"/><stop offset="1" stop-color="#128560"/></radialGradient>
+        </defs>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.6v14.8c0 1.1 1.2 1.8 2.2 1.2l11.6-7.4c.9-.5.9-1.8 0-2.4L9.2 3.4C8.200 2.800 7 3.500 7 4.600z"/></symbol>
+        <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12.600 2.200c.5 3.300-1 5-2.700 6.800C8.300 10.700 6 12.700 6 16a6.200 6.200 0 0 0 12.400 0c0-2.200-1-4.200-2.300-5.700-.2 1.300-.8 2.200-1.700 2.700.5-4-0-8-1.800-10.800z"/><path d="M12.200 21a3 3 0 0 1-3-3c0-1.900 1.600-2.700 2.600-4.500 1.900 1.300 3.400 2.700 3.400 4.500a3 3 0 0 1-3 3z" fill="#fff" fill-opacity=".55"/></symbol>
+        <symbol id="i-pass" viewBox="0 0 24 24"><rect x="7.500" y="2.500" width="9" height="19" rx="2.600"/><circle cx="12" cy="18.600" r="1.100" fill="var(--chip-deep,#0b7a57)"/><path d="M5.200 8.300 2 12l3.200 3.700M18.800 8.300 22 12l-3.200 3.700" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M20.800 3.200c-5-.6-9 1.200-11.600 5.200l-3.500.7L3 12l3.700.9 4.400 4.400.9 3.700 2.900-2.700.7-3.500c4-2.600 5.800-6.600 5.200-11.600z"/><circle cx="14.900" cy="9.100" r="2" fill="var(--chip-deep,#c2430f)"/><path d="M6.200 15.500c-1.500.6-2.400 2.600-2.700 5.000 2.400-.3 4.400-1.200 5.000-2.700z" fill-opacity=".7"/></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.800C6.700 4.800 3 9 1.700 12 3 15 6.700 19.200 12 19.200S21 15 22.300 12C21 9 17.300 4.800 12 4.800z"/><circle cx="12" cy="12" r="4.300" fill="var(--chip-deep,#4b2aa8)"/><circle cx="13.600" cy="10.400" r="1.400"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2.600"/><circle cx="17" cy="7" r="4.200"/><circle cx="7" cy="17" r="4.200"/><rect x="13" y="13" width="8" height="8" rx="2.600"/></symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3h10v6.500a5 5 0 0 1-10 0z"/><path d="M7 5H3.600c0 3.400 1.300 5.600 4 6M17 5h3.400c0 3.400-1.300 5.600-4 6" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"/><path d="M11 14h2v3h-2zM8 20.500c0-2 1.500-3.500 4-3.500s4 1.500 4 3.500z"/></symbol>
+        <symbol id="i-target" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3.600a6.400 6.400 0 1 1 0 12.800 6.400 6.400 0 0 1 0-12.800z" fill-rule="evenodd"/><circle cx="12" cy="12" r="3.200"/></symbol>
+        <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.700 1.800 4.600 13.200c-.5.700 0 1.600.8 1.600h5l-1.200 7c-.1.900 1 1.400 1.600.7l9-11.400c.6-.7.1-1.600-.7-1.600h-5l1.300-7c.1-.9-1.100-1.400-1.700-.7z"/></symbol>
+        <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 4.700 20 2.500v13.300a3.400 3.400 0 1 1-2.300-3.200V7.200L11.300 8.500v10a3.400 3.400 0 1 1-2.300-3.200z"/></symbol>
+        <symbol id="i-duel" viewBox="0 0 24 24"><circle cx="6.500" cy="12" r="5"/><circle cx="17.500" cy="12" r="5"/><circle cx="8.300" cy="12" r="1.900" fill="var(--chip-deep,#0f4f99)"/><circle cx="15.700" cy="12" r="1.900" fill="var(--chip-deep,#0f4f99)"/></symbol>
+        <symbol id="i-laugh" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M6.500 9.800c.7-1.300 2.500-1.300 3.200 0M14.300 9.800c.7-1.300 2.500-1.300 3.200 0" fill="none" stroke="var(--chip-deep,#8a5a00)" stroke-width="1.700" stroke-linecap="round"/><path d="M6.800 13h10.400a5.200 5.200 0 0 1-10.400 0z" fill="var(--chip-deep,#8a5a00)"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10V7.500a5 5 0 0 1 10 0V10" fill="none" stroke="currentColor" stroke-width="2.200"/><rect x="4.500" y="10" width="15" height="11" rx="3"/></symbol>
+        <!-- Wink Buddy, 120 by 120. .blinker is the eye that closes; CSS moves it. -->
+        <symbol id="buddy" viewBox="0 0 120 120" overflow="visible">
+            <rect x="4" y="4" width="112" height="112" rx="38" fill="url(#buddy-skin)"/>
+            <rect x="4" y="4" width="112" height="112" rx="38" fill="url(#buddy-shine)"/>
+        </symbol>
+    </svg>
+    <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="boot-problem" class="boot-problem hidden" role="alert">
         <p>The game didn't finish loading. Check your connection.</p>
         <button id="boot-reload" class="neon-btn-small" type="button">Reload</button>
@@ -84,9 +113,7 @@
             <div class="ui-overlay" id="ui-layer">
                 <!-- Main Menu -->
                 <div id="menu-screen" class="screen active">
-                    <h1 class="glitch" data-text="BLINK STOP">BLINK STOP</h1>
-                    <p class="subtitle">The game you play with your eyes.</p>
-                    <p class="pitch"><strong>Blink to pop the balloons.</strong> Then pass the phone around the table: 2 to 8 players.</p>
+                    <h1 class="brand"><img src="icons/icon-192.png" alt="" width="36" height="36">Blink Stop</h1>
 
                     <!-- Get the iPhone app: shown by src/appBanner.mjs on computers and on iOS browsers that don't get
                          Apple's Smart App Banner. Never on Android or in the app itself. Menu only, never during a round. -->
@@ -109,18 +136,18 @@
 
 
                     <section id="challenge-banner" class="challenge-banner hidden" aria-live="polite" aria-label="Friend challenge">
-                        <p id="challenge-banner-kicker" class="challenge-banner-kicker">YOU'VE BEEN CHALLENGED</p>
+                        <p id="challenge-banner-kicker" class="challenge-banner-kicker">You've been challenged</p>
                         <p id="challenge-banner-title" class="challenge-banner-title"></p>
                         <p id="challenge-banner-line" class="challenge-banner-line"></p>
-                        <button id="challenge-banner-play" class="neon-btn challenge-banner-play" type="button">TAKE THE CHALLENGE</button>
+                        <button id="challenge-banner-play" class="neon-btn challenge-banner-play" type="button">Take the challenge</button>
                         <button id="challenge-banner-dismiss" class="neon-btn-small" type="button">Not now</button>
                     </section>
 
                     <!-- Shown after a reload mid-party (see offerPartyResume in main.js) -->
                     <section id="party-resume" class="party-resume hidden" aria-live="polite" aria-label="Resume party">
-                        <p class="party-resume-kicker">YOUR PARTY IS STILL HERE</p>
+                        <p class="party-resume-kicker">Your party is still here</p>
                         <p id="party-resume-text" class="party-resume-text"></p>
-                        <button id="party-resume-btn" class="neon-btn party-resume-btn" type="button">RESUME PARTY</button>
+                        <button id="party-resume-btn" class="neon-btn party-resume-btn" type="button">Resume party</button>
                         <button id="party-resume-no" class="neon-btn-small" type="button">No thanks</button>
                     </section>
 
@@ -137,22 +164,48 @@
                         <p class="desk-or">Got a webcam? You can play right here too.</p>
                     </aside>
 
-                    <p class="camera-promise">Uses your camera to see blinks. Nothing leaves your phone.</p>
+                    <p class="camera-promise"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Uses your camera to see blinks. Nothing leaves your phone.</span></p>
                     <p id="eye-tracking-status" class="eye-tracking-status" role="status" aria-live="polite"></p>
 
                     <div class="mode-selection">
-                        <button class="neon-btn mode-btn main-mode-btn play-hero" data-mode="BALLOON"><span class="mode-icon" aria-hidden="true">🎈</span> BALLOON POP<span class="btn-sub">Blink to pop. How many can you get?</span></button>
-                        <!-- Daily: a slim streak strip tied to Balloon Pop, not a card of its own. -->
-                        <button class="neon-btn mode-btn main-mode-btn daily-btn daily-strip" data-mode="DAILY_POP"><span class="mode-icon" aria-hidden="true">🔥</span> DAILY BALLOON<span id="daily-card" class="btn-sub">Same balloons for everyone today</span></button>
-                        <!-- Pass the Phone right under Balloon Pop: the family game the headline sells. -->
-                        <button class="neon-btn mode-btn main-mode-btn party-btn" data-mode="PARTY"><span class="mode-icon" aria-hidden="true">📱</span> PASS THE PHONE<span class="btn-sub">Family game for 2 to 8 players</span></button>
-                        <!-- The rest are smaller rows, so the first two read as the main choices. -->
-                        <button class="neon-btn mode-btn main-mode-btn secondary-mode rush-btn" data-mode="RUSH"><span class="mode-icon" aria-hidden="true">🚀</span> BLINK RUSH <span class="new-tag">NEW</span><span class="btn-sub">Tiny games, one after another. Fast!</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn secondary-mode stare-btn" data-mode="CLASSIC"><span class="mode-icon" aria-hidden="true">👁️</span> DON'T BLINK<span class="btn-sub">Keep your eyes open longest</span></button>
-                        <button class="neon-btn mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon" aria-hidden="true">⚡</span> MORE GAMES<span class="btn-sub">Precision, Stare-Down, Jokes, Flash, Blink Beat</span></button>
+                        <!-- Balloon Pop: Buddy shows the whole game (a balloon rises, he blinks, it pops), so
+                             nobody has to read how to play. The Daily is the same card's second row. -->
+                        <div class="hero">
+                            <div class="scene" aria-hidden="true">
+                                <svg class="float f1" viewBox="0 0 60 130"><path d="M30 68c-7 14 8 24 0 58" class="string"/><path d="M26 72 30 63l4 9z" fill="#1c63bb"/><ellipse cx="30" cy="34" rx="25" ry="31" fill="url(#b-blue)"/><ellipse cx="20" cy="21" rx="4" ry="7.500" transform="rotate(28 20 21)" fill="#fff" fill-opacity=".85"/></svg>
+                                <svg class="float f2" viewBox="0 0 60 130"><path d="M30 68c7 14-8 24 0 58" class="string"/><path d="M26 72 30 63l4 9z" fill="#128560"/><ellipse cx="30" cy="34" rx="25" ry="31" fill="url(#b-mint)"/><ellipse cx="20" cy="21" rx="4" ry="7.500" transform="rotate(28 20 21)" fill="#fff" fill-opacity=".85"/></svg>
+                                <svg class="float target" viewBox="-40 -30 140 170"><g class="target-balloon"><path d="M30 68c-7 14 8 24 0 58" class="string"/><path d="M26 72 30 63l4 9z" fill="#c92f43"/><ellipse cx="30" cy="34" rx="26" ry="32" fill="url(#b-coral)"/><ellipse cx="20" cy="21" rx="4" ry="7.500" transform="rotate(28 20 21)" fill="#fff" fill-opacity=".85"/></g>
+                                    <g class="burst" fill="none" stroke-width="6" stroke-linecap="round"><path stroke="#ff5964" d="M30-2v-20M30 70v20"/><path stroke="#ffb520" d="M62 34h22M-2 34h-22"/><path stroke="#fff" d="m53 11 15-15M7 57-8 72M53 57l15 15M7 11-8-4"/></g></svg>
+                                <svg class="buddy hero-buddy" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                                <use href="#buddy"/>
+                                <g class="buddy-eye"><circle cx="41" cy="50" r="17.500" fill="#fff" stroke="#2b1155" stroke-width="4"/><g class="buddy-pupil"><circle cx="44" cy="52" r="8.600" fill="#2b1155"/><circle cx="47" cy="48.500" r="2.700" fill="#fff"/></g></g>
+                                <path class="buddy-shut" d="M27 53q14 11 28 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-wink" d="M71 52q12-13 24 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-smile" d="M47 78q14 13 28 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-oh" d="M61 76a7 8 0 1 0 .01 0z" fill="#2b1155"/>
+                            </svg>
+                            </div>
+                            <div class="glass hero-card">
+                                <span class="hand h1"></span><span class="hand h2"></span>
+                                <button class="mode-btn main-mode-btn play-hero" data-mode="BALLOON">
+                                    <span class="tile-text"><span class="tile-title">Balloon Pop</span><span class="btn-sub">Blink to pop</span></span>
+                                    <span id="hero-best" class="hero-best hidden"></span>
+                                    <span class="play-pill"><svg aria-hidden="true"><use href="#i-play"/></svg>Play</span>
+                                </button>
+                                <button class="mode-btn main-mode-btn daily-btn daily-strip" data-mode="DAILY_POP"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-flame"/></svg></span><span class="tile-text"><span class="tile-title">Daily balloon</span><span id="daily-card" class="btn-sub">Same balloons for everyone</span></span><span class="chev" aria-hidden="true"></span></button>
+                            </div>
+                        </div>
+                        <!-- Pass the Phone right under Balloon Pop: the family game. -->
+                        <button class="glass tile mode-btn main-mode-btn party-btn" data-mode="PARTY"><span class="mode-icon tint-mint" aria-hidden="true"><svg><use href="#i-pass"/></svg></span><span class="tile-text"><span class="tile-title">Pass the phone</span><span class="btn-sub">2 to 8 players, one crown</span></span><span class="chev" aria-hidden="true"></span></button>
+                        <!-- The rest are smaller, two to a row, so everything fits without scrolling. -->
+                        <div class="tile-row">
+                            <button class="glass tile mode-btn main-mode-btn secondary-mode rush-btn" data-mode="RUSH"><span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-rocket"/></svg></span><span class="tile-text"><span class="tile-title">Blink Rush</span><span class="btn-sub">Tiny, fast games</span></span><span class="new-tag">New</span></button>
+                            <button class="glass tile mode-btn main-mode-btn secondary-mode stare-btn" data-mode="CLASSIC"><span class="mode-icon tint-violet" aria-hidden="true"><svg><use href="#i-eye"/></svg></span><span class="tile-text"><span class="tile-title">Don't Blink</span><span class="btn-sub">Longest stare</span></span></button>
+                            <button class="glass tile mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon tint-blue" aria-hidden="true"><svg><use href="#i-more"/></svg></span><span class="tile-text"><span class="tile-title">More games</span><span class="btn-sub">5 more to try</span></span></button>
+                            <button id="scoreboard-btn" class="glass tile scoreboard-btn" type="button"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-trophy"/></svg></span><span class="tile-text"><span class="tile-title">Scoreboard</span><span class="btn-sub">Your family's best</span></span></button>
+                        </div>
                         <!-- New Year countdown: shown by main.js from December 26 to January 2, and by a #midnight link. -->
-                        <button id="midnight-card" class="neon-btn mode-btn main-mode-btn midnight-btn hidden" data-mode="MIDNIGHT"><span class="mode-icon" aria-hidden="true">🎆</span> <span id="midnight-title">BLINK INTO 2027</span><span class="btn-sub">The last 10 seconds of the year. Don't blink!</span></button>
-                        <button id="scoreboard-btn" class="neon-btn-small scoreboard-btn" type="button">🏆 Family scoreboard</button>
+                        <button id="midnight-card" class="glass tile mode-btn main-mode-btn midnight-btn hidden" data-mode="MIDNIGHT"><span class="mode-icon tint-night" aria-hidden="true">🎆</span><span class="tile-text"><span id="midnight-title" class="tile-title">Blink into 2027</span><span class="btn-sub">The year's last 10 seconds. Don't blink!</span></span><span class="chev" aria-hidden="true"></span></button>
                         <!-- 30 Seconds, Daily and Surprise are hidden for the holiday launch (fewer choices,
                              no jump scare on the family screen). Their code stays; challenge links still work. -->
                         <details id="more-modes" class="more-modes hidden" hidden>
@@ -168,20 +221,20 @@
                     </div>
 
                     <div id="olympics-options" class="options-container prototype-options hidden">
-                        <h2>MORE GAMES</h2>
-                        <button class="neon-btn mode-btn precision-btn" data-mode="PRECISION"><span class="mode-icon" aria-hidden="true">🎯</span> PRECISION<span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></button>
-                        <button class="neon-btn mode-btn flash-btn" data-mode="FLASH"><span class="mode-icon" aria-hidden="true">⚡</span> FLASH<span class="btn-sub">Blink the moment it turns green</span></button>
-                        <button class="neon-btn mode-btn beat-btn" data-mode="BEAT"><span class="mode-icon" aria-hidden="true">🎵</span> BLINK BEAT<span class="btn-sub">Blink to the beat as notes hit the line</span></button>
-                        <button class="neon-btn mode-btn" data-mode="VERSUS"><span class="mode-icon" aria-hidden="true">👀</span> STARE-DOWN<span class="btn-sub">2 players. First to blink loses.</span></button>
-                        <button class="neon-btn mode-btn" data-mode="DISTRACT"><span class="mode-icon" aria-hidden="true">😂</span> JOKES<span class="btn-sub">Jokes try to make you blink</span></button>
+                        <h2>More games</h2>
+                        <button class="glass tile mode-btn precision-btn" data-mode="PRECISION"><span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-target"/></svg></span><span class="tile-text"><span class="tile-title">Precision</span><span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></span><span class="chev" aria-hidden="true"></span></button>
+                        <button class="glass tile mode-btn flash-btn" data-mode="FLASH"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-bolt"/></svg></span><span class="tile-text"><span class="tile-title">Flash</span><span class="btn-sub">Blink the moment it turns green</span></span><span class="chev" aria-hidden="true"></span></button>
+                        <button class="glass tile mode-btn beat-btn" data-mode="BEAT"><span class="mode-icon tint-violet" aria-hidden="true"><svg><use href="#i-note"/></svg></span><span class="tile-text"><span class="tile-title">Blink Beat</span><span class="btn-sub">Blink as the notes hit the line</span></span><span class="chev" aria-hidden="true"></span></button>
+                        <button class="glass tile mode-btn " data-mode="VERSUS"><span class="mode-icon tint-blue" aria-hidden="true"><svg><use href="#i-duel"/></svg></span><span class="tile-text"><span class="tile-title">Stare-Down</span><span class="btn-sub">2 players. First to blink loses.</span></span><span class="chev" aria-hidden="true"></span></button>
+                        <button class="glass tile mode-btn " data-mode="DISTRACT"><span class="mode-icon tint-mint" aria-hidden="true"><svg><use href="#i-laugh"/></svg></span><span class="tile-text"><span class="tile-title">Jokes</span><span class="btn-sub">Jokes try to make you blink</span></span><span class="chev" aria-hidden="true"></span></button>
                         <button id="olympics-back-btn" class="neon-btn-small" type="button">Back</button>
                     </div>
 
                     <div id="scoreboard-options" class="options-container scoreboard-options hidden">
-                        <h2>🏆 FAMILY SCOREBOARD</h2>
+                        <h2>Family scoreboard</h2>
                         <p class="scoreboard-note">Top scores on this phone. Type your name after a round to get on the board.</p>
                         <div id="scoreboard-list" class="scoreboard-list"></div>
-                        <button id="scoreboard-play-btn" class="neon-btn scoreboard-play hidden" type="button">🎈 PLAY BALLOON POP</button>
+                        <button id="scoreboard-play-btn" class="neon-btn scoreboard-play hidden" type="button">Play Balloon Pop</button>
                         <div class="prototype-actions">
                             <button id="scoreboard-back-btn" class="neon-btn-small" type="button">Back</button>
                             <button id="scoreboard-clear-btn" class="neon-btn-small scoreboard-clear" type="button">Clear scoreboard</button>
@@ -189,7 +242,7 @@
                     </div>
 
                     <div id="party-options" class="options-container prototype-options hidden">
-                        <h2>PASS THE PHONE</h2>
+                        <h2>Pass the phone</h2>
                         <p>Everyone takes one turn. The top two meet in a stare-down final, and the champion gets the crown.</p>
                         <fieldset class="party-game-choice">
                             <legend>Each turn plays</legend>
@@ -208,7 +261,7 @@
                     </div>
 
                     <div id="surprise-options" class="options-container prototype-options hidden">
-                        <h2>SURPRISE MODE</h2>
+                        <h2>Surprise mode</h2>
                         <p>A sudden face appears at an unpredictable moment in a 30-second round. This mode can startle you.</p>
                         <p>Blink normally and stop whenever uncomfortable. No flashing effects.</p>
                         <label class="sound-choice"><input id="surprise-sound" type="checkbox"> Enable surprise sound</label>
@@ -220,15 +273,15 @@
 
                     <!-- Precision Options (Hidden by default) -->
                     <div id="precision-options" class="options-container hidden">
-                        <h2>PRECISION</h2>
-                        <p class="label">PICK A CHALLENGE</p>
+                        <h2>Precision</h2>
+                        <p class="label">Pick a challenge</p>
                         <p class="precision-choice-title">🎯 Classic: blink right at</p>
                         <div class="option-btns">
                             <button class="neon-btn-small option-btn" data-time="5">5 sec</button>
                             <button class="neon-btn-small option-btn active" data-time="10">10 sec</button>
                             <button class="neon-btn-small option-btn" data-time="15">15 sec</button>
                         </div>
-                        <button id="pump-start-btn" class="neon-btn pump-btn" type="button"><span class="mode-icon" aria-hidden="true">⛽</span> GAS PUMP<span class="btn-sub">Blink to stop the pump at exactly $10.00</span></button>
+                        <button id="pump-start-btn" class="neon-btn pump-btn" type="button"><span class="mode-icon" aria-hidden="true">⛽</span> Gas Pump<span class="btn-sub">Blink to stop the pump at exactly $10.00</span></button>
                         <button id="precision-back-btn" class="neon-btn-small" type="button">Back</button>
                     </div>
 
@@ -248,7 +301,7 @@
                         Ages 13+. Blink normally and stop if uncomfortable.
                     </div>
 
-                    <p class="loading-text" id="loading-msg" style="display:none" role="status">STARTING THE CAMERA...</p>
+                    <p class="loading-text" id="loading-msg" style="display:none" role="status">Starting the camera…</p>
                     <button id="loading-cancel-btn" class="neon-btn-small loading-cancel hidden" type="button">Cancel</button>
 
 
@@ -257,7 +310,7 @@
                 <!-- Party: pass the phone, standings, final and champion -->
                 <div id="party-screen" class="screen hidden">
                     <div id="champion-crown" class="champion-crown hidden" aria-hidden="true">👑</div>
-                    <h2 id="party-title" class="party-title">PASS THE PHONE</h2>
+                    <h2 id="party-title" class="party-title">Pass the phone</h2>
                     <p id="party-message" class="party-message" role="status" aria-live="polite"></p>
                     <ol id="party-standings" class="party-standings"></ol>
                     <section id="party-dare-box" class="dare-box hidden" aria-label="Forfeit">
@@ -265,7 +318,7 @@
                         <button id="party-new-dare-btn" class="neon-btn-small" type="button">New dare</button>
                     </section>
                     <div class="party-actions">
-                        <button id="party-go-btn" class="neon-btn" type="button">START MY TURN</button>
+                        <button id="party-go-btn" class="neon-btn" type="button">Start my turn</button>
                         <button id="party-skip-btn" class="neon-btn-small hidden" type="button">Skip final (top score wins)</button>
                         <button id="party-reel-btn" class="neon-btn-small hidden" type="button">Share Blink Reel</button>
                         <button id="party-end-btn" class="neon-btn-small" type="button">End party</button>
@@ -283,50 +336,59 @@
 
                 <!-- Pick a face filter right before a game, over the live camera -->
                 <div id="skin-pick-screen" class="screen hidden">
-                    <div class="pick-panel">
+                    <!-- Top: back, what the game asks, and the three switches, like a camera app. -->
+                    <button id="skin-pick-back" class="round-btn pick-back" type="button" aria-label="Back">Back</button>
+                    <div class="pick-head">
                         <p id="skin-pick-mode" class="pick-mode"></p>
                         <p id="skin-pick-tip" class="pick-tip"></p>
-                        <h2 class="pick-title">PICK YOUR LOOK</h2>
+                    </div>
+                    <div class="effects-toggles">
+                        <button id="sound-toggle" class="round-btn sound-toggle" type="button" aria-pressed="true">Sound: on</button>
+                        <button id="music-toggle" class="round-btn music-toggle" type="button" aria-pressed="true">Music: on</button>
+                        <button id="haptics-toggle" class="round-btn haptics-toggle" type="button" aria-pressed="true">Vibration: on</button>
+                    </div>
+                    <div class="pick-panel">
+                        <!-- Two cartoon eyes that close when yours do: proof the game sees you. -->
+                        <div id="ready-prompt" class="ready-prompt" data-state="finding" role="status" aria-live="polite">
+                            <span class="ready-eyes" aria-hidden="true"><i></i><i></i></span>
+                            <span id="ready-text" class="ready-text">Finding your eyes…</span>
+                            <span class="ready-dots" aria-hidden="true"><i></i><i></i></span>
+                        </div>
+                        <h2 class="pick-title">Pick your look</h2>
                         <div class="skin-picker pick-skins" role="radiogroup" aria-label="Face filter">
-                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="CLASSIC">Classic</button>
-                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="THANKSGIVING">🦃 Thanksgiving</button>
-                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="CHRISTMAS">🎄 Christmas</button>
-                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="NEWYEAR">🎆 New Year</button>
-                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="PARTY">🎉 Party</button>
+                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="CLASSIC"><i aria-hidden="true">👀</i>Classic</button>
+                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="CHRISTMAS"><i aria-hidden="true">🎄</i>Christmas</button>
+                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="NEWYEAR"><i aria-hidden="true">🎆</i>New Year</button>
+                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="PARTY"><i aria-hidden="true">🎉</i>Party</button>
+                            <button type="button" class="skin-btn" role="radio" aria-checked="false" data-skin="THANKSGIVING"><i aria-hidden="true">🦃</i>Thanksgiving</button>
                         </div>
                         <p id="skin-greeting" class="skin-greeting" aria-live="polite"></p>
-                        <div class="effects-toggles">
-                            <button id="sound-toggle" class="neon-btn-small sound-toggle" type="button" aria-pressed="true">Sound: on</button>
-                            <button id="music-toggle" class="neon-btn-small music-toggle" type="button" aria-pressed="true">Music: on</button>
-                            <button id="haptics-toggle" class="neon-btn-small haptics-toggle" type="button" aria-pressed="true">Vibration: on</button>
-                        </div>
-                        <button id="skin-pick-play" class="neon-btn pick-play" type="button">PLAY</button>
-                        <button id="skin-pick-back" class="neon-btn-small pick-back" type="button">Back</button>
+                        <button id="skin-pick-play" class="neon-btn pick-play" type="button">Play</button>
                     </div>
                 </div>
 
-                <div id="go-flash" class="go-flash hidden" aria-hidden="true">GO!</div>
+                <div id="go-flash" class="go-flash hidden" aria-hidden="true">Go!</div>
                 <div id="come-back" class="come-back hidden" role="alert">Come back!</div>
 
                 <!-- Calibration Screen -->
                 <div id="calibration-screen" class="screen hidden">
                     <p id="round-tip" class="round-tip"></p>
                     <div id="countdown" class="countdown" aria-live="polite">3</div>
-                    <h2 class="glitch" data-text="GET READY">GET READY</h2>
+                    <h2 class="glitch" data-text="Get ready">Get ready</h2>
                     <p class="subtitle">Keep your eyes open normally</p>
                     <p id="calibration-hint" class="calibration-hint">Face the camera with a light in front of you.</p>
                     <p id="calibration-light-tip" class="calibration-light-tip hidden" role="status">💡 It's dark here. Turn on a light or face a window so the camera can see your eyes.</p>
                     <div class="calibration-loader">
                         <div class="loader-bar"></div>
                     </div>
-                    <p id="calibration-status" class="digital-text-sm" role="status" aria-live="polite">FINDING YOUR EYES</p>
+                    <p id="calibration-status" class="digital-text-sm" role="status" aria-live="polite">Finding your eyes</p>
                     <p id="eye-light" class="eye-light" data-state="off" aria-live="polite">👁️ Looking for your eyes</p>
-                    <button id="calibration-cancel-btn" class="neon-btn-small" type="button">⌂ Home</button>
+                    <button id="calibration-cancel-btn" class="neon-btn-small" type="button">Home</button>
                 </div>
 
                 <!-- Endurance Mode Screen (Video Player) -->
                 <div id="endurance-screen" class="screen hidden">
-                    <h2 class="glitch" data-text="30 SECONDS">30 SECONDS</h2>
+                    <h2 class="glitch" data-text="30 seconds">30 seconds</h2>
                     <div id="endurance-left" class="digital-text-lg endurance-left" role="timer" aria-label="Seconds left">30</div>
                     <div class="video-container">
                         <div class="endurance-void" aria-hidden="true">◉</div>
@@ -334,28 +396,28 @@
                             <div class="upload-progress" id="upload-progress"></div>
                         </div>
                     </div>
-                    <p class="subtitle warning">STARE INTO THE VOID FOR 30 SECONDS</p>
+                    <p class="subtitle warning">Stare into the void for 30 seconds</p>
                 </div>
 
                 <!-- HUD -->
                 <div id="game-hud" class="screen hidden">
                     <div class="hud-left">
-                        <button id="home-btn" class="menu-btn-hud" aria-label="Home">⌂ HOME</button>
+                        <button id="home-btn" class="menu-btn-hud" aria-label="Home">Home</button>
                     </div>
                     <div class="hud-right">
                         <!-- World Record Display (Classic Mode) -->
                         <div id="challenge-hud" class="world-record-hud challenge-hud hidden">
-                            <span id="challenge-hud-label" class="label">TO BEAT</span>
+                            <span id="challenge-hud-label" class="label">To beat</span>
                             <span id="challenge-hud-value" class="digital-text-sm">--</span>
                         </div>
                         <div id="world-record-display" class="world-record-hud hidden">
-                            <span class="label">YOUR BEST</span>
+                            <span class="label">Your best</span>
                             <span id="wr-value" class="digital-text-sm">--</span>
                         </div>
 
                         <!-- New Eye Meter -->
                         <div class="meter-container">
-                            <span class="label">EYES OPEN</span>
+                            <span class="label">Eyes open</span>
                             <div class="meter-bar-bg">
                                 <div class="meter-bar-fill" id="eye-meter-fill" style="width: 100%;"></div>
                             </div>
@@ -364,12 +426,12 @@
                         <div id="lives-display" class="lives-hud hidden" role="img" aria-label="3 lives left"></div>
 
                         <div class="score-container">
-                            <span class="label" id="hud-label">TIME</span>
+                            <span class="label" id="hud-label">Time</span>
                             <span id="score" class="digital-text">0.00s</span>
                         </div>
 
                         <div class="target-container hidden" id="target-display">
-                            <span class="label">TARGET</span>
+                            <span class="label">Target</span>
                             <span class="digital-text-sm">10.00s</span>
                         </div>
                     </div>
@@ -389,10 +451,18 @@
 
                 <!-- Game Over -->
                 <div id="game-over-screen" class="screen hidden">
-                    <h2 class="neon-text-red" id="game-over-title">BLINK DETECTED</h2>
+                    <div class="result-buddy" aria-hidden="true"><svg class="buddy " viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                                <use href="#buddy"/>
+                                <g class="buddy-eye"><circle cx="41" cy="50" r="17.500" fill="#fff" stroke="#2b1155" stroke-width="4"/><g class="buddy-pupil"><circle cx="44" cy="52" r="8.600" fill="#2b1155"/><circle cx="47" cy="48.500" r="2.700" fill="#fff"/></g></g>
+                                <path class="buddy-shut" d="M27 53q14 11 28 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-wink" d="M71 52q12-13 24 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-smile" d="M47 78q14 13 28 0" fill="none" stroke="#2b1155" stroke-width="5" stroke-linecap="round"/>
+                                <path class="buddy-oh" d="M61 76a7 8 0 1 0 .01 0z" fill="#2b1155"/>
+                            </svg></div>
+                    <h2 class="neon-text-red" id="game-over-title">You blinked!</h2>
 
                     <div class="final-score">
-                        <span class="label" id="final-score-label">YOU SURVIVED</span>
+                        <span class="label" id="final-score-label">You survived</span>
                         <span id="final-score-val" class="digital-text-lg">0.00s</span>
                         <!-- Secondary Detail for Precision Mode -->
                         <div id="final-score-sub" class="score-sub hidden"></div>
@@ -406,21 +476,21 @@
                         <p id="dare-text" class="dare-text"></p>
                         <button id="new-dare-btn" class="neon-btn-small" type="button">New dare</button>
                     </section>
-                    <button id="party-next-btn" class="neon-btn hidden" type="button">NEXT PLAYER</button>
+                    <button id="party-next-btn" class="neon-btn hidden" type="button">Next player</button>
 
                     <p id="challenge-outcome" class="challenge-outcome" role="status"></p>
                     <!-- Daily Balloon Pop: streak and a text line to share (no photo, no name) -->
                     <section id="daily-box" class="daily-box hidden" aria-label="Daily result">
                         <p id="daily-line" class="daily-line" role="status"></p>
-                        <button id="daily-share-btn" class="neon-btn daily-share-btn" type="button">SHARE TODAY'S SCORE</button>
+                        <button id="daily-share-btn" class="neon-btn daily-share-btn" type="button">Share today's score</button>
                     </section>
                     <div class="game-over-btns">
-                        <button id="restart-btn" class="neon-btn play-again-btn">PLAY AGAIN</button>
-                        <button id="dare-friend-btn" class="neon-btn dare-friend-btn hidden" type="button">⚔️ DARE A FRIEND</button>
-                        <button id="share-open-btn" class="neon-btn share-open-btn" type="button" aria-haspopup="dialog" aria-controls="share-sheet">CLIP &amp; PHOTO</button>
-                        <button id="friend-turn-btn" class="neon-btn friend-turn-btn" type="button">FRIEND'S TURN</button>
+                        <button id="restart-btn" class="neon-btn play-again-btn">Play again</button>
+                        <button id="dare-friend-btn" class="neon-btn dare-friend-btn hidden" type="button">Dare a friend</button>
+                        <button id="share-open-btn" class="neon-btn share-open-btn" type="button" aria-haspopup="dialog" aria-controls="share-sheet">Clip &amp; photo</button>
+                        <button id="friend-turn-btn" class="neon-btn friend-turn-btn" type="button">Friend's turn</button>
                     </div>
-                    <button id="menu-btn" class="neon-btn-small results-home-btn">⌂ HOME</button>
+                    <button id="menu-btn" class="neon-btn-small results-home-btn">Home</button>
                     <!-- Photo and clip sit under the buttons, so Play Again never moves -->
                     <div class="result-media">
                         <div id="selfie-container" class="selfie-container hidden">
@@ -430,17 +500,17 @@
                     </div>
                     <!-- One tap: the clip (or the photo) with the Blink Stop logo, straight to the share sheet -->
                     <div id="quick-share" class="quick-share hidden">
-                        <button id="quick-share-btn" class="neon-btn quick-share-btn" type="button">SHARE YOUR CLIP</button>
+                        <button id="quick-share-btn" class="neon-btn quick-share-btn" type="button">Share your clip</button>
                         <p id="quick-share-note" class="quick-share-note" role="status" aria-live="polite">Post it to TikTok or Reels and dare a friend.</p>
                     </div>
                     <!-- One Share button opens every way to share in one place -->
                     <div id="share-sheet" class="share-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="share-sheet-title">
                         <div class="share-sheet-panel">
-                            <h3 id="share-sheet-title">SHARE</h3>
+                            <h3 id="share-sheet-title">Share</h3>
                             <div class="share-options">
-                                <button id="clip-btn" class="neon-btn clip-btn hidden" type="button" disabled>MAKING YOUR CLIP...</button>
-                                <button id="selfie-btn" class="neon-btn selfie-btn">SHARE PHOTO</button>
-                                <button id="share-btn" class="neon-btn" aria-label="Share a challenge link with your result">SHARE CHALLENGE</button>
+                                <button id="clip-btn" class="neon-btn clip-btn hidden" type="button" disabled>Making your clip…</button>
+                                <button id="selfie-btn" class="neon-btn selfie-btn">Share photo</button>
+                                <button id="share-btn" class="neon-btn" aria-label="Share a challenge link with your result">Share challenge</button>
                             </div>
                             <section id="social-result" class="social-result hidden" aria-label="Your challenge card">
                                 <img id="score-card" alt="Portrait Blink Stop card showing your mode, result and friend challenge" width="1080" height="1920">
@@ -461,13 +531,13 @@
                         </div>
                     </div>
                     <details id="top-scores" class="top-scores">
-                        <summary>🏆 Family scoreboard</summary>
+                        <summary>Family scoreboard</summary>
                         <div class="name-entry-container">
-                            <input type="text" id="player-name-input" placeholder="YOUR NAME" maxlength="10" autocomplete="nickname">
-                            <button id="save-score-btn" class="neon-btn-small">SAVE</button>
+                            <input type="text" id="player-name-input" placeholder="Your name" maxlength="10" autocomplete="nickname">
+                            <button id="save-score-btn" class="neon-btn-small">Save</button>
                         </div>
                         <div class="leaderboard-container">
-                            <h3>TOP SCORES ON THIS PHONE</h3>
+                            <h3>Top scores on this phone</h3>
                             <ul id="leaderboard-list">
                                 <!-- Populated by JS -->
                             </ul>
@@ -494,7 +564,7 @@
     </div>
 
 
-    <button id="home-fab" class="home-fab hidden" type="button" aria-label="Home">⌂ Home</button>
+    <button id="home-fab" class="home-fab hidden" type="button" aria-label="Home">Home</button>
 
     <!-- Footer -->
     <footer class="footer">
