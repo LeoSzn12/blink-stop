@@ -1,7 +1,7 @@
 // Pictures of the game in Safari's engine at iPhone size, with a drawn player (no real person).
 const { createServer } = require('node:http'); const { readFile } = require('node:fs/promises'); const path = require('node:path');
 const APP = path.resolve(process.env.APP), TAG = process.env.TAG || 'now';
-const { webkit } = require(path.join(APP, 'node_modules/playwright'));
+const { webkit, chromium } = require(path.join(APP, 'node_modules/playwright'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const out = (k, v) => console.log(`LAB ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
 const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', wasm: 'application/wasm', png: 'image/png', svg: 'image/svg+xml' };
@@ -45,6 +45,10 @@ async function play(page, pops, tag) { let n = 0, popShots = 0; const t0 = Date.
   while (!(await vis(page, '#game-over-screen')) && Date.now() - t0 < 90000) { const s = await state(page); if (!s || s.score >= goal) break;
     if (s.good) { if (tag && s.score >= 2 && n < 2) { n++; await shot(page, `${tag}-zone${n}`); } await set(page, { open: 0 }); await sleep(120); if (tag && [4, 6, 9].includes(s.score) && popShots < 3) { popShots++; await shot(page, `${tag}-pop${popShots}`); } await set(page, { open: 1 }); await sleep(100); } await sleep(12); } }
 const S = {
+  // Work per second during a round and on the home screen (Chrome only: it can count it).
+  async speed() { const { c, page } = await open({ ...phone, deviceScaleFactor: 1 }); const cdp = await c.newCDPSession(page); await cdp.send('Performance.enable'); const g = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+    const measure = async (name, secs) => { await page.evaluate(() => { window.fr = 0; if (!window.frOn) { window.frOn = 1; const f = () => { window.fr++; requestAnimationFrame(f); }; f(); } }); const a = await g(); await sleep(secs * 1000); const z = await g(), d = k => +((z[k] - a[k]) * 1000 / secs).toFixed(1); out(`speed ${TAG} ${name}`, { fps: +((await page.evaluate(() => window.fr)) / secs).toFixed(1), script: d('ScriptDuration'), style: d('RecalcStyleDuration'), layout: d('LayoutDuration'), task: d('TaskDuration') }); };
+    await sleep(4000); await measure('home', 5); await page.locator('[data-mode="BALLOON"]').first().click(); await page.locator('#skin-pick-play').click(); await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 25000 }); await measure('balloon', 6); await page.evaluate(() => 0); await over(page); await sleep(6000); await measure('results', 4); await c.close(); },
   async home() { const { c, page } = await homeShot('home'); await at(page, 2680); await shot(page, 'home-pop'); await c.close(); },
   async homes() { for (const [n, vp, o] of [['home-new-year', phone, { skin: 'NEWYEAR', date: '2026-12-30T12:00:00' }], ['home-christmas', phone, { skin: 'CHRISTMAS' }], ['home-first', phone, { store: {} }]]) (await homeShot(n, vp, o)).c.close(); },
   async sizes() { for (const [n, vp] of [['home-small', small], ['home-tiny', tiny], ['home-desk', desk], ['home-tablet', tablet]]) (await homeShot(n, vp)).c.close(); },
@@ -62,5 +66,5 @@ const S = {
       await set(page, { open: 0 }); await sleep(100); if (n === 'returning') await shot(page, 'twice-shut'); await set(page, { open: 1 }); await sleep(250); const t2 = Date.now(); await blink(page); await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 4000 }); out(`twice ${n}`, { tapToReadyMs: t1 - t0, afterOneBlink: one, later: stray, stillPickingWhileTouching: touching, secondBlinkToGameMs: Date.now() - t2, line: await page.evaluate(() => localStorage.getItem('blink_line')), errs }); if (n === 'returning') await shot(page, 'twice-go'); await play(page, 3); out(`twice ${n} pops`, await state(page)); await c.close(); }
   },
 };
-(async () => { await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://localhost:${server.address().port}/`; browser = await webkit.launch();
+(async () => { await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://localhost:${server.address().port}/`; browser = process.env.ENGINE === 'chrome' ? await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'] }) : await webkit.launch();
   for (const k of process.env.ONLY.split(',')) { try { await S[k.trim()](); } catch (e) { out(k, 'LAB ERROR ' + e.stack.split('\n').slice(0, 4).join(' | ')); } } await new Promise(r => process.stdout.write('\n', r)); await sleep(800); process.exit(0); })();
