@@ -802,6 +802,10 @@ window.addEventListener('load', () => {
     Promise.race([warmEyeTracking(), new Promise(resolve => setTimeout(resolve, 20000))]).finally(registerServiceWorker);
 });
 
+// Focus rings are for keyboards: a tap hides them, the next key press brings them back.
+document.addEventListener('pointerdown', () => document.body.classList.add('using-touch'), true);
+document.addEventListener('keydown', () => document.body.classList.remove('using-touch'), true);
+
 // Initialize Audio on user interaction
 document.addEventListener('click', () => {
     audioManager.resume();
@@ -2907,7 +2911,8 @@ function showSkinPick(mode) {
     document.getElementById('skin-pick-tip').textContent = roundTipFor(mode);
     skinPickScreen.classList.remove('hidden');
     skinPickScreen.classList.add('active');
-    document.getElementById('skin-pick-play').focus();
+    // The page itself takes the focus, so no button looks already chosen; Tab goes on from here.
+    skinPickScreen.focus();
     updateHomeFab();
     openReady(mode);
 }

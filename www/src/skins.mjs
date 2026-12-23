@@ -5,7 +5,7 @@ import { pumpDollars, pumpMiss, formatDollars } from './pump.mjs';
 
 export const SKINS = {
     CLASSIC: { id: 'CLASSIC', name: 'Classic', icon: '👁️', greeting: 'BLINK STOP', menuLine: '',
-        colors: { primary: '#30f2d5', secondary: '#ff3df5', text: '#ffffff', muted: '#bfc7d5', bgTop: '#081520', bgBottom: '#230d35' } },
+        colors: { primary: '#ffd84a', secondary: '#ff9a5c', text: '#ffffff', muted: '#ddd0f2', bgTop: '#2b1155', bgBottom: '#5a2a8f' } },
     THANKSGIVING: { id: 'THANKSGIVING', name: 'Thanksgiving', icon: '🦃', greeting: 'HAPPY THANKSGIVING', menuLine: 'Pilgrim hat on. Happy Thanksgiving!',
         colors: { primary: '#ffb347', secondary: '#ff6b35', text: '#fff6e6', muted: '#f3d9b8', bgTop: '#3b1a08', bgBottom: '#8a3410' } },
     CHRISTMAS: { id: 'CHRISTMAS', name: 'Christmas', icon: '🎄', greeting: 'MERRY CHRISTMAS', menuLine: 'Santa hat on. Merry Christmas!',

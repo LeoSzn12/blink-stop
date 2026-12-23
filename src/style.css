@@ -100,7 +100,9 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -.01em; }
     box-shadow: inset 0 1.500px 0 rgba(255, 255, 255, .85), inset 0 -3px 8px rgba(194, 67, 15, .28), 0 8px 20px rgba(255, 127, 74, .4);
 }
 button:disabled { opacity: .55; cursor: default; }
-.neon-btn:focus-visible, .neon-btn-small:focus-visible, .round-btn:focus-visible, .menu-btn-hud:focus-visible, .home-fab:focus-visible, .skin-btn:focus-visible, .tile:focus-visible, .play-hero:focus-visible, .daily-strip:focus-visible, .footer-link:focus-visible, summary:focus-visible, .share-sheet :focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px rgba(255, 255, 255, .8); }
+/* Shown to people using a keyboard; a finger never leaves a ring behind (main.js, using-touch). */
+body:not(.using-touch) :is(button, a, summary, textarea, input):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px rgba(255, 255, 255, .8); }
+body.using-touch :focus { outline: none; }
 @media (hover: hover) { .tile:hover, .neon-btn:hover, .neon-btn-small:hover { transform: translateY(-2px); } }
 
 /* ---------- Home ---------- */
@@ -108,12 +110,15 @@ button:disabled { opacity: .55; cursor: default; }
 #menu-screen > * { width: min(100%, 25rem); }
 .brand { display: flex; align-items: center; gap: .55rem; font-size: 1.45rem; font-weight: 900; line-height: 1.15; color: var(--on-sky); }
 .brand img { border-radius: 10px; box-shadow: 0 3px 8px rgba(43, 17, 85, .2); }
-.camera-promise { display: flex; align-items: center; gap: .4rem; font-size: .86rem; line-height: 1.3; font-weight: 600; color: var(--on-sky); }
+/* Below the games to the eye, before them to a screen reader. */
+.camera-promise { order: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; margin-top: .3rem; font-size: .84rem; line-height: 1.3; font-weight: 600; color: var(--ink); }
+.challenge-entry, #challenge-status, .about-text { order: 2; }
 .camera-promise svg { flex: none; width: 15px; height: 15px; fill: currentColor; }
-.eye-tracking-status { font-size: .86rem; line-height: 1.3; font-weight: 700; color: var(--on-sky); }
+/* Sits in the open sky beside the name, so it can come and go without moving the games. */
+.eye-tracking-status { position: absolute; top: calc(4.1rem + var(--safe-top)); z-index: 3; font-size: .9rem; line-height: 1.3; font-weight: 700; color: var(--on-sky); }
 .eye-tracking-status:empty { display: none; }
 .mode-selection { display: flex; flex-direction: column; gap: .65rem; }
-.mode-btn { text-align: left; }
+.mode-btn, .tile { text-align: left; }
 .tile { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 64px; padding: .65rem .8rem; border-radius: 22px; position: relative; }
 .tile-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .tile-title { font-size: 1.12rem; font-weight: 800; line-height: 1.2; }
@@ -136,7 +141,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 /* The hero: Buddy leans on the glass and plays a round, over and over. */
 .hero { position: relative; }
-.scene { position: relative; height: 9.700rem; pointer-events: none; }
+.scene { --b: clamp(6.900rem, 20vh, 10.500rem); position: relative; height: calc(var(--b) * 1.32); pointer-events: none; }
 .hero-card { position: relative; border-radius: 30px; }
 .play-hero { display: flex; align-items: center; gap: .75rem; width: 100%; padding: 1.05rem .9rem .95rem 1.2rem; border-radius: 30px 30px 0 0; }
 .play-hero .tile-title { font-size: 1.75rem; font-weight: 900; letter-spacing: -.02em; line-height: 1.1; }
@@ -154,15 +159,16 @@ button:disabled { opacity: .55; cursor: default; }
 
 .buddy { overflow: visible; }
 .buddy-shut, .buddy-oh { opacity: 0; }
-.scene .buddy { position: absolute; left: 1.3rem; bottom: -1.600rem; width: 8.400rem; height: 8.400rem; filter: drop-shadow(0 10px 14px rgba(43, 17, 85, .22)); transform-origin: 50% 100%; animation: buddy-watch 4.200s ease-in-out infinite; }
+.scene .buddy { position: absolute; left: 1.1rem; bottom: calc(var(--b) * -.2); width: var(--b); height: var(--b); filter: drop-shadow(0 10px 14px rgba(43, 17, 85, .22)); transform-origin: 50% 100%; animation: buddy-watch 4.200s ease-in-out infinite; }
 .hand { position: absolute; top: -.55rem; width: 1.900rem; height: 1.150rem; border-radius: 1rem; background: linear-gradient(180deg, #ffcf5a, #ffa24a); box-shadow: 0 2px 4px rgba(43, 17, 85, .22), inset 0 1px 0 rgba(255, 255, 255, .7); z-index: 2; }
-.hand.h1 { left: 1.700rem; }
-.hand.h2 { left: 7.100rem; }
+.hero { --b: clamp(6.900rem, 20vh, 10.500rem); }
+.hand.h1 { left: 1.500rem; }
+.hand.h2 { left: calc(var(--b) - .9rem); }
 .float { position: absolute; width: 3.300rem; overflow: visible; }
 .float .string { fill: none; stroke: rgba(255, 255, 255, .9); stroke-width: 2.200; stroke-linecap: round; }
-.float.f1 { right: 1rem; top: .4rem; width: 3.900rem; animation: bob 5.200s ease-in-out infinite; }
-.float.f2 { left: 9.900rem; top: -1.900rem; width: 2.500rem; opacity: .95; animation: bob 6.100s ease-in-out -2s infinite; }
-.float.target { left: 11.200rem; bottom: -1rem; width: 7.700rem; }
+.float.f1 { right: .4rem; top: 5%; width: calc(var(--b) * .42); animation: bob 5.200s ease-in-out infinite; }
+.float.f2 { left: calc(var(--b) * 1.12); top: 2%; width: calc(var(--b) * .27); opacity: .95; animation: bob 6.100s ease-in-out -2s infinite; }
+.float.target { left: calc(var(--b) * 1.2); bottom: calc(var(--b) * -.12); width: calc(var(--b) * .95); }
 .target-balloon { transform-origin: 30px 34px; animation: rise 4.200s linear infinite; }
 .burst { opacity: 0; transform-origin: 30px 34px; animation: burst 4.200s linear infinite; }
 .scene .buddy-eye { animation: eye-open 4.200s linear infinite; }
@@ -279,7 +285,7 @@ body.menu-sub #menu-screen .camera-promise, body.menu-sub #menu-screen .challeng
 #menu-screen > .loading-cancel { position: fixed; left: 50%; top: calc(46vh + 5.500rem); transform: translateX(-50%); z-index: 901; width: auto; }
 
 /* Get ready: your face in the middle, the choices at the bottom, like a camera app. */
-#skin-pick-screen { justify-content: flex-end; padding-bottom: calc(1rem + var(--safe-bottom)); background: linear-gradient(180deg, rgba(24, 12, 48, .3), transparent 24%, transparent 52%, rgba(24, 12, 48, .72)); }
+#skin-pick-screen { outline: none; justify-content: flex-end; padding-bottom: calc(1rem + var(--safe-bottom)); background: linear-gradient(180deg, rgba(24, 12, 48, .3), transparent 24%, transparent 52%, rgba(24, 12, 48, .72)); }
 body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:not(.hidden)) .footer { display: none; }
 .pick-back { position: absolute; top: calc(.75rem + var(--safe-top)); left: calc(.75rem + var(--safe-left)); }
 .pick-head { position: absolute; top: calc(.75rem + var(--safe-top)); left: 50%; transform: translateX(-50%); width: min(calc(100% - 9rem), 17rem); padding: .55rem 1rem .6rem; border-radius: 24px; text-align: center; }
@@ -305,7 +311,7 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .ready-prompt[data-state="ready"] { animation: nudge 1.800s ease-in-out infinite; }
 @keyframes nudge { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.05); } }
 .skin-picker { display: flex; justify-content: center; gap: .3rem; }
-.skin-btn { display: flex; flex-direction: column; align-items: center; gap: .3rem; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0; font-size: .76rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(24, 12, 48, .8); }
+.skin-btn { display: flex; flex-direction: column; align-items: center; gap: .55rem; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0; font-size: .74rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(24, 12, 48, .8); }
 .skin-btn i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; font-style: normal; font-size: 1.750rem; background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 0 0 1px rgba(255, 255, 255, .35); transition: transform .28s var(--spring), box-shadow .2s, background-color .2s; }
 .skin-btn[aria-checked="true"] i { transform: scale(1.1); background: #fff; box-shadow: 0 0 0 3px rgba(24, 12, 48, .35), 0 0 0 6px #fff; }
 .pick-play { width: 100%; min-height: 60px; font-size: 1.45rem; font-weight: 900; }
@@ -398,10 +404,10 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .prototype-copy { max-width: 28rem; line-height: 1.5; }
 
 /* ---------- Results ---------- */
-#game-over-screen { justify-content: flex-start; gap: .75rem; background: linear-gradient(180deg, color-mix(in srgb, var(--sky-1) 72%, transparent), color-mix(in srgb, var(--sky-2) 78%, transparent) 50%, color-mix(in srgb, var(--sky-3) 86%, transparent)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); animation: fade-in .25s; }
+#game-over-screen { justify-content: flex-start; gap: .75rem; background: linear-gradient(180deg, color-mix(in srgb, var(--sky-1) 88%, transparent), color-mix(in srgb, var(--sky-2) 88%, transparent) 50%, color-mix(in srgb, var(--sky-3) 94%, transparent)); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); animation: fade-in .25s; }
 @keyframes fade-in { from { opacity: 0; } }
 #game-over-screen > * { width: min(100%, 25rem); }
-.result-buddy { height: 5.600rem; margin-bottom: -.75rem; display: flex; justify-content: center; }
+.result-buddy { height: 6.300rem; margin-bottom: -.2rem; display: flex; justify-content: center; }
 .result-buddy .buddy { width: 6.200rem; height: 6.200rem; filter: drop-shadow(0 8px 12px rgba(43, 17, 85, .22)); animation: buddy-in .6s var(--spring) both; }
 @keyframes buddy-in { from { transform: translateY(4rem) scale(.6); opacity: 0; } }
 /* A win: both eyes shut in a big smile. Not this time: one eye open, a small "oh". */
@@ -418,10 +424,10 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .best-score.new-best { display: inline-block; margin-top: .4rem; padding: .3rem 1rem; border-radius: 999px; background: #d3f8e6; color: #075c40; font-size: 1.1rem; font-weight: 900; }
 .challenge-outcome { text-align: center; font-weight: 800; line-height: 1.4; color: var(--on-sky); }
 .challenge-outcome:empty { display: none; }
-.game-over-btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .55rem; }
-.game-over-btns .neon-btn { min-width: 0; }
-.play-again-btn { grid-column: 1 / -1; min-height: 64px; font-size: 1.45rem; font-weight: 900; }
-.game-over-btns .dare-friend-btn, .game-over-btns .share-open-btn, .game-over-btns .friend-turn-btn { grid-row: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; min-height: 84px; padding: .7rem .3rem .6rem; border-radius: 24px; font-size: .95rem; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.game-over-btns { display: flex; flex-wrap: wrap; gap: .55rem; }
+.game-over-btns .neon-btn { flex: 1 1 0; min-width: 0; }
+.game-over-btns .play-again-btn { flex: 1 1 100%; min-height: 64px; font-size: 1.45rem; font-weight: 900; }
+.game-over-btns .dare-friend-btn, .game-over-btns .share-open-btn, .game-over-btns .friend-turn-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; min-height: 84px; padding: .7rem .3rem .6rem; border-radius: 24px; font-size: .95rem; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .dare-friend-btn::before, .share-open-btn::before, .friend-turn-btn::before { content: ''; width: 28px; height: 28px; background: var(--tone); -webkit-mask: var(--pic) center / contain no-repeat; mask: var(--pic) center / contain no-repeat; }
 .dare-friend-btn { --tone: #e2412f; --pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 21V3.500' stroke='%23000' stroke-width='2.600' stroke-linecap='round'/%3E%3Cpath d='M6.500 4h13c.9 0 1.300 1 .7 1.700L17 9l3.200 3.300c.6.700.2 1.700-.7 1.700h-13z'/%3E%3C/svg%3E"); }
 .share-open-btn { --tone: #1b7fe0; --pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4h6l1.600 2.500H19A2.500 2.500 0 0 1 21.500 9v8.500A2.500 2.500 0 0 1 19 20H5a2.500 2.500 0 0 1-2.500-2.500V9A2.500 2.500 0 0 1 5 6.500h2.400zm3 4.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400z' fill-rule='evenodd'/%3E%3C/svg%3E"); }
@@ -500,7 +506,7 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .debug-trace-btn { position: fixed; right: 8px; bottom: 8px; z-index: 9999; padding: 6px 10px; font: 12px monospace; background: #111; color: #0f0; border: 1px solid #0f0; border-radius: 6px; }
 
 /* Short screens: the picture gives way to the games. */
-@media (max-height: 700px) { .scene { height: 7.800rem; } .scene .buddy { width: 6.900rem; height: 6.900rem; } .hand.h2 { left: 5.800rem; } .float.target { left: 9.600rem; } .result-buddy { display: none; } }
+@media (max-height: 700px) { .result-buddy { display: none; } }
 @media (max-width: 350px) { .play-pill { padding: 0 1rem 0 .8rem; font-size: 1.1rem; } .play-hero .tile-title { font-size: 1.450rem; } .float.f1 { display: none; } .skin-btn i { width: 48px; height: 48px; } .skin-btn { font-size: .68rem; } }
 
 /* ---------- People's own settings ---------- */

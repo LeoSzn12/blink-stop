@@ -217,7 +217,7 @@ function stampBalloon(ctx, r, color, x, y) {
 // the moment a blink would pop it.
 function drawZone(ctx, top, bottom, width, unit, ready, now) {
     const inset = unit * 0.035, w = width - inset * 2, h = bottom - top, r = unit * 0.07;
-    ctx.fillStyle = ready ? 'rgba(93, 242, 168, 0.14)' : 'rgba(255, 255, 255, 0.07)';
+    ctx.fillStyle = ready ? 'rgba(93, 242, 168, 0.1)' : 'rgba(255, 255, 255, 0.07)';
     roundedBox(ctx, inset, top, w, h, r); ctx.fill();
     ctx.lineWidth = Math.max(1, unit * 0.004);
     ctx.strokeStyle = ready ? 'rgba(93, 242, 168, 0.75)' : 'rgba(255, 255, 255, 0.45)';

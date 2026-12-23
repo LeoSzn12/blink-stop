@@ -202,7 +202,7 @@
                             <button class="glass tile mode-btn main-mode-btn secondary-mode rush-btn" data-mode="RUSH"><span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-rocket"/></svg></span><span class="tile-text"><span class="tile-title">Blink Rush</span><span class="btn-sub">Tiny, fast games</span></span><span class="new-tag">New</span></button>
                             <button class="glass tile mode-btn main-mode-btn secondary-mode stare-btn" data-mode="CLASSIC"><span class="mode-icon tint-violet" aria-hidden="true"><svg><use href="#i-eye"/></svg></span><span class="tile-text"><span class="tile-title">Don't Blink</span><span class="btn-sub">Longest stare</span></span></button>
                             <button class="glass tile mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon tint-blue" aria-hidden="true"><svg><use href="#i-more"/></svg></span><span class="tile-text"><span class="tile-title">More games</span><span class="btn-sub">5 more to try</span></span></button>
-                            <button id="scoreboard-btn" class="glass tile scoreboard-btn" type="button"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-trophy"/></svg></span><span class="tile-text"><span class="tile-title">Scoreboard</span><span class="btn-sub">Your family's best</span></span></button>
+                            <button id="scoreboard-btn" class="glass tile scoreboard-btn" type="button"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-trophy"/></svg></span><span class="tile-text"><span class="tile-title">Scoreboard</span><span class="btn-sub">Top scores</span></span></button>
                         </div>
                         <!-- New Year countdown: shown by main.js from December 26 to January 2, and by a #midnight link. -->
                         <button id="midnight-card" class="glass tile mode-btn main-mode-btn midnight-btn hidden" data-mode="MIDNIGHT"><span class="mode-icon tint-night" aria-hidden="true">🎆</span><span class="tile-text"><span id="midnight-title" class="tile-title">Blink into 2027</span><span class="btn-sub">The year's last 10 seconds. Don't blink!</span></span><span class="chev" aria-hidden="true"></span></button>
@@ -335,7 +335,7 @@
                 </div>
 
                 <!-- Pick a face filter right before a game, over the live camera -->
-                <div id="skin-pick-screen" class="screen hidden">
+                <div id="skin-pick-screen" class="screen hidden" tabindex="-1">
                     <!-- Top: back, what the game asks, and the three switches, like a camera app. -->
                     <button id="skin-pick-back" class="round-btn pick-back" type="button" aria-label="Back">Back</button>
                     <div class="pick-head">
