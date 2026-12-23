@@ -1638,3 +1638,21 @@ summary:focus-visible, .share-sheet :focus-visible { outline: 3px solid #fff; ou
 @media (min-width: 1080px) { #app-banner { display: none !important; } }
 /* Never scrollable, not even by a script or a focused button (see updateHomeFab). */
 @supports (overflow: clip) { .video-wrapper { overflow: clip; } }
+
+/* ---------- Next level: Blink Rush, races, the New Year countdown (Dec 2026) ---------- */
+.rush-btn { border-color: #ff8a3d; color: #ff8a3d; }
+.new-tag { display: inline-block; vertical-align: .2em; margin-left: .25em; padding: .15em .5em; border-radius: 999px; background: #ff8a3d; color: #14100a; font-size: .55em; font-weight: 900; letter-spacing: .06em; }
+.neon-btn:active .new-tag { background: #14100a; color: #fff; }
+.midnight-btn { border-color: #ffd76a; color: #ffd76a; background: linear-gradient(120deg, #0a1036, #2a1a55); }
+@media (hover: hover) { .neon-btn:hover .new-tag { background: #14100a; color: #fff; } .midnight-btn:hover { background: #ffd76a; color: #0a1036; } }
+.game-over-btns .dare-friend-btn { grid-column: 1 / -1; font-size: 1.35rem; padding: .85rem 1rem; border-color: var(--neon-pink); color: #fff; }
+.dare-friend-btn.hidden { display: none; }
+#game-over-screen.versus-result .dare-friend-btn, #game-over-screen.party-turn .dare-friend-btn { display: none; }
+.challenge-outcome { text-align: center; }
+/* Blink Rush says everything on its own cards; the status line is for a lost face only. */
+.face-status.quiet:not(.not-detected) { display: none; }
+/* These two write their words on the canvas, so the dark edges must not dim them. */
+.clear-view .ui-overlay { background: none; }
+.challenge-hud.ahead { border-color: #39ff14; }
+.challenge-hud.ahead .digital-text-sm { color: #39ff14; }
+.challenge-hud.behind { border-color: var(--neon-pink); }

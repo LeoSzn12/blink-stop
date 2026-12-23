@@ -13,8 +13,11 @@ import * as versus from '../src/versus.mjs';
 import * as party from '../src/party.mjs';
 import * as reel from '../src/reel.mjs';
 import * as balloons from '../src/balloons.mjs';
-import { formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, PUBLIC_PLAY_URL } from '../src/share.mjs';
+import { formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, dareMessage, RACE_MODES, MIDNIGHT_URL, PUBLIC_PLAY_URL } from '../src/share.mjs';
 import * as flash from '../src/flash.mjs';
+import * as race from '../src/race.mjs';
+import * as rush from '../src/rush.mjs';
+import * as midnight from '../src/midnight.mjs';
 import * as beat from '../src/beat.mjs';
 import * as clipModule from '../src/clip.mjs';
 import * as pump from '../src/pump.mjs';
@@ -58,7 +61,7 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
   class FaceMesh { constructor() { this.closes = 0; meshes.push(this); } onResults(fn) { this.resultHandler = fn; } setOptions() {} send() { return new Promise(resolve => { const emit = () => engineMuted || this.resultHandler({ image: {}, multiFaceLandmarks: [{}] }); pending.push(() => { lastDelivered = emit; emit(); resolve(); }); }); } close() { this.closes++; } }
   const context = { document, window: { innerWidth: 500, addEventListener() {}, ...win }, navigator: { clipboard, mediaDevices: { getUserMedia: () => permission || Promise.resolve(stream()) }, ...nav },
     FaceMesh, console: { log() {}, warn: (...a) => process.env.HARNESS_LOG && process.stderr.write(a.join(' ') + '\n'), error() {} }, performance: { now: () => clock }, Date,
-    createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createFaceBaseline, ...daily, ...debugTraceModule, createSerializedInference, createSurpriseRound, createRewardedDemo, ...skins, ...versus, ...party, ...reel, ...balloons, ...flash, ...beat, ...clipModule, ...pump, ...feedback, ...appBanner, ...trackerModule, createWakeLock, safeStorage, formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, PUBLIC_PLAY_URL,
+    createCalibrationTracker, createTrackingFreshness, createFaceLossTracker, createTapBlink, createBlinkTest, blinkLineFor, DEFAULT_LINE, createFaceBaseline, ...race, ...rush, ...midnight, dareMessage, RACE_MODES, MIDNIGHT_URL, ...daily, ...debugTraceModule, createSerializedInference, createSurpriseRound, createRewardedDemo, ...skins, ...versus, ...party, ...reel, ...balloons, ...flash, ...beat, ...clipModule, ...pump, ...feedback, ...appBanner, ...trackerModule, createWakeLock, safeStorage, formatScore, LOWER_WINS, inviteLine, challengeUrl, challengeHeadline, PUBLIC_PLAY_URL,
     checkBlink: () => eyeValue === null ? null : ({ minEar: eyeValue, ear: eyeValue, blinking }), setBlinkThreshold(value) { threshold = value; }, resetBlinkState() {}, setFaceBaseline() {}, location: { hash: '', search: '' }, getBlinkThreshold: () => threshold, getBlinkLine: () => threshold,
     audioManager: { startDrone() {}, stopDrone() {}, playGlitch() {}, playWin() {}, playHeartbeat() {}, playSurprise() {} },
     appendScore() {}, cameraErrorMessage: () => '', graphicsAvailable: () => true, noGraphicsError: () => new Error('no graphics'), NO_GRAPHICS_MESSAGE: '', createGameOverCameraStop: fn => ({ cancel() {}, schedule() {} }), sharePayload() {}, shareClipboardText() {}, createSocialUI: () => ({ reset() {}, render() {} }),

@@ -33,7 +33,8 @@ export function drawScoreCard(canvas, result, skinId = 'CLASSIC') {
         text(code, 1480, 42);
         text('www.playblinkstop.com', 1570, 32, muted);
         text('Paste the code. Play. Send yours back.', 1620, 28, muted);
-    } else text('A fresh modifier. Same blink challenge.', 1510, 34, muted);
+    } else if (r.mode === 'MIDNIGHT') text('playblinkstop.com/#midnight', 1510, 40, muted);
+    else text('A fresh modifier. Same blink challenge.', 1510, 34, muted);
     text('#BlinkStop', 1735, 40, accent);
     return canvas.toDataURL('image/png');
 }

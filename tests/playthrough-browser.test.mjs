@@ -14,7 +14,7 @@ import { serveBuiltWeb } from './helpers/web-server.mjs';
 const shots = process.env.LAYOUT_SCREENSHOTS ? path.join(process.env.LAYOUT_SCREENSHOTS, 'play') : null;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test('every game plays through in every skin on a phone screen', { timeout: 420000 }, async () => {
+test('every game plays through in every skin on a phone screen', { timeout: 780000 }, async () => {
     const server = await serveBuiltWeb();
     if (shots) await mkdir(shots, { recursive: true });
     let browser;
@@ -172,9 +172,15 @@ test('every game plays through in every skin on a phone screen', { timeout: 4200
             await gameOver(5000);
         });
 
+        // Precision is in More Games.
+        async function openPrecision() {
+            await page.locator('[data-mode="OLYMPICS"]').click();
+            await sleep(500);
+            await page.locator('[data-mode="PRECISION"]').click();
+        }
         await step('precision-5s-christmas', async () => {
             await home();
-            await page.locator('[data-mode="PRECISION"]').click();
+            await openPrecision();
             await sleep(500);
             await shot('precision-0-options');
             await page.locator('.option-btn[data-time="5"]').click();
@@ -192,6 +198,11 @@ test('every game plays through in every skin on a phone screen', { timeout: 4200
 
         await step('gas-pump-party', async () => {
             await home();
+            await openPrecision();
+            await sleep(500);
+            // Back goes one step, to More Games, and in again.
+            await page.locator('#precision-back-btn').click();
+            await page.locator('#olympics-options').waitFor({ state: 'visible' });
             await page.locator('[data-mode="PRECISION"]').click();
             await sleep(500);
             await page.locator('#pump-start-btn').click();
@@ -370,6 +381,167 @@ test('every game plays through in every skin on a phone screen', { timeout: 4200
             await shot('party-4-champion');
             notes.push(`Pass the Phone: ${(await page.locator('#party-title').innerText())} ${(await page.locator('#party-message').innerText())}`);
             await page.locator('#party-end-btn').click();
+        });
+
+        // ---------- Blink Rush, races and the New Year countdown ----------
+        // Plays Blink Rush by reading what the page shows (the hint line names the game), so it
+        // goes through the camera loop, the blink detector and the game like a person would.
+        async function playRush({ games, shots: names = {} }) {
+            const seen = new Set();
+            const until = Date.now() + 120000;
+            while (Date.now() < until && !(await visible('#game-over-screen'))) {
+                const now = await page.evaluate(() => window.blinkGameState?.());
+                if (!now) break;
+                if (now.number >= games) return seen;
+                if (now.phase === 'SHOW' && !seen.has(`show-${now.kind}`)) { seen.add(`show-${now.kind}`); if (names.show) { await sleep(250); await shot(`${names.show}-${now.kind.toLowerCase()}-1-prompt`); } }
+                if (now.phase === 'PLAY') {
+                    if (!seen.has(now.kind)) { seen.add(now.kind); if (names.show) await shot(`${names.show}-${now.kind.toLowerCase()}-2-play`); }
+                    if (now.kind !== 'STARE' && now.good && now.t > 0.45) { await blink(200); if (names.show && !seen.has(`won-${now.kind}`)) { seen.add(`won-${now.kind}`); await shot(`${names.show}-${now.kind.toLowerCase()}-3-after`); } }
+                }
+                await sleep(15);
+            }
+            return seen;
+        }
+        let rushUrl = '';
+        await step('blink-rush', async () => {
+            await page.goto(`${server.url}#debug`);
+            await page.reload();
+            await sleep(500);
+            await page.locator('[data-mode="RUSH"]').click();
+            await pickAndCalibrate('CHRISTMAS', 'rush');
+            const seen = await playRush({ games: 11, shots: { show: 'rush' } });
+            const won = Number(await page.locator('#score').innerText());
+            notes.push(`Blink Rush: won ${won} of the first 11; saw ${[...seen].filter(k => /^[A-Z]+$/.test(k)).join(' ')}`);
+            assert.ok(won >= 7, `only ${won} of 11 won by blinking at the right moment`);
+            // Stop blinking: it runs out of lives.
+            const score = await gameOver(60000);
+            await sleep(900);
+            await shot('rush-9-result');
+            assert.ok(Number(await page.locator('#final-score-val').innerText()) >= 7, `final ${score}`);
+            assert.match(await page.locator('#final-score-sub').innerText(), /🎈/u);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /RACE A FRIEND/);
+            await page.evaluate(() => { window.dared = null; navigator.share = async data => { window.dared = data; }; });
+            await page.locator('#dare-friend-btn').click();
+            const dared = await page.evaluate(() => window.dared);
+            rushUrl = dared.url;
+            assert.match(rushUrl, /#challenge=BS1-X-0-\d+&skin=christmas&race=[0-9a-z]+$/);
+            notes.push(`Blink Rush dare: ${JSON.stringify(dared.text)} ${dared.url}`);
+        });
+
+        await step('blink-rush-from-a-link', async () => {
+            await page.goto('about:blank');
+            await page.goto(`${server.url}${new URL(rushUrl).hash}`);
+            await page.locator('#challenge-banner').waitFor({ state: 'visible' });
+            await shot('rush-link-1-banner');
+            await page.locator('#challenge-banner-play').click();
+            await calibrate('rush-link');
+            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'TO BEAT');
+            await set({ testFaces: 0 });
+            await gameOver(20000);
+            await set({ testFaces: 1 });
+        });
+
+        await step('race-a-friend', async () => {
+            await page.goto('about:blank');
+            await page.goto(`${server.url}#debug`);
+            await sleep(500);
+            await page.locator('[data-mode="BALLOON"]').click();
+            await pickAndCalibrate('CHRISTMAS', 'race');
+            const until = Date.now() + 16000;
+            while (Date.now() < until && !(await visible('#game-over-screen'))) { if (await page.evaluate(() => window.blinkGameState?.()?.good)) await blink(200); await sleep(20); }
+            await gameOver(60000);
+            const first = Number(await page.evaluate(() => document.querySelector('#final-score-val').innerText).then(async () => { await sleep(900); return page.locator('#final-score-val').innerText(); }));
+            assert.ok(first > 0, 'the first player popped something');
+            await page.evaluate(() => { window.dared = null; navigator.share = async data => { window.dared = data; }; });
+            await shot('race-1-result');
+            await page.locator('#dare-friend-btn').click();
+            const dared = await page.evaluate(() => window.dared);
+            assert.match(dared.url, /&race=[0-9a-z]+\.[0-9a-z_-]+$/);
+            notes.push(`Race link (${dared.url.length} characters): ${JSON.stringify(dared.text)} ${dared.url}`);
+            // The friend opens it on their own phone.
+            await page.goto('about:blank');
+            await page.goto(`${server.url}${new URL(dared.url).hash}`);
+            await page.locator('#challenge-banner').waitFor({ state: 'visible' });
+            assert.match(await page.locator('#challenge-banner').innerText(), new RegExp(`WANTS TO RACE[\\s\\S]*Race to ${first}`, 'i'));
+            await shot('race-2-banner');
+            await page.locator('#challenge-banner-play').click();
+            await calibrate('race-friend');
+            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'FRIEND');
+            // Not blinking: the friend's score must climb by itself.
+            await page.waitForFunction(() => Number(document.querySelector('#challenge-hud-value').innerText) > 0, null, { timeout: 20000 });
+            await shot('race-3-playing');
+            await gameOver(60000);
+            await sleep(400);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /SEND IT BACK/);
+            await shot('race-4-friend-result');
+            notes.push(`Race: first player ${first}, outcome line "${await page.locator('#challenge-outcome').innerText()}"`);
+            // Friend's Turn on the same phone races the last run too.
+        });
+
+        await step('blink-into-the-new-year', async () => {
+            for (const wins of [true, false]) {
+                await page.goto('about:blank');
+                await page.goto(`${server.url}#midnight`);
+                const season = await page.evaluate(() => new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 7));
+                if (!season) { notes.push('New Year countdown: out of season, link shows home as usual'); return; }
+                await page.locator('#midnight-card').waitFor({ state: 'visible' });
+                if (wins) await shot('midnight-1-card');
+                await sleep(500);
+                await page.locator('#midnight-card').click();
+                await pickAndCalibrate('NEWYEAR', 'midnight');
+                await sleep(3500);
+                if (wins) {
+                    await shot('midnight-2-count');
+                    await page.waitForFunction(() => /Happy \d{4}!/.test(document.querySelector('#face-status-text').innerText), null, { timeout: 12000 });
+                    await sleep(500);
+                    await shot('midnight-3-fireworks');
+                    await blink(); // blinking is fine now
+                } else await blink();
+                await gameOver(6000);
+                await sleep(300);
+                await shot(wins ? 'midnight-4-win' : 'midnight-5-missed');
+                const title = await page.locator('#game-over-title').innerText();
+                assert.match(title, wins ? /HAPPY NEW YEAR/ : /YOU MISSED \d{4}/);
+                notes.push(`New Year countdown: ${title} / ${await page.locator('#final-score-val').innerText()}`);
+                if (wins) {
+                    await page.locator('#clip-preview').waitFor({ state: 'visible', timeout: 25000 }).then(() => shot('midnight-6-clip')).catch(() => notes.push('New Year clip: not made here'));
+                }
+            }
+        });
+
+        await step('new-games-on-a-computer', async () => {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            try {
+                await page.goto(`${server.url}#debug`);
+                await page.reload();
+                await sleep(500);
+                await page.locator('[data-mode="RUSH"]').click();
+                await pickAndCalibrate('NEWYEAR', 'desktop-rush');
+                await playRush({ games: 3, shots: { show: 'desktop-rush' } });
+                await set({ testFaces: 0 });
+                await gameOver(20000);
+                await set({ testFaces: 1 });
+                await shot('desktop-rush-9-result');
+            } finally { await page.setViewportSize({ width: 390, height: 844 }); }
+        });
+
+        await step('party-blink-rush', async () => {
+            await page.goto(server.url);
+            await sleep(500);
+            await page.locator('[data-mode="PARTY"]').click();
+            await sleep(500);
+            await page.locator('input[name="party-game"][value="RUSH"]').check();
+            await page.locator('#party-names').fill('Ana\nBen');
+            await shot('party-rush-0-setup');
+            await page.locator('#party-start-btn').click();
+            await page.locator('#party-go-btn').click();
+            await calibrate('party-rush');
+            await sleep(2500);
+            await shot('party-rush-1-turn');
+            await gameOver(60000);
+            assert.equal(await visible('#dare-friend-btn'), false, 'no dare button between party turns');
+            await page.locator('#party-next-btn').click();
+            assert.match(await page.locator('#party-standings').innerText(), /\d+ won/);
         });
 
         await step('how-to-play', async () => {
