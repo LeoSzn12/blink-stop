@@ -252,19 +252,19 @@ body.menu-sub #menu-screen .camera-promise, body.menu-sub #menu-screen .challeng
 .party-game-choice { border: 0; text-align: left; display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
 .party-game-choice legend { font-weight: 800; padding-bottom: .5rem; }
 .party-game-choice label { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: .55rem; min-height: 64px; padding: .5rem .55rem; border-radius: 20px; background: rgba(255, 255, 255, .72); box-shadow: inset 0 0 0 1px var(--line); font-weight: 800; line-height: 1.2; cursor: pointer; }
-.party-game-choice .mode-icon { grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 13px; }
+.party-game-choice .mode-icon { grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 12px; }
 .party-game-choice .mode-icon svg { width: 24px; height: 24px; }
 /* The dot is there for keyboards and screen readers; the ring and tick show the choice. */
 .party-game-choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .party-game-choice label:has(input:checked) { background: #fff; box-shadow: inset 0 0 0 3px var(--ink); }
 .party-game-choice label:has(input:checked)::after { content: '✓'; position: absolute; right: -.35rem; top: -.45rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: #fff; font-size: .85rem; font-weight: 900; }
 body:not(.using-touch) .party-game-choice label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
-.choice-name { align-self: end; }
+.choice-name { align-self: end; font-size: .98rem; }
 .choice-sub { align-self: start; font-size: .8rem; font-weight: 600; color: var(--ink-soft); }
 #party-options > label { font-weight: 700; text-align: left; }
 #party-setup-status:empty { display: none; }
 .scoreboard-note { font-size: .92rem; color: var(--ink-soft); }
-.scoreboard-list { max-height: 55vh; overflow-y: auto; text-align: left; display: grid; gap: .8rem; }
+.scoreboard-list { text-align: left; display: grid; gap: .8rem; }
 .scoreboard-game { padding: .8rem 1rem; border-radius: 20px; background: rgba(255, 255, 255, .72); }
 .scoreboard-game h3 { display: flex; align-items: center; gap: .55rem; font-size: 1.08rem; margin-bottom: .3rem; }
 .scoreboard-game .mode-icon { width: 32px; height: 32px; border-radius: 10px; }
@@ -397,6 +397,8 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .quick-text { grid-column: 2; grid-row: 2; align-self: end; max-width: 13rem; padding: .55rem 1.200rem; border-radius: 22px; font-size: clamp(1.200rem, 5.500vw, 1.800rem); font-weight: 900; line-height: 1.2; text-align: center; }
 .quick-stage.go .quick-text { background: var(--good); color: var(--ink); box-shadow: none; }
 .quick-dots { grid-column: 2; grid-row: 3; align-self: start; justify-self: center; }
+/* Wide screens: beside the face. */
+@media (min-aspect-ratio: 23/20) { .quick-stage { grid-template-rows: 1fr auto auto 1fr; justify-content: end; padding: 0 5vw 0 0; } .quick-text { max-width: 24vw; } .joke-card { left: auto; right: 3vw; bottom: 38%; transform: none; width: min(30vw, 24rem); } }
 .quick-text:empty, .quick-dots:empty { display: none; }
 .quick-dots { display: flex; gap: .5rem; padding: .5rem .8rem; border-radius: 999px; }
 .quick-dots .dot { width: .9rem; height: .9rem; border-radius: 50%; background: rgba(255, 255, 255, .3); }
@@ -502,7 +504,7 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .party-standings:empty { display: none; }
 .party-standings li { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; font-size: 1.3rem; font-weight: 700; border-top: 1px solid var(--line); }
 .party-standings li:first-child { border-top: 0; font-weight: 900; }
-.party-standings li:first-child span:first-child::after { content: ' 👑'; }
+.party-standings li.crowned span:first-child::after { content: ' 👑'; }
 .party-actions { display: grid; gap: .6rem; }
 #party-go-btn { min-height: 64px; font-size: clamp(1.200rem, 5.500vw, 1.500rem); font-weight: 900; }
 .dare-box { padding: 1rem; border-radius: 26px; background: var(--glass-solid); text-align: center; }

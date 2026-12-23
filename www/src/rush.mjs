@@ -178,7 +178,7 @@ export function loseLine(game, why) {
 // ---------- Drawing ----------
 const GRASS = '#27b36b', GRASS_DEEP = '#1c9a58';
 
-// The play box is a strip under your chin. Your face is the controller, so nothing covers it.
+// The play box sits under your chin (beside you on a computer): your face stays in view.
 export const rushBox = (width, height) => stripBox(width, height);
 
 // Drawn in units of the box's height: x runs 0..u (about 1.7 on a phone), y runs 0..1.
@@ -284,8 +284,8 @@ const DRAW = {
 
 export function drawRush(ctx, round, width, height, now, { reducedMotion = false } = {}) {
     ctx.clearRect(0, 0, width, height);
-    const g = round.game, phase = round.phase, box = rushBox(width, height), unit = Math.min(width, height, height * 0.55);
-    const spent = round.phaseTime(now) / 1000, cx = width / 2;
+    const g = round.game, phase = round.phase, box = rushBox(width, height), unit = Math.min(width, height * 0.55, box.w * 1.1);
+    const spent = round.phaseTime(now) / 1000, cx = box.x + box.w / 2;
     const done = phase === 'RESULT', hit = done && round.result.won;
     const t = phase === 'SHOW' ? 0 : done ? round.result.t : spent;
     const color = hit ? READY : BAD;
@@ -311,7 +311,7 @@ export function drawRush(ctx, round, width, height, now, { reducedMotion = false
         const left = round.timeLeft(now), h = unit * 0.02, y = box.y + box.h + unit * 0.022, x = box.x + unit * 0.075, w = box.w - unit * 0.15;
         block(ctx, x, y, w, h, h / 2, 'rgba(24, 12, 48, .6)');
         if (left > 0.02) block(ctx, x, y, Math.max(h, w * left), h, h / 2, left < 0.3 && g.kind !== 'STARE' ? BAD : SUN);
-        smallText(ctx, g.hint, cx, y + unit * 0.062, unit * 0.042, width * 0.94);
+        smallText(ctx, g.hint, cx, y + unit * 0.056, unit * 0.042, box.w);
     }
     ctx.restore();
 }

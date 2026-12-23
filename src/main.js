@@ -1404,6 +1404,8 @@ shareSheet.addEventListener('keydown', event => {
 document.getElementById('share-open-btn').addEventListener('click', () => {
     flushPhoto();
     shareSheet.classList.remove('hidden');
+    const panel = shareSheet.firstElementChild;
+    if (panel) panel.scrollTop = 0;
     document.getElementById('share-close-btn').focus?.();
 });
 document.getElementById('share-close-btn').addEventListener('click', closeShareSheet);
@@ -2395,6 +2397,8 @@ function renderStandings() {
         const name = document.createElement('span');
         const score = document.createElement('span');
         name.textContent = `${index + 1}. ${entry.name}`;
+        // The crown goes to whoever leads, and in the end to the champion.
+        if (party.champion() ? entry.name === party.champion() : index === 0) li.classList.add('crowned');
         score.textContent = party.game === 'BALLOON' ? `${Math.round(entry.score)} popped` : party.game === 'RUSH' ? `${Math.round(entry.score)} won` : `${entry.score.toFixed(2)}s`;
         li.append(name, score);
         partyStandings.appendChild(li);
@@ -2426,7 +2430,7 @@ function showPartyScreen(stage) {
         partyMessage.textContent = party.game === 'BALLOON' ? `${turn} Pop all you can in ${PARTY_TURN_S} seconds. 3 lives.`
             : party.game === 'RUSH' ? `${turn} Win all the tiny games you can in ${PARTY_TURN_S} seconds. 3 lives.`
             : party.game === 'DISTRACT' ? `${turn} Everyone else, read the jokes out loud!`
-                : `${turn} Eyes open, no do-overs.`;
+                : `${turn} Eyes open, one try.`;
         partyGoBtn.textContent = `Start ${party.current()}'s turn`;
     } else if (stage === 'FINAL') {
         const [left, right] = party.finalists();
@@ -3193,7 +3197,7 @@ function finishCalibration() {
 
         // Ensure World Record is visible if in Classic Mode
         if (currentMode === 'CLASSIC') {
-            worldRecordDisplay.classList.remove('hidden');
+            worldRecordDisplay.classList.toggle('hidden', wrValue.innerText === 'None yet');
         }
 
         updateGameLoop();

@@ -1,7 +1,7 @@
 // Blink into the New Year: a ten-second countdown with your eyes open. Blink and you missed it.
 // Pure logic and drawing. In the last moments of December 31 the countdown is the real one.
 import { newYear } from './skins.mjs';
-import { bigText } from './look.mjs';
+import { bigText, isWide } from './look.mjs';
 
 export const COUNTDOWN_S = 10;
 export const PARTY_MS = 1500; // fireworks before the results, long enough for the clip
@@ -38,7 +38,9 @@ export function drawMidnight(ctx, { left, year, partyFor = null }, width, height
     ctx.clearRect(0, 0, width, height);
     const unit = Math.min(width, height);
     ctx.save();
-    const big = (text, y, size, color) => { ctx.save(); ctx.translate(width / 2, y); bigText(ctx, text, Math.round(size), color, width * 0.94); ctx.restore(); };
+    // Under the chin, or beside the face on a computer.
+    const wide = isWide(width, height), lift = wide ? 0.27 : 0;
+    const big = (text, y, size, color) => { ctx.save(); ctx.translate(width * (wide ? 0.82 : 0.5), y - height * lift); bigText(ctx, text, Math.round(size), color, width * (wide ? 0.32 : 0.94)); ctx.restore(); };
     if (partyFor === null) {
         const shown = Math.max(1, Math.ceil(left));
         const beat = 1 - (Math.ceil(left) - left); // 1 as a number appears, falling to 0

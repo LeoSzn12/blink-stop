@@ -3,7 +3,7 @@
 // slides past is a miss and costs a life, and the beat speeds up as you go.
 // Pure game logic and drawing (no camera) so it can be tested on its own.
 
-import { INK, READY, BAD, disc, line, shine, tab, glassStrip, glassRim } from './look.mjs';
+import { INK, READY, BAD, disc, line, shine, tab, glassStrip, glassRim, isWide } from './look.mjs';
 
 export const BEAT_LIVES = 3;
 export const START_BPM = 66;          // about 0.9 s between beats to start
@@ -141,7 +141,7 @@ const COLORS = { CLASSIC: '#ffd23f', THANKSGIVING: '#ffb347', CHRISTMAS: '#ff7d8
 // pulses a second, a soft fade, no flashing.
 export const PULSE_MS = 220;
 export function beatTrack(width, height) {
-    const unit = Math.min(width, height), h = unit * 0.24, w = Math.min(width * 0.94, unit * 1.3), y = height * 0.76;
+    const wide = isWide(width, height), unit = Math.min(width, height) * (wide ? 0.62 : 1), h = unit * 0.24, w = Math.min(width * 0.94, unit * (wide ? 1.9 : 1.3)), y = height * (wide ? 0.83 : 0.78);
     const box = { x: (width - w) / 2, y: y - h / 2, w, h };
     return { unit, box, y, ring: box.x + w * RING_AT, start: box.x + w + h * 0.4 };
 }

@@ -87,10 +87,13 @@ export function tab(ctx, text, x, y, textSize, color, textColor = INK) {
     ctx.fillText(text, x, y + size * 0.04);
 }
 
-// Where a game plays on the camera screen: a strip under the chin, from y 0.665 to 0.885 of
-// the screen. `shape` is how wide it may get for its height.
+// A computer or a phone on its side: the free room is beside the face, not under it.
+export const isWide = (width, height) => width > height * 1.15;
+// Where a game plays on the camera screen: a strip under the chin, or a pane beside the face
+// on a wide screen. `shape` is how wide the strip may get for its height.
 export function stripBox(width, height, shape = 2) {
-    const top = height * 0.665, bottom = height * 0.885, h = bottom - top, w = Math.min(width * 0.94, h * shape);
+    if (isWide(width, height)) { const w = Math.min(width * 0.31, height * 0.6), h = w * 0.62; return { x: width * 0.97 - w, y: (height - h) / 2, w, h }; }
+    const top = height * 0.695, h = height * 0.2, w = Math.min(width * 0.94, h * shape);
     return { x: (width - w) / 2, y: top, w, h };
 }
 // The clear dark glass every strip is made of. No blur: see rule 2.
