@@ -234,15 +234,15 @@ function drawZone(ctx, top, bottom, width, unit, ready, now) {
         ctx.lineTo(cx + dx * (r + arm * 0.35), cy);
         ctx.stroke();
     }
-    // The label sits on the bottom edge like a tab.
+    // The label sits on the top edge like a tab: balloons come in from below and would cover it there.
     const text = ready ? 'Blink!' : 'Pop zone', size = Math.round(unit * (ready ? 0.052 : 0.04));
     ctx.font = `800 ${size}px ${ROUND_FONT}`;
     const tw = (ctx.measureText?.(text)?.width || text.length * size * 0.55) + size * 1.5, th = size * 1.75;
     ctx.fillStyle = ready ? READY : 'rgba(24, 12, 48, 0.72)';
-    roundedBox(ctx, width / 2 - tw / 2, bottom - th / 2, tw, th, th / 2); ctx.fill();
+    roundedBox(ctx, width / 2 - tw / 2, top - th / 2, tw, th, th / 2); ctx.fill();
     ctx.fillStyle = ready ? '#0b3a26' : '#ffffff';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, width / 2, bottom + size * 0.04);
+    ctx.fillText(text, width / 2, top + size * 0.04);
 }
 
 // Draws the zone, the balloons and pop bursts on an unmirrored overlay canvas.

@@ -409,7 +409,7 @@ test('party: every player takes a turn, photos go to the reel, and the champion 
   assert.equal(h.el('party-title').textContent, 'The final');
   h.click('party-skip-btn');
   await h.settle();
-  assert.match(h.el('party-title').textContent, /WINS!/);
+  assert.match(h.el('party-title').textContent, /wins!/);
   assert.equal(h.el('party-reel-btn').classList.contains('hidden'), false);
   assert.match(h.el('party-reel-status').textContent, /2 caught-blinking photos/);
   h.click('party-end-btn');
