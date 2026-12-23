@@ -1,6 +1,7 @@
 // Scratch only: plays the bundled game inside the simulated iPhone with a drawn player.
 (function () {
   const S = window.LAB || { name: 'none' };
+  if (S.date) { const Real = Date, gap = new Real(S.date).getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + gap); } static now() { return Real.now() + gap; } }; }
   const say = (k, v) => console.log(`LAB ${S.name} ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const $ = s => document.querySelector(s);
@@ -129,6 +130,27 @@
     async moregames() { await sleep(1200); await begin('[data-mode="OLYMPICS"]', null).catch(() => {}); },
     async beat() { await sleep(1200); await click('[data-mode="OLYMPICS"]'); await sleep(600); await shot('list'); await begin(`#olympics-options [data-mode="${S.game || 'BEAT'}"]`, S.skin); for (let i = 1; i <= (S.burst || 5); i++) { await sleep(1500); await shot('play' + i, 900); } },
     async homeshot() { await until(() => $('#eye-tracking-status').textContent === '', 60000, 'tracker').catch(() => {}); await sleep(5500); await shot('home'); },
+    async rush() {
+      await sleep(1200); await begin('[data-mode="RUSH"]', S.skin); let n = 0, seen = ''; const t0 = performance.now();
+      while (window.__lab.rush && !window.__lab.rush.over && performance.now() - t0 < (S.patience || 150000)) {
+        const r = window.__lab.rush, key = r.number + r.phase;
+        if (r.phase === 'PLAY' && key !== seen && n < (S.burst || 10)) { seen = key; n++; await shot(`${r.kind.toLowerCase()}${r.number}`); continue; }
+        if (r.good) { const a = r.score, m = r.misses; await blink(0, () => { const q = window.__lab.rush; return !q || q.phase !== 'PLAY' || q.score !== a || q.misses !== m; }); await sleep(120); }
+        await sleep(20);
+      }
+      say('won', window.__lab.rush?.score); await over(150000); say('result', $('#game-over-title').innerText + ' / ' + $('#final-score-val').innerText); await sleep(3500); await shot('results');
+      say('dare button', $('#dare-friend-btn').innerText); await click('#dare-friend-btn'); await sleep(4000); await shot('dare-sheet');
+    },
+    async race() {
+      await sleep(1200); await begin('[data-mode="BALLOON"]', S.skin); autopop(); await until(() => !window.__lab.balloon || window.__lab.balloon.over || window.__lab.balloon.score >= 6, 150000, 'first run'); popping = false; await over(200000); await sleep(1500);
+      eye.who = 'sam'; await click('#friend-turn-btn'); await sleep(1200); await shot('banner'); if (shown('#challenge-banner-play')) await click('#challenge-banner-play');
+      await until(() => shown('#skin-pick-screen') || shown('#game-hud') || shown('#calibration-screen'), 20000, 'friend start'); if (shown('#skin-pick-screen')) { await sleep(500); await click('#skin-pick-play'); }
+      await calibrate(); autopop(); for (let i = 1; i <= (S.burst || 6); i++) { await sleep(5000); if (!shown('#game-hud')) break; await shot('play' + i); } popping = false; await over(200000); await sleep(2500); await shot('results'); say('outcome', $('#challenge-outcome').innerText);
+    },
+    async midnight() {
+      await sleep(2500); say('on home', shown('#midnight-card')); await shot('home'); await begin('[data-mode="MIDNIGHT"]', 'NEWYEAR'); await sleep(2500); await shot('count1'); await sleep(2500); await shot('count2');
+      await until(() => /Happy/.test($('#face-status-text').innerText), 40000, 'new year'); await shot('happy'); await over(20000); say('result', $('#game-over-title').innerText); await sleep(2500); await shot('results');
+    },
     async pages() { await sleep(1000); location.href = S.list[0]; await sleep(60000); },
     async seed() { localStorage.setItem('blink_best_BALLOON', '31'); localStorage.setItem('blink_best_CLASSIC', '12.5'); localStorage.setItem('blink_skin', 'CHRISTMAS'); localStorage.setItem('blink_lb_BALLOON', JSON.stringify([{ name: 'Dad', score: 31, date: Date.now() }])); await sleep(3000); say('seeded, script', [...document.scripts].map(s => s.src.split('/').pop()).join(' ')); await shot('old-home'); },
     async upgraded() { await sleep(2500); say('kept', { best: localStorage.getItem('blink_best_BALLOON'), stare: localStorage.getItem('blink_best_CLASSIC'), board: localStorage.getItem('blink_lb_BALLOON'), daily: !!$('[data-mode="DAILY_POP"]') }); await shot('home'); await click('#scoreboard-btn'); await sleep(700); await shot('scoreboard'); },

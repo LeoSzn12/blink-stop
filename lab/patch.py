@@ -11,7 +11,7 @@ html = html.replace('<title>', '<script src="lab/scenario.js"></script><script s
 (www / 'index.html').write_text(html)
 main = (www / 'src/main.js').read_text()
 main = main.replace('await tracker.send(image, refined);', 'window.__labSends = (window.__labSends || 0) + 1; await tracker.send(image, refined);')
-main += "\nwindow.__lab = { get state() { return gameState; }, get balloon() { return balloonRound; }, get awake() { return typeof wakeLock === 'undefined' ? null : wakeLock.held; }, get sends() { return window.__labSends || 0; } };\n"
+main += "\nwindow.__lab = { get state() { return gameState; }, get balloon() { return balloonRound; }, get rush() { return rushRound ? { phase: rushRound.phase, number: rushRound.number, kind: rushRound.game.kind, score: rushRound.score, misses: 3 - rushRound.livesLeft(), over: rushRound.over, good: rushRound.phase === 'PLAY' && rushRound.game.good(rushRound.phaseTime(clock()) / 1000 + .12) } : null; }, get awake() { return typeof wakeLock === 'undefined' ? null : wakeLock.held; }, get sends() { return window.__labSends || 0; } };\n"
 (www / 'src/main.js').write_text(main)
 for name in ('privacy', 'support', 'tos', 'how-to-play', 'notices'):
     page = www / f'{name}.html'; text = page.read_text()
