@@ -132,20 +132,28 @@
     async homeshot() { await until(() => $('#eye-tracking-status').textContent === '', 60000, 'tracker').catch(() => {}); await sleep(5500); await shot('home'); },
     async rush() {
       await sleep(1200); await begin('[data-mode="RUSH"]', S.skin); let n = 0, seen = ''; const t0 = performance.now();
-      while (window.__lab.rush && !window.__lab.rush.over && performance.now() - t0 < (S.patience || 150000)) {
+      const hold = () => { if (window.__holdAt === null) window.__holdAt = performance.now(); };
+      const go = () => { if (window.__holdAt !== null) { window.__held += performance.now() - window.__holdAt; window.__holdAt = null; } };
+      const goal = S.goal || 10, max = S.burst || 10; let wins = 0;
+      while (window.__lab.rush && !window.__lab.rush.over && performance.now() - t0 < (S.patience || 200000)) {
         const r = window.__lab.rush, key = r.number + r.phase;
-        if (r.phase === 'PLAY' && key !== seen && n < (S.burst || 10)) { seen = key; n++; await shot(`${r.kind.toLowerCase()}${r.number}`); continue; }
-        if (r.good) { const a = r.score, m = r.misses; await blink(0, () => { const q = window.__lab.rush; return !q || q.phase !== 'PLAY' || q.score !== a || q.misses !== m; }); await sleep(120); }
-        await sleep(20);
+        if (r.phase === 'RESULT' && key !== seen && r.score > wins && r.t > 200) { seen = key; wins = r.score; if (n < max) { hold(); await sleep(120); await shot(`${r.kind.toLowerCase()}${r.number}-won`); go(); } continue; }
+        if (r.score < goal && r.good && r.t > 420) {
+          hold(); const a = r.score, m = r.misses, k = r.blinks;
+          if (n < max && r.blinks === 0) { n++; await sleep(120); await shot(`${r.kind.toLowerCase()}${r.number}`); }
+          await blink(0, () => { const q = window.__lab.rush; return !q || q.phase !== 'PLAY' || q.score !== a || q.misses !== m || q.blinks !== k; });
+          go(); await sleep(320); continue;
+        }
+        await sleep(15);
       }
       say('won', window.__lab.rush?.score); await over(150000); say('result', $('#game-over-title').innerText + ' / ' + $('#final-score-val').innerText); await sleep(3500); await shot('results');
       say('dare button', $('#dare-friend-btn').innerText); await click('#dare-friend-btn'); await sleep(4000); await shot('dare-sheet');
     },
     async race() {
-      await sleep(1200); await begin('[data-mode="BALLOON"]', S.skin); autopop(); await until(() => !window.__lab.balloon || window.__lab.balloon.over || window.__lab.balloon.score >= 6, 150000, 'first run'); popping = false; await over(200000); await sleep(1500);
+      await sleep(1200); await begin('[data-mode="BALLOON"]', S.skin); autopop(); await until(() => !window.__lab.balloon || window.__lab.balloon.over || window.__lab.balloon.score >= (S.first || 6), 150000, 'first run'); popping = false; await over(200000); await sleep(1500);
       eye.who = 'sam'; await click('#friend-turn-btn'); await sleep(1200); await shot('banner'); if (shown('#challenge-banner-play')) await click('#challenge-banner-play');
       await until(() => shown('#skin-pick-screen') || shown('#game-hud') || shown('#calibration-screen'), 20000, 'friend start'); if (shown('#skin-pick-screen')) { await sleep(500); await click('#skin-pick-play'); }
-      await calibrate(); autopop(); for (let i = 1; i <= (S.burst || 6); i++) { await sleep(5000); if (!shown('#game-hud')) break; await shot('play' + i); } popping = false; await over(200000); await sleep(2500); await shot('results'); say('outcome', $('#challenge-outcome').innerText);
+      await calibrate(); autopop(); for (let i = 1; i <= (S.burst || 6); i++) { await sleep(S.gap || 5000); if (!shown('#game-hud')) break; await shot('play' + i); } popping = false; await over(200000); await sleep(2500); await shot('results'); say('outcome', $('#challenge-outcome').innerText);
     },
     async midnight() {
       await sleep(2500); say('on home', shown('#midnight-card')); await shot('home'); await begin('[data-mode="MIDNIGHT"]', 'NEWYEAR'); await sleep(2500); await shot('count1'); await sleep(2500); await shot('count2');
