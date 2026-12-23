@@ -156,8 +156,9 @@ export function createNinjaRound({ seed = 1 } = {}) {
                 state.set(i.id, { slicedAt: now });
                 effects.push({ kind: 'CUT', at: now, x: itemX(i, t), y: Math.min(SLICE_LINE, itemY(i, t)), type: i.type, gold: i.kind === 'GOLD', angle, turn: i.turn });
             }
-            const mid = { x: hit.reduce((s, i) => s + itemX(i, t), 0) / hit.length, y: hit.reduce((s, i) => s + Math.min(SLICE_LINE, itemY(i, t)), 0) / hit.length };
-            effects.push({ kind: 'POINTS', at: now, points, x: mid.x, y: mid.y });
+            // The points float by the fruit farthest from your face.
+            const side = hit.reduce((a, b) => (Math.abs(b.x - 0.5) > Math.abs(a.x - 0.5) ? b : a));
+            effects.push({ kind: 'POINTS', at: now, points, x: itemX(side, t), y: Math.min(SLICE_LINE, itemY(side, t)) });
             return { kind: 'SLICE', count: hit.length, points, score, gold: gold > 0 };
         },
     };
