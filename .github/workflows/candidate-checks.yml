@@ -5,13 +5,17 @@ on:
     inputs:
       ref: { description: Branch or commit of the game to picture, type: string, default: main }
       tag: { description: Name put on the pictures, type: string, default: now }
-      only: { description: Scenes, type: string, default: 'home,balloon' }
+      only: { description: Scenes, type: string, default: '["home"]' }
 
 permissions:
   contents: read
 
 jobs:
   look:
+    strategy:
+      fail-fast: false
+      matrix:
+        only: ${{ fromJSON(inputs.only) }}
     runs-on: macos-15
     timeout-minutes: 25
     steps:
@@ -29,5 +33,5 @@ jobs:
       - run: cd app && npm ci --silent && npm run build --silent && npx playwright install webkit > /dev/null
       - env:
           TAG: ${{ inputs.tag }}
-          ONLY: ${{ inputs.only }}
+          ONLY: ${{ matrix.only }}
         run: APP=app node lab/look.cjs

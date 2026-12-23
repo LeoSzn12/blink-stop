@@ -25,7 +25,7 @@ async function open(vp = phone, { store = seed, skin = 'CLASSIC', hash = '#debug
   await page.route('**/vendor/face_mesh/face_mesh.js*', r => r.fulfill({ contentType: 'text/javascript', body: STUB }));
   await page.addInitScript({ path: path.join(__dirname, 'face.js') }); await page.addInitScript(FAKE);
   await page.addInitScript(([store, skin, date]) => { if (date) { const Real = Date, gap = new Real(date).getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + gap); } static now() { return Real.now() + gap; } }; } if (sessionStorage.lab) return; sessionStorage.lab = 1; const d = new Date(), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; for (const [a, b] of Object.entries(store)) localStorage.setItem(a, b); if (skin) localStorage.setItem('blink_skin', `${skin}@${k}`); const y = new Date(Date.now() - 864e5), day = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`; if (store.blink_best_BALLOON) localStorage.setItem('blink_daily', JSON.stringify({ lastDay: day, streak: 4, longest: 6, bestDay: null, best: 0, plays: 6 })); }, [store, skin, date]);
-  await page.goto(base + hash); await sleep(1400);
+  await page.goto(base + hash); await sleep(1000);
   return { c, page, errs };
 }
 const vis = (page, s) => page.locator(s).isVisible().catch(() => false);
@@ -38,18 +38,28 @@ async function start(page, tag, mode = 'BALLOON') {
   await page.locator('#skin-pick-play').click(); await sleep(1300); if (await vis(page, '#calibration-screen')) await shot(page, `${tag}-countdown`);
   await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 25000 });
 }
+const at = (page, ms) => page.evaluate(ms => document.getAnimations().forEach(a => { try { if (a.effect.getComputedTiming().iterations === Infinity) { a.pause(); a.currentTime = ms; } } catch {} }), ms);
+const small = { ...phone, viewport: { width: 375, height: 667 } }, tiny = { ...phone, viewport: { width: 320, height: 568 } }, desk = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, tablet = { ...phone, viewport: { width: 834, height: 1112 } };
+async function homeShot(name, vp, opt) { const { c, page, errs } = await open(vp, opt); await sleep(4800); await at(page, 2150); await shot(page, name); out(name, { h: await page.evaluate(() => document.documentElement.scrollHeight), w: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), errs }); return { c, page }; }
+async function play(page, pops, tag) { let n = 0, popShots = 0; const t0 = Date.now(), goal = pops;
+  while (!(await vis(page, '#game-over-screen')) && Date.now() - t0 < 90000) { const s = await state(page); if (!s || s.score >= goal) break;
+    if (s.good) { if (tag && s.score >= 2 && n < 2) { n++; await shot(page, `${tag}-zone${n}`); } await set(page, { open: 0 }); await sleep(120); if (tag && [4, 6, 9].includes(s.score) && popShots < 3) { popShots++; await shot(page, `${tag}-pop${popShots}`); } await set(page, { open: 1 }); await sleep(100); } await sleep(12); } }
 const S = {
-  async home() { const { c, page, errs } = await open(); await shot(page, 'home'); await shot(page, 'home-full', { fullPage: true }); out('home', { h: await page.evaluate(() => document.documentElement.scrollHeight), errs }); await c.close(); },
-  async more() { const { c, page } = await open(); await page.locator('[data-mode="OLYMPICS"]').click(); await sleep(500); await shot(page, 'more', { fullPage: true }); await c.close(); },
+  async home() { const { c, page } = await homeShot('home'); await at(page, 2680); await shot(page, 'home-pop'); await c.close(); },
+  async homes() { for (const [n, vp, o] of [['home-new-year', phone, { skin: 'NEWYEAR', date: '2026-12-30T12:00:00' }], ['home-christmas', phone, { skin: 'CHRISTMAS' }], ['home-first', phone, { store: {} }]]) (await homeShot(n, vp, o)).c.close(); },
+  async sizes() { for (const [n, vp] of [['home-small', small], ['home-tiny', tiny], ['home-desk', desk], ['home-tablet', tablet]]) (await homeShot(n, vp)).c.close(); },
+  async more() { const { c, page } = await open(); await sleep(500); await page.locator('[data-mode="OLYMPICS"]').tap(); await sleep(700); await shot(page, 'more', { fullPage: true }); await c.close(); },
   async balloon() {
-    const { c, page, errs } = await open(); await start(page, 'balloon'); const goal = +(process.env.GOAL || 13); let n = 0, popShots = 0; const t0 = Date.now();
-    while (!(await vis(page, '#game-over-screen')) && Date.now() - t0 < 90000) {
-      const s = await state(page); if (!s) break; if (s.score >= goal) break;
-      if (s.good) { if (s.score >= 2 && n < 2) { n++; await shot(page, `balloon-zone${n}`); }
-        await set(page, { open: 0 }); await sleep(120); if ([4, 6, 9].includes(s.score) && popShots < 3) { popShots++; await shot(page, `balloon-pop${popShots}`); } await set(page, { open: 1 }); await sleep(100); }
-      await sleep(12);
-    }
+    const { c, page, errs } = await open(); await start(page, 'balloon'); await play(page, +(process.env.GOAL || 13), 'balloon');
     await shot(page, 'balloon-late'); await over(page); await sleep(900); await shot(page, 'balloon-result-early'); await sleep(5200); await shot(page, 'balloon-result'); await shot(page, 'balloon-result-full', { fullPage: true }); out('balloon', { score: await page.locator('#final-score-val').innerText(), errs }); await c.close();
+  },
+  async oops() { const { c, page } = await open(phone, { store: {}, skin: 'NEWYEAR' }); await start(page, 'oops'); await over(page); await sleep(1200); await shot(page, 'oops-result'); await c.close(); },
+  // The new way in: tap the game, blink twice. How long, and does one stray blink or choosing a look start it?
+  async twice() {
+    for (const [n, store] of [['returning', seed], ['first time', {}]]) { const { c, page, errs } = await open(phone, { store }); const t0 = Date.now(); await page.locator('[data-mode="BALLOON"]').first().tap(); await page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 25000 }); const t1 = Date.now();
+      await blink(page); await sleep(200); const one = await page.locator('#ready-prompt').getAttribute('data-state'); if (n === 'returning') await shot(page, 'twice-one'); await sleep(2500); const stray = await page.locator('#ready-prompt').getAttribute('data-state');
+      await page.locator('[data-skin="PARTY"]').tap(); await blink(page); await sleep(150); await blink(page); await sleep(900); const touching = await vis(page, '#skin-pick-screen'); await sleep(1400);
+      await set(page, { open: 0 }); await sleep(100); if (n === 'returning') await shot(page, 'twice-shut'); await set(page, { open: 1 }); await sleep(250); const t2 = Date.now(); await blink(page); await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 4000 }); out(`twice ${n}`, { tapToReadyMs: t1 - t0, afterOneBlink: one, later: stray, stillPickingWhileTouching: touching, secondBlinkToGameMs: Date.now() - t2, line: await page.evaluate(() => localStorage.getItem('blink_line')), errs }); if (n === 'returning') await shot(page, 'twice-go'); await play(page, 3); out(`twice ${n} pops`, await state(page)); await c.close(); }
   },
 };
 (async () => { await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://localhost:${server.address().port}/`; browser = await webkit.launch();
