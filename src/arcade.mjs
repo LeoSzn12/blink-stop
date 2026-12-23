@@ -68,7 +68,7 @@ export function createArcade({ audio, soundOn = () => true, haptics, callout, on
         // One screen frame. Returns true when the round is over and has been seen to end.
         frame(ctx, width, height, now, options) {
             if (mode === 'SHARPEYE') {
-                round.setAspect(height / sharpField(width, height).w);
+                round.setView(sharpField(width, height));
                 point = aim.point(now) || { x: 0.5, y: 0.5 };
                 if (aim.ready) for (const event of round.update(now)) {
                     if (event.kind === 'HURRY') { play('hurry'); haptics.fire('tick'); }

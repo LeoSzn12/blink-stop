@@ -4,7 +4,7 @@
 // Pure game logic plus canvas drawing (no DOM, no camera), so it can be tested on its own.
 // Places are fractions: x of the play field's width, y of the screen's height, 0 at the top.
 import { seededRandom } from './daily.mjs';
-import { INK, READY, ROUND_FONT, bigText, disc, roundedBox, smallText } from './look.mjs';
+import { INK, READY, ROUND_FONT, bigText, disc, isWide, roundedBox, smallText } from './look.mjs';
 
 export const SHARP_START_S = 30;
 export const SHARP_MAX_S = 40;
@@ -56,7 +56,7 @@ export function targetAt(target, now) {
 
 export function createSharpRound({ seed = 1 } = {}) {
     let hits = 0, score = 0, streak = 0, best = 0, shots = 0, bulls = 0, over = false, overAt = null;
-    let started = null, last = null, left = SHARP_START_S, lastShot = -Infinity, nextAt = 0, aspect = 2, targets = [], effects = [];
+    let started = null, last = null, left = SHARP_START_S, lastShot = -Infinity, nextAt = 0, across = 1, tall = 2, targets = [], effects = [];
     const gone = t => t.hitAt || t.leftAt;
     const live = () => targets.filter(t => !gone(t));
     const draw = createTargetDraw(seed);
@@ -69,8 +69,8 @@ export function createSharpRound({ seed = 1 } = {}) {
         next = null;
         return true;
     }
-    // Distance in field widths, so a circle is a circle on every screen.
-    const far = (aim, place) => Math.hypot(aim.x - place.x, (aim.y - place.y) * aspect);
+    // Distance in the units things are drawn in, so a circle is a circle on every screen.
+    const far = (aim, place) => Math.hypot((aim.x - place.x) * across, (aim.y - place.y) * tall);
     function under(aim, now) {
         let found = null;
         for (const target of live()) {
@@ -82,9 +82,9 @@ export function createSharpRound({ seed = 1 } = {}) {
     }
     return {
         get score() { return score; }, get hits() { return hits; }, get streak() { return streak; }, get best() { return best; }, get shots() { return shots; }, get bulls() { return bulls; },
-        get over() { return over; }, get targets() { return targets; }, get effects() { return effects; }, get seed() { return seed; }, get aspect() { return aspect; },
+        get over() { return over; }, get targets() { return targets; }, get effects() { return effects; }, get seed() { return seed; },
         get level() { return sharpLevel(hits); }, get running() { return started !== null; },
-        setAspect(value) { if (value > 0) aspect = value; },
+        setView({ w, unit, height }) { across = w / unit; tall = height / unit; },
         timeLeft: () => left, placeOf: targetAt,
         elapsed: now => (started === null ? 0 : Math.max(0, (now - started) / 1000)),
         done: now => over && now - overAt >= OVER_MS,
@@ -129,7 +129,11 @@ export function createSharpRound({ seed = 1 } = {}) {
 
 // ---------- Drawing ----------
 const TAU = Math.PI * 2;
-export function sharpField(width, height) { const w = Math.min(width, height * 0.85); return { x: (width - w) / 2, w }; }
+// The screen on a phone; on a computer the gallery opens wide, so targets stand beside the face.
+export function sharpField(width, height) {
+    const wide = isWide(width, height), w = wide ? Math.min(width * 0.86, height * 1.4) : width;
+    return { x: (width - w) / 2, w, unit: Math.min(width, height * 0.62), height };
+}
 function rings(ctx, x, y, r) { disc(ctx, x, y, r, '#ffffff'); disc(ctx, x, y, r * 0.78, '#ff4b57'); disc(ctx, x, y, r * 0.52, '#ffffff'); disc(ctx, x, y, r * 0.27, '#ff4b57'); }
 const PAINT = {
     CAN(ctx, r) {
@@ -177,11 +181,11 @@ function shelf(ctx, x, y, w, h) {
 // aim: { x, y } where the scope is, or null while the game finds your face.
 export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion = false, settling = 0, makeCanvas = pageCanvas() } = {}) {
     ctx.clearRect(0, 0, width, height);
-    const field = sharpField(width, height), unit = field.w, X = x => field.x + x * field.w, Y = y => y * height;
+    const field = sharpField(width, height), unit = field.unit, X = x => field.x + x * field.w, Y = y => y * height;
     const thick = unit * 0.022, stand = unit * 0.082;
     ctx.save();
-    shelf(ctx, field.x + unit * 0.03, Y(SHELF.top) + stand, unit * 0.94, thick);
-    shelf(ctx, field.x + unit * 0.03, Y(SHELF.bottom) + stand, unit * 0.94, thick);
+    shelf(ctx, field.x + unit * 0.03, Y(SHELF.top) + stand, field.w - unit * 0.06, thick);
+    shelf(ctx, field.x + unit * 0.03, Y(SHELF.bottom) + stand, field.w - unit * 0.06, thick);
     const locked = round.onTarget(aim, now);
 
     for (const t of round.targets) {

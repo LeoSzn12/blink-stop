@@ -3,7 +3,7 @@
 // Pure game logic plus canvas drawing (no DOM, no camera), so it can be tested on its own.
 // Places are fractions: x of the play field's width, y of the screen's height, 0 at the top.
 import { seededRandom } from './daily.mjs';
-import { BAD, READY, SMOKE_DEEP, SUN, INK, bigText, shade, tab } from './look.mjs';
+import { BAD, READY, SMOKE_DEEP, SUN, INK, bigText, isWide, shade, tab } from './look.mjs';
 
 export const NINJA_LIVES = 3;
 export const SLICE_LINE = 0.8;       // under the chin, so your face is above it
@@ -165,8 +165,12 @@ export function createNinjaRound({ seed = 1 } = {}) {
 
 // ---------- Drawing ----------
 const TAU = Math.PI * 2;
-// The field is the screen on a phone, and a square-ish middle on a wide screen.
-export function ninjaField(width, height) { const w = Math.min(width, height * 0.95); return { x: (width - w) / 2, w }; }
+// The field is the screen on a phone. On a computer the face fills the middle down to the line,
+// so everything flies in the room on either side of it instead.
+export function ninjaField(width, height) {
+    const wide = isWide(width, height), w = wide ? Math.min(width * 0.94, height * 1.7) : width, x = (width - w) / 2;
+    return { x, w, at: place => x + w * (!wide ? place : place < 0.5 ? 0.03 + place * 0.46 : 0.74 + (place - 0.5) * 0.46) };
+}
 
 function paintWhole(ctx, r, type, gold) {
     const f = FRUITS[type], skin = gold ? '#ffc21a' : f.skin;
@@ -245,7 +249,7 @@ function drawBoom(ctx, x, y, r, p) {
 export function drawNinja(ctx, round, width, height, now, { reducedMotion = false, makeCanvas = pageCanvas() } = {}) {
     ctx.clearRect(0, 0, width, height);
     const field = ninjaField(width, height), unit = Math.min(width, height * 0.62), r = unit * 0.088;
-    const X = x => field.x + x * field.w, Y = y => y * height, signal = round.signal(now), t = round.time(now);
+    const X = field.at, Y = y => y * height, signal = round.signal(now), t = round.time(now);
     ctx.save();
     const blast = round.effects.find(e => e.kind === 'BOOM' && now - e.at < 380);
     if (blast && !reducedMotion) { const s = (1 - (now - blast.at) / 380) * unit * 0.022; ctx.translate(Math.sin(now / 17) * s, Math.cos(now / 13) * s); }

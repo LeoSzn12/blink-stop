@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { measurePose, createHeadAim, createMovingBlink, REACH } from '../src/aim.mjs';
-import { createSharpRound, createTargetDraw, targetAt, drawSharp, SHELF, SHARP_START_S, SHARP_MAX_S } from '../src/sharpeye.mjs';
+import { createSharpRound, createTargetDraw, targetAt, drawSharp, sharpField, SHELF, SHARP_START_S, SHARP_MAX_S } from '../src/sharpeye.mjs';
 import { createNinjaRound, ninjaWave, itemY, isUp, clearTime, drawNinja, SLICE_LINE, NINJA_LIVES, GOLD_FRUIT } from '../src/ninja.mjs';
 import { createArcade } from '../src/arcade.mjs';
 import { POINT_GAMES, POINT_MODES, pointTitle } from '../src/pointGames.mjs';
@@ -98,7 +98,7 @@ test('blinks are read while the head turns: every blink fires once, a turn or a 
 
 // ---------- Sharpeye ----------
 function playSharp({ seed = 1, seconds = 1.6, miss = 0, limit = 600000 } = {}) {
-    const round = createSharpRound({ seed }); round.setAspect(844 / 390);
+    const round = createSharpRound({ seed }); round.setView(sharpField(390, 844));
     let now = 0, wait = seconds * 1000, shots = 0, most = 0; const kinds = new Set();
     for (; !round.done(now) && now < limit; now += 16) {
         round.update(now); most = Math.max(most, round.targets.filter(t => !t.hitAt && !t.leftAt).length);
@@ -124,7 +124,7 @@ test('Sharpeye: hits add time, so better aim plays longer, and every run ends', 
 });
 
 test('Sharpeye: a blink that hits nothing costs only the streak, and time never passes the cap', () => {
-    const round = createSharpRound({ seed: 3 }); round.setAspect(2);
+    const round = createSharpRound({ seed: 3 }); round.setView(sharpField(400, 800));
     let now = 0; for (; now < 900; now += 16) round.update(now);
     const left = round.timeLeft();
     assert.equal(round.fire(now, [{ t: now, x: 0.5, y: 0.5 }]).kind, 'AIR');
@@ -152,7 +152,7 @@ test('Sharpeye: targets stand around the face, never on it, and never twice runn
 });
 
 test('Sharpeye: a moving target counts if the scope was on it just before the eyes closed', () => {
-    const round = createSharpRound({ seed: 5 }); round.setAspect(2);
+    const round = createSharpRound({ seed: 5 }); round.setView(sharpField(400, 800));
     let now = 0, duck; for (; !duck && now < 60000; now += 16) { round.update(now); const t = round.targets.find(t => !t.hitAt && !t.leftAt && now - t.bornAt > 400); if (t?.vx) duck = t; else if (t) round.fire(now, [{ t: now, ...targetAt(t, now) }]); }
     const seen = now - 150, trail = Array.from({ length: 10 }, (_, i) => ({ t: seen - i * 10, ...targetAt(duck, seen) })).reverse();
     assert.equal(round.fire(now, trail)?.kind, 'HIT');
@@ -228,7 +228,7 @@ const canvas = calls => { const own = { measureText: () => ({ width: 50 }), crea
 
 test('both games draw every moment on every screen, still or moving', () => {
     for (const [w, h] of [[390, 844], [750, 1334], [1440, 900], [834, 1112]]) for (const reducedMotion of [false, true]) {
-        const calls = [], ctx = canvas(calls), ninja = createNinjaRound({ seed: 3 }), sharp = createSharpRound({ seed: 3 }); sharp.setAspect(h / Math.min(w, h * 0.85));
+        const calls = [], ctx = canvas(calls), ninja = createNinjaRound({ seed: 3 }), sharp = createSharpRound({ seed: 3 }); sharp.setView(sharpField(w, h));
         for (let now = 0; now < 40000; now += 40) {
             ninja.update(now); if (now % 560 === 0) ninja.blink(now); drawNinja(ctx, ninja, w, h, now, { reducedMotion });
             sharp.update(now); const t = sharp.targets.find(t => !t.hitAt && !t.leftAt); if (t && now % 1000 === 0) sharp.fire(now, [{ t: now, ...targetAt(t, now) }]); else if (now % 1000 === 480) sharp.fire(now, [{ t: now, x: 0.5, y: 0.5 }]);
