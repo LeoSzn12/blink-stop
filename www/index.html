@@ -57,6 +57,11 @@
     <link rel="modulepreload" href="src/race.mjs">
     <link rel="modulepreload" href="src/look.mjs">
     <link rel="modulepreload" href="src/rush.mjs">
+    <link rel="modulepreload" href="src/pointGames.mjs">
+    <link rel="modulepreload" href="src/arcade.mjs">
+    <link rel="modulepreload" href="src/aim.mjs">
+    <link rel="modulepreload" href="src/sharpeye.mjs">
+    <link rel="modulepreload" href="src/ninja.mjs">
     <link rel="modulepreload" href="src/midnight.mjs">
     <link rel="modulepreload" href="src/feedback.mjs">
     <link rel="modulepreload" href="src/appBanner.mjs">
@@ -92,6 +97,8 @@
         <symbol id="i-laugh" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M6.500 9.800c.7-1.300 2.500-1.300 3.200 0M14.300 9.800c.7-1.300 2.500-1.300 3.200 0" fill="none" stroke="var(--chip-deep,#8a5a00)" stroke-width="1.700" stroke-linecap="round"/><path d="M6.800 13h10.400a5.200 5.200 0 0 1-10.400 0z" fill="var(--chip-deep,#8a5a00)"/></symbol>
         <symbol id="i-balloon" viewBox="0 0 24 24"><ellipse cx="12" cy="9.500" rx="6.800" ry="8"/><path d="m10.200 19.600 1.800-3 1.800 3z"/><path d="M12 19.500c-1.500 1.300 1 1.900 0 3.500" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></symbol>
         <symbol id="i-pump" viewBox="0 0 24 24"><path d="M4 21V5.500A2.500 2.500 0 0 1 6.500 3h5A2.500 2.500 0 0 1 14 5.500V21zM6.500 6v4h5V6z" fill-rule="evenodd"/><path d="M14 12h1.500c1 0 1.500.7 1.500 1.500V17c0 2.500 3.500 2.500 3.500 0V9l-3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.600" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M12 1.800v5M12 17.200v5M1.800 12h5M17.200 12h5" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><circle cx="12" cy="12" r="2"/></symbol>
+        <symbol id="i-slice" viewBox="0 0 24 24"><path d="M4.300 14.800A8.600 8.600 0 0 1 16.900 4.600z"/><path d="M19.700 9.200A8.600 8.600 0 0 1 7.100 19.400z"/><path d="M21.500 2.500 2.500 21.500" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"/></symbol>
         <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 10V7.500a5 5 0 0 1 10 0V10" fill="none" stroke="currentColor" stroke-width="2.200"/><rect x="4.500" y="10" width="15" height="11" rx="3"/></symbol>
         <!-- Wink Buddy, 120 by 120. .blinker is the eye that closes; CSS moves it. -->
         <symbol id="buddy" viewBox="0 0 120 120" overflow="visible">
@@ -204,7 +211,7 @@
                         <div class="tile-row">
                             <button class="glass tile mode-btn main-mode-btn secondary-mode rush-btn" data-mode="RUSH"><span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-rocket"/></svg></span><span class="tile-text"><span class="tile-title">Blink Rush</span><span class="btn-sub">Tiny, fast games</span></span><span class="new-tag">New</span></button>
                             <button class="glass tile mode-btn main-mode-btn secondary-mode stare-btn" data-mode="CLASSIC"><span class="mode-icon tint-violet" aria-hidden="true"><svg><use href="#i-eye"/></svg></span><span class="tile-text"><span class="tile-title">Don't Blink</span><span class="btn-sub">Longest stare</span></span></button>
-                            <button class="glass tile mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon tint-blue" aria-hidden="true"><svg><use href="#i-more"/></svg></span><span class="tile-text"><span class="tile-title">More games</span><span class="btn-sub">5 more to try</span></span></button>
+                            <button class="glass tile mode-btn main-mode-btn secondary-mode olympics-btn" data-mode="OLYMPICS"><span class="mode-icon tint-blue" aria-hidden="true"><svg><use href="#i-more"/></svg></span><span class="tile-text"><span class="tile-title">More games</span><span class="btn-sub">7 more to try</span></span></button>
                             <button id="scoreboard-btn" class="glass tile scoreboard-btn" type="button"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-trophy"/></svg></span><span class="tile-text"><span class="tile-title">Scoreboard</span><span class="btn-sub">Top scores</span></span></button>
                         </div>
                         <!-- New Year countdown: shown by main.js from December 26 to January 2, and by a #midnight link. -->
@@ -225,6 +232,8 @@
 
                     <div id="olympics-options" class="options-container prototype-options hidden">
                         <h2>More games</h2>
+                        <button class="glass tile mode-btn" data-mode="SHARPEYE"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-scope"/></svg></span><span class="tile-text"><span class="tile-title">Sharpeye</span><span class="btn-sub">Aim with your head, blink to fire</span></span><span class="new-tag">New</span><span class="chev" aria-hidden="true"></span></button>
+                        <button class="glass tile mode-btn" data-mode="NINJA"><span class="mode-icon tint-mint" aria-hidden="true"><svg><use href="#i-slice"/></svg></span><span class="tile-text"><span class="tile-title">Blink Ninja</span><span class="btn-sub">Slice fruit, never the bombs</span></span><span class="new-tag">New</span><span class="chev" aria-hidden="true"></span></button>
                         <button class="glass tile mode-btn precision-btn" data-mode="PRECISION"><span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-target"/></svg></span><span class="tile-text"><span class="tile-title">Precision</span><span class="btn-sub">Hit a target time, or stop the gas pump at $10</span></span><span class="chev" aria-hidden="true"></span></button>
                         <button class="glass tile mode-btn flash-btn" data-mode="FLASH"><span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-bolt"/></svg></span><span class="tile-text"><span class="tile-title">Flash</span><span class="btn-sub">Blink the moment it turns green</span></span><span class="chev" aria-hidden="true"></span></button>
                         <button class="glass tile mode-btn beat-btn" data-mode="BEAT"><span class="mode-icon tint-violet" aria-hidden="true"><svg><use href="#i-note"/></svg></span><span class="tile-text"><span class="tile-title">Blink Beat</span><span class="btn-sub">Blink as the notes hit the line</span></span><span class="chev" aria-hidden="true"></span></button>
@@ -253,6 +262,8 @@
                             <label><input type="radio" name="party-game" value="RUSH"> <span class="mode-icon tint-coral" aria-hidden="true"><svg><use href="#i-rocket"/></svg></span><span class="choice-name">Blink Rush</span> <span class="choice-sub">Most wins</span></label>
                             <label><input type="radio" name="party-game" value="CLASSIC"> <span class="mode-icon tint-violet" aria-hidden="true"><svg><use href="#i-eye"/></svg></span><span class="choice-name">Don't Blink</span> <span class="choice-sub">Longest stare</span></label>
                             <label><input type="radio" name="party-game" value="DISTRACT"> <span class="mode-icon tint-mint" aria-hidden="true"><svg><use href="#i-laugh"/></svg></span><span class="choice-name">Jokes</span> <span class="choice-sub">Last to blink</span></label>
+                            <label><input type="radio" name="party-game" value="NINJA"> <span class="mode-icon tint-mint" aria-hidden="true"><svg><use href="#i-slice"/></svg></span><span class="choice-name">Blink Ninja</span> <span class="choice-sub">Most sliced</span></label>
+                            <label><input type="radio" name="party-game" value="SHARPEYE"> <span class="mode-icon tint-sun" aria-hidden="true"><svg><use href="#i-scope"/></svg></span><span class="choice-name">Sharpeye</span> <span class="choice-sub">Best shot</span></label>
                         </fieldset>
                         <label for="party-names">Players, one per line (2 to 8)</label>
                         <textarea id="party-names" rows="4" maxlength="200" placeholder="Mom&#10;Dad&#10;Priya" spellcheck="false"></textarea>
