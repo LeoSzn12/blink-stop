@@ -63,4 +63,4 @@ const S = {
   },
 };
 (async () => { await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://localhost:${server.address().port}/`; browser = await webkit.launch();
-  for (const k of process.env.ONLY.split(',')) { try { await S[k.trim()](); } catch (e) { out(k, 'LAB ERROR ' + e.stack.split('\n').slice(0, 4).join(' | ')); } } process.exit(0); })();
+  for (const k of process.env.ONLY.split(',')) { try { await S[k.trim()](); } catch (e) { out(k, 'LAB ERROR ' + e.stack.split('\n').slice(0, 4).join(' | ')); } } await new Promise(r => process.stdout.write('\n', r)); await sleep(800); process.exit(0); })();
