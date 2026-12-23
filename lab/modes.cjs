@@ -49,9 +49,9 @@ async function play(page, pops, tag) { let n = 0, popShots = 0; const t0 = Date.
 const PILOT = `(() => { const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); let gap = 0, at = null, held = []; performance.now = () => (at ?? now()) - gap;
   window.requestAnimationFrame = cb => raf(t => { if (at !== null) held.push(cb); else cb(t - gap); });
   window.thaw = () => { if (at === null) return; gap += now() - at; at = null; window.caught = null; const h = held; held = []; h.forEach(cb => raf(t => cb(t - gap))); };
-  let close = -9, last = 0, gained = 0, rose = 0, lives = 3, boomed = 0; window.auto = null; window.want = null; window.caught = null;
+  let close = -9, last = 0, gained = 0, rose = 0, lives = {}, boomed = 0; window.auto = null; window.want = null; window.caught = null;
   setInterval(() => { if (at !== null) return; const s = window.blinkGameState?.(); if (!s) return; const e = window.labEye, t = performance.now();
-    if (s.score > last) { gained = s.score - last; rose = t; } last = s.score; if (s.lives < lives) boomed = t; lives = s.lives ?? 3;
+    if (s.score > last) { gained = s.score - last; rose = t; } last = s.score; if (s.boom && !lives.b) boomed = t; lives = { b: s.boom };
     if (window.auto && s.kind === 'SHARPEYE') { const g = s.targets.slice().sort((a, b) => b.age - a.age)[0]; if (g && s.aim) { e.yaw = Math.max(-15, Math.min(15, (e.yaw || 0) + Math.max(-1, Math.min(1, (s.aim.x - g.x) * 9)))); e.pitch = Math.max(-13, Math.min(13, (e.pitch || 0) + Math.max(-.8, Math.min(.8, (g.y - s.aim.y) * 9)))); e.dx = e.yaw * 2.4; e.dy = e.pitch * 2; if (close < -window.auto && s.on && g.age > 350) close = 5; } }
     if (window.auto && s.kind === 'NINJA') { if (window.clumsy ? s.signal === 'BOMB' && (window.bombFor = (window.bombFor || 0) + 1) > 12 && close < -8 : s.signal === 'GO' && s.up === s.fruit && close < -8) { close = 4; window.bombFor = 0; } }
     if (window.auto) e.open = close-- > 0 ? 0 : 1;
