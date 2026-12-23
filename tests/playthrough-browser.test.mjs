@@ -418,7 +418,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
             await gameOver(60000); // the clock runs out by itself
             await sleep(900);
             await shot('sharpeye-2-result');
-            assert.match(await page.locator('#final-score-sub').innerText(), /hits? · \d+ dead centre/);
+            assert.match(await page.locator('#final-score-sub').innerText(), /hits? · \d+ dead center/);
             assert.match(await page.locator('#dare-friend-btn').innerText(), /Race a friend/);
             notes.push(`Sharpeye: ${await page.locator('#final-score-val').innerText()} points`);
         });

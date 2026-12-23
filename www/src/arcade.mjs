@@ -88,7 +88,7 @@ export function createArcade({ audio, soundOn = () => true, haptics, callout, on
         timeLeft: () => (mode === 'SHARPEYE' && round ? round.timeLeft() : null),
         // For the results: the score and one line about the run.
         result() {
-            const line = mode === 'SHARPEYE' ? `${round.hits} hit${round.hits === 1 ? '' : 's'} · ${round.bulls} dead centre · best streak ${round.best}`
+            const line = mode === 'SHARPEYE' ? `${round.hits} hit${round.hits === 1 ? '' : 's'} · ${round.bulls} dead center · best streak ${round.best}`
                 : `${round.sliced} fruit sliced · best blink: ${round.best} at once`;
             return { mode, score: round.score, line };
         },

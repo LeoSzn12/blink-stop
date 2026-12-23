@@ -252,7 +252,7 @@ test('the runner plays both games from tracked pictures alone', () => {
     }
     assert.ok(arcade.result().score >= 12, `a turning head and blinks score (${arcade.result().score})`);
     assert.equal(scores.at(-1), arcade.result().score); assert.ok(buzz.includes('pop') && sound.includes('hiss'));
-    assert.match(arcade.result().line, /hits · \d+ dead centre · best streak/);
+    assert.match(arcade.result().line, /hits · \d+ dead center · best streak/);
     arcade.start('NINJA', 11); now = 0;
     for (; now < 20000; now += 33) { arcade.frame(ctx, 390, 844, now, {}); const s = arcade.debug(now); if (s.signal === 'GO' && s.up === s.fruit) arcade.blink(now); }
     assert.ok(arcade.result().score >= 8); assert.match(arcade.result().line, /fruit sliced/);

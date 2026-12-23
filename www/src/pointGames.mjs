@@ -6,7 +6,7 @@ export const POINT_GAMES = {
         tip: 'Turn your head to aim. Blink to fire. Hits add time!',
         did: 'aiming with my head and blinking', detail: 'Aimed by head, fired by blink',
         turn: 'Turn your head to aim, blink to fire.', wonBy: 'was the sharpest shot', before: 'Take aim…',
-        titles: [[60, 'Eagle eyes!'], [20, 'Nice aim!'], [0, 'Good try!']],
+        titles: [[80, 'Eagle eyes!'], [25, 'Nice aim!'], [0, 'Good try!']],
         same: 'You get the same targets, in the same order.',
     },
     NINJA: {

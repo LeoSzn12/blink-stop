@@ -227,7 +227,7 @@ export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion =
         if (e.kind !== 'HIT') continue;
         const x = X(e.x), y = Y(e.y), q = Math.min(1, (now - e.at) / 900), grow = q < 0.16 ? 0.6 + q * 3.4 : 1.14 - Math.min(0.14, q - 0.16), room = e.centre ? 0.27 : 0.12;
         ctx.save(); ctx.globalAlpha = q < 0.6 ? 1 : 1 - (q - 0.6) / 0.4;
-        ctx.translate(Math.min(width - unit * room, Math.max(unit * room, x)), y - unit * (0.19 + q * 0.05)); ctx.scale(grow, grow);
+        ctx.translate(Math.min(width - unit * room, Math.max(unit * room, x)), e.y < 0.35 ? y + unit * (0.21 - q * 0.05) : y - unit * (0.19 + q * 0.05)); ctx.scale(grow, grow);
         bigText(ctx, e.centre ? `Bullseye! +${e.points}` : `+${e.points}`, Math.round(unit * (e.centre ? 0.066 : 0.095)), e.centre ? '#ffd23f' : '#ffffff'); ctx.restore();
     }
     if (aim && settling > 0) smallText(ctx, 'Look straight at the circle', width / 2, Y(aim.y) - unit * 0.27, unit * 0.055, width * 0.9);
