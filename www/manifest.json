@@ -3,8 +3,8 @@
     "short_name": "BlinkStop",
     "start_url": "./index.html",
     "display": "standalone",
-    "background_color": "#050505",
-    "theme_color": "#050505",
+    "background_color": "#4fb1ff",
+    "theme_color": "#5bb8ff",
     "description": "A family game you play with your eyes. Blink to pop balloons, or don't blink at all.",
     "icons": [
         {
