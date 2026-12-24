@@ -10,7 +10,7 @@ export const POINT_GAMES = {
         same: 'You get the same targets, in the same order.',
     },
     NINJA: {
-        code: 'N', name: 'Blink Ninja', tint: 'mint', picture: 'slice', icon: '🍉',
+        code: 'N', name: 'Blink Slice', tint: 'mint', picture: 'slice', icon: '🍉',
         tip: 'Green line: blink to slice. Red line: a bomb! Eyes open.',
         did: 'slicing fruit with my blinks', detail: 'Fruit sliced just by blinking',
         turn: 'Blink to slice the fruit, never the bombs. 3 lives.', wonBy: 'sliced the most', before: 'Here comes the fruit…',

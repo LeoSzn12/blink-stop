@@ -1981,7 +1981,7 @@ function endRush(faceLost, timeUp = false) {
     endGame('RUSH_OVER');
 }
 
-// ---------- Sharpeye and Blink Ninja (arcade.mjs runs them, pointGames.mjs has their words) ----------
+// ---------- Sharpeye and Blink Slice (arcade.mjs runs them, pointGames.mjs has their words) ----------
 let arcadeFrameId = null, arcadeEnd = null;
 const arcade = createArcade({ audio: audioManager, soundOn: () => soundEnabled, haptics, callout, onScore: bumpBalloonScore, onLives: renderArcadeLives });
 function stopArcade() {
@@ -2014,7 +2014,7 @@ function startArcade() {
     scoreDisplay.innerText = '0';
     gameHud.classList.remove('hidden');
     gameHud.classList.add('active', 'balloon-mode', 'tap-mode');
-    // Sharpeye runs on a clock, Blink Ninja on lives.
+    // Sharpeye runs on a clock, Blink Slice on lives.
     livesDisplay.classList.toggle('hidden', currentMode === 'SHARPEYE');
     if (currentMode !== 'SHARPEYE') renderArcadeLives();
     renderTurnClock(arcade.timeLeft() ?? (party && partyTurn ? PARTY_TURN_S : null));

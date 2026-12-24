@@ -158,8 +158,8 @@ test('Sharpeye: a moving target counts if the scope was on it just before the ey
     assert.equal(round.fire(now, trail)?.kind, 'HIT');
 });
 
-// ---------- Blink Ninja ----------
-test('Blink Ninja: every fruit has a clear moment with no bomb up, long enough to react to', () => {
+// ---------- Blink Slice ----------
+test('Blink Slice: every fruit has a clear moment with no bomb up, long enough to react to', () => {
     for (let seed = 1; seed <= 150; seed++) for (let n = 0; n < 70; n++) {
         const wave = ninjaWave(seed, n), fruit = wave.items.filter(i => i.kind !== 'BOMB'), bombs = wave.items.filter(i => i.kind === 'BOMB');
         assert.deepEqual(wave, ninjaWave(seed, n), 'the same for everyone with this seed');
@@ -183,7 +183,7 @@ function playNinja({ seed = 1, react = 0.3, slip = 0, limit = 900000 } = {}) {
     return { round, waves, events, seconds: now / 1000 };
 }
 
-test('Blink Ninja: winnable for a long time, harder as it goes, and slips end it', () => {
+test('Blink Slice: winnable for a long time, harder as it goes, and slips end it', () => {
     const good = playNinja({ react: 0.25, limit: 240000 });
     assert.equal(good.round.over, false, 'quick, careful eyes last four minutes and more');
     assert.ok(!good.events.includes('BOOM'));
@@ -197,7 +197,7 @@ test('Blink Ninja: winnable for a long time, harder as it goes, and slips end it
     assert.ok(round.over && now < 90000, `flapping eyes lose (${now})`);
 });
 
-test('Blink Ninja: natural blinks are fair', () => {
+test('Blink Slice: natural blinks are fair', () => {
     const round = createNinjaRound({ seed: 2 }); let now = 0;
     round.update(0); assert.equal(round.blink(100).kind, 'AIR', 'nothing up: free');
     const until = (want, limit = 200000) => { for (const end = now + limit; now < end; now += 16) { round.update(now); if (round.signal(now) === want) return true; if (round.signal(now) === 'GO' && want !== 'GO' && round.wave.items.filter(i => i.kind !== 'BOMB').every(i => isUp(i, round.time(now)))) round.blink(now); } };
@@ -213,7 +213,7 @@ test('Blink Ninja: natural blinks are fair', () => {
     assert.equal(round.number, after + 1);
 });
 
-test('Blink Ninja: more in one blink is worth more, a late camera still counts', () => {
+test('Blink Slice: more in one blink is worth more, a late camera still counts', () => {
     const round = createNinjaRound({ seed: 4 }); let now = 0, best = 0;
     for (; now < 120000 && !round.over; now += 16) { round.update(now); const fruit = round.wave.items.filter(i => i.kind !== 'BOMB' && round.live(i)); if (round.signal(now) === 'GO' && fruit.every(i => isUp(i, round.time(now) - 0.25))) { const cut = round.blink(now), gold = fruit.filter(i => i.kind === 'GOLD').length; if (cut?.kind === 'SLICE') { best = Math.max(best, cut.count); assert.equal(cut.points, cut.count - gold + gold * GOLD_FRUIT + cut.count - 1); } } }
     assert.ok(best >= 3); assert.equal(round.best, best);

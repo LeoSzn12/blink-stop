@@ -386,7 +386,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
             await page.locator('#party-end-btn').click();
         });
 
-        // ---------- Sharpeye and Blink Ninja ----------
+        // ---------- Sharpeye and Blink Slice ----------
         // Plays from the tracked face alone: the head turns toward a target and the eyes blink.
         async function openMore(mode, skin) {
             await page.goto(`${server.url}#debug`);
@@ -422,7 +422,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
             assert.match(await page.locator('#dare-friend-btn').innerText(), /Race a friend/);
             notes.push(`Sharpeye: ${await page.locator('#final-score-val').innerText()} points`);
         });
-        await step('blink-ninja', async () => {
+        await step('blink-slice', async () => {
             await openMore('NINJA', 'CLASSIC');
             let best = 0; const seen = new Set();
             for (const end = Date.now() + 60000; Date.now() < end && best < 14;) {
@@ -438,7 +438,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
             await sleep(900);
             await shot('ninja-3-result');
             assert.match(await page.locator('#final-score-sub').innerText(), /fruit sliced/);
-            notes.push(`Blink Ninja: ${await page.locator('#final-score-val').innerText()} points`);
+            notes.push(`Blink Slice: ${await page.locator('#final-score-val').innerText()} points`);
         });
 
         // ---------- Blink Rush, races and the New Year countdown ----------

@@ -1,4 +1,4 @@
-// Runs Sharpeye and Blink Ninja for main.js: starts a round, turns tracked pictures into aim and
+// Runs Sharpeye and Blink Slice for main.js: starts a round, turns tracked pictures into aim and
 // blinks, plays the sounds and draws. main.js keeps the camera, the menus and the results.
 import { createHeadAim, createMovingBlink, measurePose } from './aim.mjs';
 import { createSharpRound, drawSharp, sharpField } from './sharpeye.mjs';
@@ -40,7 +40,7 @@ export function createArcade({ audio, soundOn = () => true, haptics, callout, on
         // The face went and came back: the aim starts over from how the player sits now.
         faceLost() { blink.reset(); },
         faceBack() { blink.reset(); aim.reset(); },
-        // Blink Ninja: one blink. Sharpeye reads its own blinks, because a turning head changes
+        // Blink Slice: one blink. Sharpeye reads its own blinks, because a turning head changes
         // how open the eyes look (see aim.mjs).
         blink(now) {
             const result = round?.blink?.(now);

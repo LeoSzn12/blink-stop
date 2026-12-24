@@ -1,4 +1,4 @@
-// Blink Ninja: fruit flies up and one blink slices everything above the line. Green line: blink.
+// Blink Slice: fruit flies up and one blink slices everything above the line. Green line: blink.
 // Red line: a bomb is up, so keep your eyes open. Blinks with nothing in the air are free.
 // Pure game logic plus canvas drawing (no DOM, no camera), so it can be tested on its own.
 // Places are fractions: x of the play field's width, y of the screen's height, 0 at the top.

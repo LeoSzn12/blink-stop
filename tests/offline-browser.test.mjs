@@ -24,7 +24,7 @@ test('offline reload loads versioned scripts, styles, policies, and the inferenc
         assert.equal(saved.filter(name => name.endsWith('.wasm')).length, 1, saved.join(', '));
         await context.setOffline(true);
         await page.reload();
-        assert.equal(await page.locator('.mode-btn').count(), 17); // Sharpeye and Blink Ninja make 17
+        assert.equal(await page.locator('.mode-btn').count(), 17); // Sharpeye and Blink Slice make 17
         // The daily card text is filled in by daily.mjs, so it proves that module loaded offline.
         assert.match(await page.locator('#daily-card').innerText(), /#\d+/);
         assert.equal(await page.locator('.mode-selection').evaluate(el => getComputedStyle(el).display), 'flex');
