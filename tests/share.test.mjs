@@ -18,10 +18,10 @@ test('Precision sharing identifies error, elapsed time and target instead of cal
     assert.deepEqual(parseChallenge(challengeCode(r)), { mode: 'PRECISION', score: .085, target: 10 });
 });
 test('challenge comparison handles lower Precision error, higher survival, ties and target mismatch', () => {
-    assert.match(challengeOutcome({ mode: 'PRECISION', score: .1, target: 5 }, { mode: 'PRECISION', score: .2, target: 5 }), /BEATEN/);
+    assert.match(challengeOutcome({ mode: 'PRECISION', score: .1, target: 5 }, { mode: 'PRECISION', score: .2, target: 5 }), /beaten/);
     assert.equal(challengeOutcome({ mode: 'PRECISION', score: .1, target: 10 }, { mode: 'PRECISION', score: .2, target: 5 }), '');
-    assert.match(challengeOutcome({ mode: 'CLASSIC', score: 4 }, { mode: 'CLASSIC', score: 5 }), /FRIEND TAKES/);
-    assert.match(challengeOutcome({ mode: 'SURPRISE', score: 30 }, { mode: 'SURPRISE', score: 30 }), /TIE/);
+    assert.match(challengeOutcome({ mode: 'CLASSIC', score: 4 }, { mode: 'CLASSIC', score: 5 }), /friend takes/);
+    assert.match(challengeOutcome({ mode: 'SURPRISE', score: 30 }, { mode: 'SURPRISE', score: 30 }), /a tie/);
 });
 test('codes reject invalid targets, over-limit scores, ambiguous and oversized input', () => {
     for (const input of ['BS1-P-0-1', 'BS1-C-10-100', 'BS1-E-0-30001', 'BS1-S-0-99999999', 'BS1-C-0-86400001', 'BS1-C-0-1 BS1-P-5-2', '<script>alert(1)</script>', 'x'.repeat(1001)]) {

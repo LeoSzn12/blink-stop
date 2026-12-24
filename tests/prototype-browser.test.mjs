@@ -71,7 +71,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         assert.equal(await page.evaluate(() => document.body.classList.contains('skin-christmas')), true);
         assert.equal(await page.locator('#skin-pick-screen [data-skin="CHRISTMAS"]').getAttribute('aria-checked'), 'true');
         assert.match(await page.evaluate(() => localStorage.getItem('blink_skin')), /^CHRISTMAS@\d{4}-\d{2}$/);
-        assert.equal(await page.locator('#skin-pick-mode').innerText(), 'SURPRISE');
+        assert.equal(await page.locator('#skin-pick-mode').innerText(), 'Surprise');
         if (process.env.PROTOTYPE_SCREENSHOTS) await page.screenshot({ path: `${process.env.PROTOTYPE_SCREENSHOTS}/pick-your-look.png` });
         await page.locator('#skin-pick-play').click();
         console.log('Prototype: opt-in/start clicked');
@@ -179,7 +179,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         await page.evaluate(() => { window.testTimeOffset += 10000; window.testBlink = true; });
         await page.locator('#game-over-screen').waitFor({ state: 'visible' });
         assert.match(await page.locator('#challenge-caption').inputValue(), /Precision: .*s off.*Target 10s/);
-        assert.match(await page.locator('#challenge-outcome').innerText(), /CHALLENGE BEATEN/);
+        assert.match(await page.locator('#challenge-outcome').innerText(), /Challenge beaten/);
         await page.evaluate(() => { window.testBlink = false; });
         await page.locator('#friend-turn-btn').click();
         await page.locator('#game-hud').waitFor({ state: 'visible' });

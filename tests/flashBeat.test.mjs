@@ -130,11 +130,11 @@ test('Flash and Blink Beat results share, and challenge codes round-trip', async
     assert.equal(formatScore('FLASH', 287), '287 ms');
     assert.match(sharePayload(flash).text, /BS1-F-0-287000/);
     assert.deepEqual(parseChallenge('BS1-F-0-287000'), { mode: 'FLASH', score: 287, target: 0 });
-    assert.match(challengeOutcome({ mode: 'FLASH', score: 250 }, { mode: 'FLASH', score: 287 }), /BEATEN/);
+    assert.match(challengeOutcome({ mode: 'FLASH', score: 250 }, { mode: 'FLASH', score: 287 }), /beaten/);
     assert.match(inviteLine(flash), /287 ms after the flash/);
     assert.equal(challengeHeadline({ mode: 'FLASH', score: 287 }).title, 'Blink faster than 287 ms');
     const beat = { mode: 'BEAT', score: 4 };
     assert.equal(formatScore('BEAT', 1), '1 note');
     assert.deepEqual(parseChallenge(sharePayload(beat).text), { mode: 'BEAT', score: 4, target: 0 });
-    assert.match(challengeOutcome({ mode: 'BEAT', score: 5 }, { mode: 'BEAT', score: 4 }), /BEATEN/);
+    assert.match(challengeOutcome({ mode: 'BEAT', score: 5 }, { mode: 'BEAT', score: 4 }), /beaten/);
 });

@@ -1,18 +1,19 @@
 import { pumpDollars, pumpMiss, formatDollars } from './pump.mjs';
+import { ROUND_FONT, EMOJI_FONT } from './look.mjs';
 // Holiday and party skins. Everything here draws on canvases the game already owns:
 // the on-screen camera canvas (display only, never sent to blink detection) and the
 // selfie the player chooses to share. No images are fetched and nothing is uploaded.
 
 export const SKINS = {
-    CLASSIC: { id: 'CLASSIC', name: 'Classic', icon: '👁️', greeting: 'BLINK STOP', menuLine: '',
-        colors: { primary: '#30f2d5', secondary: '#ff3df5', text: '#ffffff', muted: '#bfc7d5', bgTop: '#081520', bgBottom: '#230d35' } },
-    THANKSGIVING: { id: 'THANKSGIVING', name: 'Thanksgiving', icon: '🦃', greeting: 'HAPPY THANKSGIVING', menuLine: 'Pilgrim hat on. Happy Thanksgiving!',
+    CLASSIC: { id: 'CLASSIC', name: 'Classic', icon: '👁️', greeting: 'Blink Stop', menuLine: '',
+        colors: { primary: '#ffd84a', secondary: '#ff9a5c', text: '#ffffff', muted: '#ddd0f2', bgTop: '#2b1155', bgBottom: '#5a2a8f' } },
+    THANKSGIVING: { id: 'THANKSGIVING', name: 'Thanksgiving', icon: '🦃', greeting: 'Happy Thanksgiving', menuLine: 'Pilgrim hat on. Happy Thanksgiving!',
         colors: { primary: '#ffb347', secondary: '#ff6b35', text: '#fff6e6', muted: '#f3d9b8', bgTop: '#3b1a08', bgBottom: '#8a3410' } },
-    CHRISTMAS: { id: 'CHRISTMAS', name: 'Christmas', icon: '🎄', greeting: 'MERRY CHRISTMAS', menuLine: 'Santa hat on. Merry Christmas!',
+    CHRISTMAS: { id: 'CHRISTMAS', name: 'Christmas', icon: '🎄', greeting: 'Merry Christmas', menuLine: 'Santa hat on. Merry Christmas!',
         colors: { primary: '#ff4d5e', secondary: '#3ddc84', text: '#ffffff', muted: '#d7f5e3', bgTop: '#0b2a1a', bgBottom: '#5c0a14' } },
-    NEWYEAR: { id: 'NEWYEAR', name: 'New Year', icon: '🎆', greeting: 'HAPPY NEW YEAR', menuLine: 'Top hat on. Don\'t blink into the new year!',
+    NEWYEAR: { id: 'NEWYEAR', name: 'New Year', icon: '🎆', greeting: 'Happy New Year', menuLine: 'Top hat on. Don\'t blink into the new year!',
         colors: { primary: '#ffd76a', secondary: '#7ab8ff', text: '#ffffff', muted: '#d5def5', bgTop: '#070b24', bgBottom: '#2a1a55' } },
-    PARTY: { id: 'PARTY', name: 'Party', icon: '🎉', greeting: "DON'T BLINK!", menuLine: 'Party hats on. Let\'s go!',
+    PARTY: { id: 'PARTY', name: 'Party', icon: '🎉', greeting: "Don't blink!", menuLine: 'Party hats on. Let\'s go!',
         colors: { primary: '#ffd23f', secondary: '#ff5fd2', text: '#ffffff', muted: '#e6dcff', bgTop: '#1a0b3d', bgBottom: '#0b3d5c' } },
 };
 export const SKIN_ORDER = ['CLASSIC', 'THANKSGIVING', 'CHRISTMAS', 'NEWYEAR', 'PARTY'];
@@ -223,33 +224,33 @@ export function selfieCaption({ reason, mode, elapsed, target, score }) {
     const time = Number.isFinite(elapsed) ? `${Math.max(0, elapsed).toFixed(2)}s` : '';
     if (mode === 'FLASH') {
         const ms = Number.isFinite(score) ? Math.round(score) : 0;
-        return { headline: `${ms} MS!`, detail: 'Fastest blink after the flash. Your turn?' };
+        return { headline: `${ms} ms!`, detail: 'Fastest blink after the flash. Your turn?' };
     }
     if (mode === 'BEAT') {
         const n = Number.isFinite(score) ? score : 0;
-        return { headline: `${n} NOTE${n === 1 ? '' : 'S'} HIT!`, detail: 'Hit the beat just by blinking. Your turn?' };
+        return { headline: `${n} note${n === 1 ? '' : 's'} hit!`, detail: 'Hit the beat just by blinking. Your turn?' };
     }
     if (mode === 'RUSH') {
         const n = Number.isFinite(score) ? score : 0;
-        return { headline: `${n} WON IN BLINK RUSH!`, detail: 'Tiny games, all played by blinking. Your turn?' };
+        return { headline: `${n} won in Blink Rush!`, detail: 'Tiny games, all played by blinking. Your turn?' };
     }
     if (mode === 'MIDNIGHT' && reason !== 'DISQUALIFIED') {
-        if (reason === 'WIN_MIDNIGHT') return { headline: `HELLO ${newYear()}!`, detail: 'Stared into the New Year without blinking' };
-        return { headline: 'BLINKED AND MISSED IT!', detail: `Held out ${time} of the last 10 seconds` };
+        if (reason === 'WIN_MIDNIGHT') return { headline: `Hello ${newYear()}!`, detail: 'Stared into the New Year without blinking' };
+        return { headline: 'Blinked and missed it!', detail: `Held out ${time} of the last 10 seconds` };
     }
     if (mode === 'BALLOON') {
         const n = Number.isFinite(score) ? score : 0;
-        return { headline: `${n} BALLOON${n === 1 ? '' : 'S'} POPPED!`, detail: 'Popped just by blinking. Your turn?' };
+        return { headline: `${n} balloon${n === 1 ? '' : 's'} popped!`, detail: 'Popped just by blinking. Your turn?' };
     }
     if (mode === 'PUMP' && reason !== 'DISQUALIFIED') {
         const miss = Number.isFinite(score) ? score : pumpMiss(elapsed);
-        return miss === 0 ? { headline: 'EXACTLY $10.00!', detail: 'Stopped the pump just by blinking. Your turn?' }
-            : { headline: `${formatDollars(pumpDollars(elapsed))} AT THE PUMP`, detail: `${formatDollars(miss)} off $10.00. Your turn?` };
+        return miss === 0 ? { headline: 'Exactly $10.00!', detail: 'Stopped the pump just by blinking. Your turn?' }
+            : { headline: `${formatDollars(pumpDollars(elapsed))} at the pump`, detail: `${formatDollars(miss)} off $10.00. Your turn?` };
     }
-    if (reason === 'DISQUALIFIED') return { headline: 'FACE LOST!', detail: 'Stay in frame next time' };
-    if (reason === 'WIN_ENDURANCE' || reason === 'WIN_SURPRISE') return { headline: 'EYES OF STEEL', detail: 'Survived all 30 seconds without blinking' };
-    if (mode === 'PRECISION' && Number.isFinite(target)) return { headline: 'CAUGHT BLINKING!', detail: `Blinked at ${time} · target ${target}s` };
-    return { headline: 'CAUGHT BLINKING!', detail: `Lasted ${time} without blinking` };
+    if (reason === 'DISQUALIFIED') return { headline: 'Face lost!', detail: 'Stay in frame next time' };
+    if (reason === 'WIN_ENDURANCE' || reason === 'WIN_SURPRISE') return { headline: 'Eyes of steel', detail: 'Survived all 30 seconds without blinking' };
+    if (mode === 'PRECISION' && Number.isFinite(target)) return { headline: 'Caught blinking!', detail: `Blinked at ${time} · target ${target}s` };
+    return { headline: 'Caught blinking!', detail: `Lasted ${time} without blinking` };
 }
 
 // Builds the 4:5 photo players share: their mirrored camera frame (as they saw it,
@@ -258,7 +259,7 @@ export function selfieCaption({ reason, mode, elapsed, target, score }) {
 // The logo is the app icon the game already ships (same site, already in the offline cache),
 // so drawing it fetches nothing new and keeps the canvas exportable.
 export const BRAND_LOGO_SRC = 'icons/icon-192.png';
-export const BRAND_NAME = 'BLINK STOP';
+export const BRAND_NAME = 'Blink Stop';
 
 export function logoReady(logo) {
     return !!logo && logo.complete !== false && logo.naturalWidth > 0;
@@ -268,7 +269,7 @@ export function logoReady(logo) {
 export function tableChallenge(skinId) {
     if (skinId !== 'THANKSGIVING') return null;
     return {
-        banner: '🦃 THANKSGIVING TABLE CHALLENGE 🦃',
+        banner: '🦃 Thanksgiving table challenge 🦃',
         footer: 'Who blinks first at your table? playblinkstop.com',
         tags: '#BlinkStop #ThanksgivingChallenge',
     };
@@ -279,7 +280,7 @@ export function brandBanner(skinId) {
     const skin = SKINS[skinId] || SKINS.CLASSIC;
     const challenge = tableChallenge(skin.id);
     if (challenge) return challenge.banner;
-    if (skin.greeting === BRAND_NAME) return `${skin.icon} DON'T BLINK CHALLENGE ${skin.icon}`;
+    if (skin.greeting === BRAND_NAME) return `${skin.icon} Don't Blink challenge ${skin.icon}`;
     return `${skin.icon} ${skin.greeting} ${skin.icon}`;
 }
 
@@ -300,7 +301,7 @@ export function mediaShareText(skinId, line, url) {
 // Logo + name, centred on (x, y). Without a loaded logo only the name is drawn.
 export function drawBrandLockup(ctx, logo, { x, y, size, color }) {
     ctx.save();
-    ctx.font = `900 ${Math.round(size * 0.7)}px system-ui, sans-serif`;
+    ctx.font = `900 ${Math.round(size * 0.74)}px ${ROUND_FONT}`;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const textWidth = Number(ctx.measureText?.(BRAND_NAME)?.width) || size * 3.6;
     const hasLogo = logoReady(logo), gap = Math.round(size * 0.26);
@@ -331,7 +332,7 @@ export function composeSelfie(source, skinId, caption, doc = globalThis.document
     const px = 70, py = 190, pw = 940, ph = 860;
     const sw = source?.width, sh = source?.height;
     ctx.save();
-    roundRect(ctx, px, py, pw, ph, 36); ctx.clip();
+    roundRect(ctx, px, py, pw, ph, 64); ctx.clip();
     ctx.fillStyle = '#000'; ctx.fillRect(px, py, pw, ph);
     if (sw > 0 && sh > 0) {
         const scale = Math.max(pw / sw, ph / sh);
@@ -341,20 +342,20 @@ export function composeSelfie(source, skinId, caption, doc = globalThis.document
         ctx.drawImage(source, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, pw, ph);
     }
     ctx.restore();
-    ctx.lineWidth = 10; ctx.strokeStyle = c.primary;
-    roundRect(ctx, px, py, pw, ph, 36); ctx.stroke();
+    ctx.lineWidth = 12; ctx.strokeStyle = '#ffffff';
+    roundRect(ctx, px, py, pw, ph, 64); ctx.stroke();
 
     // Decorations around the frame only, never over faces.
     drawAmbient(ctx, skinId, W, H, 4200, (x, y) => y < py - 10 || y > py + ph + 10 || x < px - 10 || x > px + pw + 10);
 
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const text = (value, y, size, color) => {
-        ctx.fillStyle = color; ctx.font = `bold ${size}px system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"`;
+        ctx.fillStyle = color; ctx.font = `800 ${size}px ${EMOJI_FONT}`;
         ctx.fillText(value, W / 2, y, W - 120);
     };
     drawBrandLockup(ctx, logo, { x: W / 2, y: 70, size: 76, color: c.text });
     text(brandBanner(skinId), 152, 40, c.primary);
-    text(caption?.headline || 'CAUGHT BLINKING!', 1125, 76, c.text);
+    text(caption?.headline || 'Caught blinking!', 1125, 76, c.text);
     text(caption?.detail || '', 1200, 40, c.muted);
     text(brandFooter(skinId), 1278, 32, c.secondary);
     return out.toDataURL('image/jpeg', 0.88);

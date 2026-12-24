@@ -1,5 +1,6 @@
 // Blink reel: one shareable collage of everyone's caught-blinking photos from a party.
 import { SKINS } from './skins.mjs';
+import { EMOJI_FONT } from './look.mjs';
 
 export const REEL_LIMIT = 9;
 export const REEL_SIZE = { width: 1080, height: 1500 };
@@ -34,9 +35,9 @@ export function drawReel(photos, skinId, { champion = null, doc = globalThis.doc
     gradient.addColorStop(0, c.bgTop); gradient.addColorStop(1, c.bgBottom);
     ctx.fillStyle = gradient; ctx.fillRect(0, 0, out.width, out.height);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const font = size => `bold ${size}px system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"`;
+    const font = size => `800 ${size}px ${EMOJI_FONT}`;
     ctx.fillStyle = c.primary; ctx.font = font(62);
-    ctx.fillText(`${skin.icon} BLINK REEL ${skin.icon}`, out.width / 2, 70, out.width - 80);
+    ctx.fillText(`${skin.icon} Blink reel ${skin.icon}`, out.width / 2, 70, out.width - 80);
     ctx.fillStyle = c.text; ctx.font = font(34);
     ctx.fillText(champion ? `Champion: ${champion}` : 'Caught blinking, every one of us', out.width / 2, 125, out.width - 80);
     const list = photos.slice(0, REEL_LIMIT);

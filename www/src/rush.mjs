@@ -2,17 +2,18 @@
 // keeper, sink the free throw, catch the toast, hold a stare. Three lives, and it speeds up.
 // Pure game logic plus canvas drawing (no DOM, no camera), so it can be tested on its own.
 import { seededRandom } from './daily.mjs';
+import { INK, READY, GOOD, BAD, SUN, CORAL, SMOKE_DEEP, bigText, smallText, tab, paintBalloon, roundedBox, shade, disc, block, line, shine, drawBuddy, stripBox, glassPath, glassStrip, glassRim } from './look.mjs';
 
 export const RUSH_LIVES = 3;
 export const RUSH_GAMES = {
-    POP: { icon: '🎈', prompt: 'POP IT!', hint: 'Blink in the zone' },
-    KICK: { icon: '⚽', prompt: 'SCORE!', hint: 'Blink when the corner is open' },
-    HOOP: { icon: '🏀', prompt: 'SINK IT!', hint: 'Blink when the bar is green' },
-    PUTT: { icon: '⛳', prompt: 'PUTT IT!', hint: 'Blink when you point at the hole' },
-    TOAST: { icon: '🍞', prompt: 'GOLDEN!', hint: 'Blink before it burns' },
-    GREEN: { icon: '🚦', prompt: 'WAIT FOR GREEN!', hint: 'Then blink fast' },
-    TWICE: { icon: '👀', prompt: 'BLINK TWICE!', hint: 'Quick quick' },
-    STARE: { icon: '👁️', prompt: "DON'T BLINK!", hint: 'Hold it...' },
+    POP: { icon: '🎈', prompt: 'Pop it!', hint: 'Blink in the zone' },
+    KICK: { icon: '⚽', prompt: 'Score!', hint: 'Blink when the corner is open' },
+    HOOP: { icon: '🏀', prompt: 'Sink it!', hint: 'Blink when the bar is green' },
+    PUTT: { icon: '⛳', prompt: 'Putt it!', hint: 'Blink when you point at the hole' },
+    TOAST: { icon: '🍞', prompt: 'Golden toast!', hint: 'Blink before it burns' },
+    GREEN: { icon: '🚦', prompt: 'Wait for green!', hint: 'Then blink fast' },
+    TWICE: { icon: '👀', prompt: 'Blink twice!', hint: 'Quick quick' },
+    STARE: { icon: '👁️', prompt: "Don't blink!", hint: 'Hold it…' },
 };
 const KINDS = Object.keys(RUSH_GAMES);
 export const GAMES_PER_LEVEL = 5;
@@ -88,8 +89,8 @@ export function makeGame(kind, a, b, level, speed) {
         g.ms = (g.greenAt + g.window) * 1000;
     } else if (kind === 'TWICE') {
         g.count = level < 2 ? 2 : level < 5 ? 3 : 4;
-        g.prompt = `BLINK ${g.count} TIMES!`;
-        if (g.count === 2) g.prompt = 'BLINK TWICE!';
+        g.prompt = `Blink ${g.count} times!`;
+        if (g.count === 2) g.prompt = 'Blink twice!';
         g.at = () => 0; g.good = () => true;
         g.ms = (g.count * 850 + 900) / Math.sqrt(speed);
     } else {
@@ -175,184 +176,142 @@ export function loseLine(game, why) {
 }
 
 // ---------- Drawing ----------
-const OK = '#39ff14', BAD = '#ff4d5e';
-function panel(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
-}
-const disc = (ctx, x, y, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+const GRASS = '#27b36b', GRASS_DEEP = '#1c9a58';
 
-// The play box sits in the lower part of the screen, so your face stays in view above it.
-export function rushBox(width, height) {
-    const top = height * 0.45, bottom = height * 0.89;
-    const h = bottom - top, w = Math.min(width * 0.92, h * 1.25);
-    return { x: (width - w) / 2, y: top, w, h };
-}
+// The play box sits under your chin (beside you on a computer): your face stays in view.
+export const rushBox = (width, height) => stripBox(width, height);
 
+// Drawn in units of the box's height: x runs 0..u (about 1.7 on a phone), y runs 0..1.
 const DRAW = {
     POP(ctx, g, t, u, { hit }) {
-        const y = g.at(t), ready = g.good(t);
-        ctx.fillStyle = ready ? 'rgba(57, 255, 20, .22)' : 'rgba(255, 255, 255, .1)';
-        ctx.fillRect(0, g.zone.top, u, g.zone.bottom - g.zone.top);
-        ctx.strokeStyle = ready ? OK : 'rgba(255, 255, 255, .7)'; ctx.lineWidth = 0.008;
-        for (const line of [g.zone.top, g.zone.bottom]) { ctx.beginPath(); ctx.moveTo(0, line); ctx.lineTo(u, line); ctx.stroke(); }
-        const x = g.x * u;
-        if (hit) {
-            for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; disc(ctx, x + Math.cos(a) * 0.17, y + Math.sin(a) * 0.17, 0.02, '#ff4fa3'); }
-            return;
-        }
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.006; ctx.beginPath(); ctx.moveTo(x, y + 0.13); ctx.quadraticCurveTo(x - 0.04, y + 0.2, x, y + 0.27); ctx.stroke();
-        ctx.fillStyle = '#ff4fa3'; ctx.beginPath(); ctx.ellipse(x, y, 0.105, 0.13, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, .5)'; ctx.beginPath(); ctx.ellipse(x - 0.035, y - 0.05, 0.02, 0.035, -0.4, 0, Math.PI * 2); ctx.fill();
+        const y = g.at(t), ready = g.good(t), x = g.x * u, h = g.zone.bottom - g.zone.top;
+        block(ctx, 0.05, g.zone.top, u - 0.1, h, 0.09, ready ? 'rgba(93, 242, 168, .28)' : 'rgba(255, 255, 255, .13)');
+        roundedBox(ctx, 0.05, g.zone.top, u - 0.1, h, 0.09); ctx.strokeStyle = ready ? READY : 'rgba(255, 255, 255, .75)'; ctx.lineWidth = 0.014; ctx.stroke();
+        if (hit) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; disc(ctx, x + Math.cos(a) * 0.2, y + Math.sin(a) * 0.2, 0.024, [CORAL, SUN, '#fff'][i % 3]); } return; }
+        ctx.save(); ctx.translate(x, y); paintBalloon(ctx, 0.12, CORAL); ctx.restore();
+        if (ready) { ctx.strokeStyle = READY; ctx.lineWidth = 0.018; ctx.beginPath(); ctx.arc(x, y, 0.185, 0, Math.PI * 2); ctx.stroke(); }
     },
     KICK(ctx, g, t, u, { done, hit, after }) {
-        const mid = u / 2, half = Math.min(u * 0.42, 0.52), top = 0.12, line = 0.52;
-        ctx.fillStyle = 'rgba(46, 160, 67, .55)'; ctx.fillRect(0, line, u, 1 - line);
-        ctx.strokeStyle = 'rgba(255, 255, 255, .25)'; ctx.lineWidth = 0.004;
-        for (let i = 1; i < 10; i++) { const x = mid - half + (i / 10) * half * 2; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, line); ctx.stroke(); }
-        for (let i = 1; i < 5; i++) { const y = top + i / 5 * (line - top); ctx.beginPath(); ctx.moveTo(mid - half, y); ctx.lineTo(mid + half, y); ctx.stroke(); }
+        const mid = u / 2, half = Math.min(u * 0.43, 0.76), top = 0.1, ground = 0.6;
+        ctx.fillStyle = GRASS; ctx.fillRect(0, ground, u, 1 - ground);
+        ctx.fillStyle = GRASS_DEEP; for (let i = 0; i < 4; i++) ctx.fillRect(u * i / 4, ground, u / 8, 1 - ground);
         const target = mid + g.side * half * 0.62, open = g.good(t);
-        ctx.fillStyle = open ? 'rgba(57, 255, 20, .35)' : 'rgba(255, 77, 94, .25)';
-        ctx.fillRect(target - half * 0.33, top, half * 0.66, line - top);
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.02; ctx.strokeRect(mid - half, top, half * 2, line - top);
-        const keeper = done && !hit ? target : mid + g.at(t) * half * 0.62;
-        disc(ctx, keeper, top + 0.12, 0.05, '#ffd9b0');
-        ctx.fillStyle = '#ffd23f'; ctx.fillRect(keeper - 0.06, top + 0.17, 0.12, 0.16);
-        ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 0.035; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(keeper - 0.05, top + 0.2); ctx.lineTo(keeper - 0.14, top + 0.1); ctx.moveTo(keeper + 0.05, top + 0.2); ctx.lineTo(keeper + 0.14, top + 0.1); ctx.stroke();
-        const p = done ? Math.min(1, after / 0.22) : 0;
-        const bx = mid + (target - mid) * p, by = 0.85 + (0.3 - 0.85) * p, br = 0.06 - 0.02 * p;
-        disc(ctx, bx, by, br, '#fff'); disc(ctx, bx, by, br * 0.4, '#1b1b1b');
+        block(ctx, target - half * 0.34, top, half * 0.68, ground - top, 0.04, open ? 'rgba(93, 242, 168, .55)' : 'rgba(255, 107, 120, .35)');
+        ctx.strokeStyle = 'rgba(255, 255, 255, .3)'; ctx.lineWidth = 0.006;
+        for (let i = 1; i < 12; i++) { const x = mid - half + (i / 12) * half * 2; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, ground); ctx.stroke(); }
+        for (let i = 1; i < 5; i++) { const y = top + i / 5 * (ground - top); ctx.beginPath(); ctx.moveTo(mid - half, y); ctx.lineTo(mid + half, y); ctx.stroke(); }
+        line(ctx, '#fff', 0.03, [mid - half, ground], [mid - half, top], [mid + half, top], [mid + half, ground]);
+        // Buddy keeps goal, in big gloves.
+        const at = done && !hit ? target : mid + g.at(t) * half * 0.62, lift = done && !hit ? -0.03 : 0;
+        for (const side of [-1, 1]) { line(ctx, '#d9632b', 0.045, [at + side * 0.12, 0.42 + lift], [at + side * 0.23, 0.3 + lift]); disc(ctx, at + side * 0.24, 0.28 + lift, 0.05, '#fff'); }
+        drawBuddy(ctx, at, 0.44 + lift, 0.3, { look: g.side });
+        const p = done ? Math.min(1, after / 0.22) : 0, bx = mid + (target - mid) * p, by = 0.86 + (0.32 - 0.86) * p, br = 0.085 - 0.025 * p;
+        disc(ctx, bx, by, br, '#fff'); disc(ctx, bx, by, br * 0.36, INK);
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2 + p * 6; disc(ctx, bx + Math.cos(a) * br * 0.78, by + Math.sin(a) * br * 0.78, br * 0.17, INK); }
     },
     HOOP(ctx, g, t, u, { done, hit, after }) {
-        const x = u * 0.36;
-        ctx.fillStyle = 'rgba(255, 255, 255, .9)'; ctx.fillRect(x - 0.17, 0.07, 0.34, 0.24);
-        ctx.strokeStyle = BAD; ctx.lineWidth = 0.012; ctx.strokeRect(x - 0.06, 0.16, 0.12, 0.09);
-        ctx.strokeStyle = '#ff7a2f'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.ellipse(x, 0.33, 0.1, 0.025, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, .8)'; ctx.lineWidth = 0.006;
-        for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 0.045, 0.35); ctx.lineTo(x + i * 0.028, 0.47); ctx.stroke(); }
-        // Ball: up in an arc, then through the net or off the rim.
-        let bx = x, by = 0.84;
-        if (done) {
-            const p = Math.min(1, after / 0.5);
-            const end = hit ? 0.42 : 0.3, off = hit ? 0 : 0.2 * p;
-            by = 0.84 + (end - 0.84) * p - Math.sin(p * Math.PI) * 0.22; bx = x + off;
-        }
-        disc(ctx, bx, by, 0.065, '#ff8a3d');
-        ctx.strokeStyle = '#7a3208'; ctx.lineWidth = 0.007; ctx.beginPath(); ctx.moveTo(bx - 0.065, by); ctx.lineTo(bx + 0.065, by); ctx.moveTo(bx, by - 0.065); ctx.lineTo(bx, by + 0.065); ctx.stroke();
-        const mx = u * 0.78, h = 0.8, y0 = 0.1, yOf = v => y0 + h * (1 - v);
-        ctx.fillStyle = 'rgba(0, 0, 0, .6)'; ctx.fillRect(mx - 0.06, y0, 0.12, h);
-        ctx.fillStyle = OK; ctx.fillRect(mx - 0.06, yOf(g.center + g.half), 0.12, h * g.half * 2);
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.01; ctx.strokeRect(mx - 0.06, y0, 0.12, h);
-        ctx.fillStyle = '#fff'; ctx.fillRect(mx - 0.1, yOf(g.at(t)) - 0.014, 0.2, 0.028);
+        const x = u * 0.3;
+        block(ctx, x - 0.24, 0.07, 0.48, 0.33, 0.05, '#fff');
+        roundedBox(ctx, x - 0.09, 0.17, 0.18, 0.14, 0.02); ctx.strokeStyle = CORAL; ctx.lineWidth = 0.018; ctx.stroke();
+        let bx = x, by = 0.82; // up in an arc, then through the net or off the rim
+        if (done) { const p = Math.min(1, after / 0.5); by = 0.82 + ((hit ? 0.52 : 0.38) - 0.82) * p - Math.sin(p * Math.PI) * 0.3; bx = x + (hit ? 0 : 0.28 * p); }
+        const ball = () => { disc(ctx, bx, by, 0.095, '#ff8f4d'); shine(ctx, bx, by, 0.095); line(ctx, 'rgba(43, 17, 85, .6)', 0.01, [bx - 0.09, by], [bx + 0.09, by]); line(ctx, 'rgba(43, 17, 85, .6)', 0.01, [bx, by - 0.09], [bx, by + 0.09]); };
+        if (hit) ball();
+        ctx.strokeStyle = 'rgba(255, 255, 255, .85)'; ctx.lineWidth = 0.009;
+        for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 0.065, 0.42); ctx.lineTo(x + i * 0.04, 0.6); ctx.stroke(); }
+        ctx.strokeStyle = CORAL; ctx.lineWidth = 0.032; ctx.beginPath(); ctx.ellipse(x, 0.42, 0.14, 0.035, 0, 0, Math.PI * 2); ctx.stroke();
+        if (!hit) ball();
+        // The power bar lies flat, so there is room to read it.
+        const x0 = u * 0.56, w = u * 0.38, y0 = 0.44, xOf = v => x0 + w * v, ready = g.good(t);
+        block(ctx, x0, y0, w, 0.2, 0.1, 'rgba(255, 255, 255, .25)');
+        block(ctx, xOf(g.center - g.half), y0, w * g.half * 2, 0.2, 0.05, ready ? READY : GOOD);
+        block(ctx, xOf(g.at(t)) - 0.025, y0 - 0.08, 0.05, 0.36, 0.025, '#fff');
     },
     PUTT(ctx, g, t, u, { done, hit, after }) {
-        ctx.fillStyle = 'rgba(46, 160, 67, .6)'; ctx.fillRect(0, 0, u, 1);
-        const cx = u / 2, cy = 0.88, far = 0.66, dir = a => [cx + Math.sin(a) * far, cy - Math.cos(a) * far];
-        const [hx, hy] = dir(g.hole);
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.012; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx, hy - 0.2); ctx.stroke();
-        ctx.fillStyle = BAD; ctx.beginPath(); ctx.moveTo(hx, hy - 0.2); ctx.lineTo(hx + 0.13, hy - 0.16); ctx.lineTo(hx, hy - 0.11); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#0a1a0d'; ctx.beginPath(); ctx.ellipse(hx, hy, 0.07, 0.04, 0, 0, Math.PI * 2); ctx.fill();
-        const aim = g.at(t), ready = g.good(t), [ax, ay] = dir(aim);
+        ctx.fillStyle = GRASS; ctx.fillRect(0, 0, u, 1);
+        ctx.fillStyle = GRASS_DEEP; for (let i = 0; i < 4; i++) ctx.fillRect(u * i / 4, 0, u / 8, 1);
+        const cx = u / 2, cy = 0.9, far = 0.62, dir = a => [cx + Math.sin(a) * far, cy - Math.cos(a) * far];
+        const [hx, hy] = dir(g.hole), aim = g.at(t), ready = g.good(t), [ax, ay] = dir(aim);
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(hx, hy, 0.1, 0.05, 0, 0, Math.PI * 2); ctx.fill();
+        line(ctx, '#fff', 0.018, [hx, hy], [hx, hy - 0.26]);
+        ctx.fillStyle = CORAL; ctx.beginPath(); ctx.moveTo(hx, hy - 0.27); ctx.lineTo(hx + 0.19, hy - 0.2); ctx.lineTo(hx, hy - 0.13); ctx.closePath(); ctx.fill();
         if (!done) {
-            ctx.strokeStyle = ready ? OK : '#fff'; ctx.lineWidth = 0.016; ctx.setLineDash([0.05, 0.035]);
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ax, ay); ctx.stroke(); ctx.setLineDash([]);
-            disc(ctx, ax, ay, 0.022, ready ? OK : '#fff');
+            ctx.setLineDash([0.05, 0.05]); line(ctx, ready ? '#d6ffe9' : '#fff', ready ? 0.032 : 0.022, [cx, cy], [ax, ay]); ctx.setLineDash([]);
+            disc(ctx, ax, ay, ready ? 0.045 : 0.03, ready ? '#d6ffe9' : '#fff');
         }
         const p = done ? Math.min(1, after / 0.4) : 0, [ex, ey] = hit ? [hx, hy] : [ax, ay];
-        disc(ctx, cx + (ex - cx) * p, cy + (ey - cy) * p, hit && p === 1 ? 0.018 : 0.04, '#fff');
+        disc(ctx, cx + (ex - cx) * p, cy + (ey - cy) * p, hit && p === 1 ? 0.025 : 0.055, '#fff');
     },
     TOAST(ctx, g, t, u) {
-        const v = g.at(t), cx = u / 2, ready = g.good(t);
-        const color = v < 0.35 ? '#f6e3bd' : v < 0.66 ? '#efc98a' : v <= 1 ? '#d98f35' : '#2b1a12';
-        const pop = ready ? 0.03 : 0;
-        ctx.fillStyle = color; ctx.beginPath();
-        ctx.arc(cx - 0.11, 0.3 - pop, 0.11, Math.PI, 0); ctx.arc(cx + 0.11, 0.3 - pop, 0.11, Math.PI, 0);
-        ctx.lineTo(cx + 0.2, 0.62); ctx.lineTo(cx - 0.2, 0.62); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#8a5524'; ctx.lineWidth = 0.014; ctx.stroke();
-        ctx.fillStyle = '#b9c4d0'; panel(ctx, cx - 0.32, 0.5, 0.64, 0.34, 0.07); ctx.fill();
-        ctx.fillStyle = '#5b6774'; ctx.fillRect(cx - 0.24, 0.5, 0.48, 0.035);
-        const w = 0.5, x0 = cx - w / 2;
-        ctx.fillStyle = '#2a323b'; ctx.fillRect(x0, 0.7, w, 0.05);
-        ctx.fillStyle = OK; ctx.fillRect(x0 + w * 0.66 / 1.1, 0.7, w * 0.34 / 1.1, 0.05);
-        ctx.fillStyle = '#fff'; ctx.fillRect(x0 + w * Math.min(1, v / 1.1) - 0.01, 0.68, 0.02, 0.09);
+        const v = g.at(t), cx = u / 2, ready = g.good(t), pop = ready ? 0.05 : 0;
+        const color = v < 0.35 ? '#fbeccb' : v < 0.66 ? '#f3cf92' : v <= 1 ? '#e79a3c' : '#3a231c';
+        block(ctx, cx - 0.27, 0.09 - pop, 0.54, 0.5, 0.13, shade(color, -0.25));
+        block(ctx, cx - 0.235, 0.125 - pop, 0.47, 0.46, 0.1, color);
+        block(ctx, cx - 0.43, 0.4, 0.86, 0.48, 0.13, '#8fd0ff');
+        block(ctx, cx - 0.43, 0.4, 0.86, 0.2, 0.11, 'rgba(255, 255, 255, .45)');
+        block(ctx, cx - 0.32, 0.4, 0.64, 0.05, 0.02, INK);
+        const w = 0.68, x0 = cx - w / 2, y = 0.66;
+        block(ctx, x0, y, w, 0.1, 0.05, 'rgba(43, 17, 85, .55)');
+        block(ctx, x0 + w * 0.66 / 1.1, y, w * 0.34 / 1.1, 0.1, 0.03, ready ? READY : GOOD);
+        block(ctx, x0 + w * Math.min(1, v / 1.1) - 0.02, y - 0.04, 0.04, 0.18, 0.02, '#fff');
     },
     GREEN(ctx, g, t, u) {
-        const on = g.at(t) === 1, cx = u / 2;
-        ctx.fillStyle = '#14181f'; panel(ctx, cx - 0.19, 0.04, 0.38, 0.92, 0.09); ctx.fill();
-        disc(ctx, cx, 0.2, 0.125, on ? '#4a1016' : BAD);
-        disc(ctx, cx, 0.5, 0.125, '#4a3d10');
-        disc(ctx, cx, 0.8, 0.125, on ? OK : '#123d16');
+        const on = g.at(t) === 1, cx = u / 2, gap = Math.min(0.46, (u - 0.2) / 3);
+        block(ctx, cx - gap * 1.55, 0.14, gap * 3.1, 0.72, 0.3, INK);
+        [[on ? '#5a2140' : CORAL, !on], ['#5a4433', false], [on ? READY : '#1c4a4a', on]].forEach(([color, lit], i) => {
+            const x = cx + (i - 1) * gap;
+            if (lit) disc(ctx, x, 0.5, 0.235, on ? 'rgba(93, 242, 168, .35)' : 'rgba(255, 89, 100, .35)');
+            disc(ctx, x, 0.5, 0.19, color); shine(ctx, x, 0.5, 0.19);
+        });
     },
     TWICE(ctx, g, t, u, { blinks }) {
-        const gap = Math.min(0.3, u / g.count * 0.9);
+        const gap = Math.min(0.5, u / g.count * 0.92), r = gap * 0.42;
         for (let i = 0; i < g.count; i++) {
-            const x = u / 2 + (i - (g.count - 1) / 2) * gap, shut = i < blinks, r = gap * 0.38;
-            if (shut) { ctx.strokeStyle = OK; ctx.lineWidth = 0.026; ctx.beginPath(); ctx.arc(x, 0.44, r, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-            else {
-                ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, 0.5, r, r * 0.68, 0, 0, Math.PI * 2); ctx.fill();
-                disc(ctx, x, 0.5, r * 0.42, '#1b6cff'); disc(ctx, x, 0.5, r * 0.2, '#06121f');
-            }
+            const x = u / 2 + (i - (g.count - 1) / 2) * gap;
+            if (i < blinks) { disc(ctx, x, 0.5, r, READY); ctx.strokeStyle = INK; ctx.lineCap = 'round'; ctx.lineWidth = r * 0.16; ctx.beginPath(); ctx.arc(x, 0.42, r * 0.62, 0.18 * Math.PI, 0.82 * Math.PI); ctx.stroke(); }
+            else { disc(ctx, x, 0.5, r, '#fff'); disc(ctx, x, 0.5, r * 0.5, INK); disc(ctx, x + r * 0.16, 0.5 - r * 0.18, r * 0.15, '#fff'); }
         }
     },
     STARE(ctx, g, t, u, { done, hit }, still) {
-        const cx = u / 2, r = 0.3, shut = done && !hit;
-        if (shut) { ctx.strokeStyle = BAD; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.arc(cx, 0.36, r, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke(); return; }
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(cx, 0.5, r, r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
-        disc(ctx, cx, 0.5, 0.13, '#1b6cff'); disc(ctx, cx, 0.5, 0.06, '#06121f'); disc(ctx, cx - 0.04, 0.45, 0.025, '#fff');
-        // A fly circles the eye, because of course it does.
-        const a = still ? 0.6 : t * 4.2, fx = cx + Math.cos(a) * (0.36 + g.a * 0.05), fy = 0.5 + Math.sin(a * 1.3) * 0.34;
-        ctx.fillStyle = 'rgba(220, 240, 255, .8)'; ctx.beginPath(); ctx.ellipse(fx - 0.022, fy - 0.026, 0.026, 0.014, 0.6, 0, Math.PI * 2); ctx.ellipse(fx + 0.022, fy - 0.026, 0.026, 0.014, -0.6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(fx, fy, 0.026, 0.02, 0, 0, Math.PI * 2); ctx.fill();
+        const cx = u / 2, a = still ? 0.6 : t * 4.2, fx = cx + Math.cos(a) * (0.52 + g.a * 0.07), fy = 0.5 + Math.sin(a * 1.3) * 0.34;
+        drawBuddy(ctx, cx, 0.52, 0.72, { eyes: done && !hit ? 'shut' : 'open', look: Math.cos(a) });
+        if (done && !hit) return;
+        // A fly circles him, because of course it does.
+        ctx.fillStyle = 'rgba(255, 255, 255, .85)'; ctx.beginPath(); ctx.ellipse(fx - 0.035, fy - 0.04, 0.042, 0.022, 0.6, 0, Math.PI * 2); ctx.ellipse(fx + 0.035, fy - 0.04, 0.042, 0.022, -0.6, 0, Math.PI * 2); ctx.fill();
+        disc(ctx, fx, fy, 0.04, INK); ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.01; ctx.stroke();
     },
 };
 
 export function drawRush(ctx, round, width, height, now, { reducedMotion = false } = {}) {
     ctx.clearRect(0, 0, width, height);
-    const g = round.game, phase = round.phase, box = rushBox(width, height), unit = Math.min(width, height);
-    const spent = round.phaseTime(now) / 1000;
+    const g = round.game, phase = round.phase, box = rushBox(width, height), unit = Math.min(width, height * 0.55, box.w * 1.1);
+    const spent = round.phaseTime(now) / 1000, cx = box.x + box.w / 2;
     const done = phase === 'RESULT', hit = done && round.result.won;
     const t = phase === 'SHOW' ? 0 : done ? round.result.t : spent;
-    const color = done ? (hit ? OK : BAD) : '#ffffff';
+    const color = hit ? READY : BAD;
 
     ctx.save();
-    panel(ctx, box.x, box.y, box.w, box.h, unit * 0.04);
-    ctx.fillStyle = 'rgba(8, 11, 20, .72)'; ctx.fill();
+    glassStrip(ctx, box, unit);
     ctx.save(); ctx.clip();
     ctx.translate(box.x, box.y); ctx.scale(box.h, box.h); // 1 unit = the box's height
     DRAW[g.kind](ctx, g, t, box.w / box.h, { done, hit, after: done ? spent : 0, blinks: round.blinks }, reducedMotion);
     ctx.restore();
-    panel(ctx, box.x, box.y, box.w, box.h, unit * 0.04);
-    ctx.lineWidth = Math.max(3, unit * 0.01); ctx.strokeStyle = color; ctx.stroke();
+    // The game waits behind its name, so the words are what you read first.
+    if (phase === 'SHOW') { glassPath(ctx, box, unit); ctx.fillStyle = SMOKE_DEEP; ctx.fill(); }
+    if (done) glassRim(ctx, box, unit, color, 0.014); else glassRim(ctx, box, unit);
 
-    // Time left, on the top edge of the box.
-    if (phase === 'PLAY') {
-        const left = round.timeLeft(now);
-        ctx.fillStyle = left < 0.3 && g.kind !== 'STARE' ? BAD : '#ffd23f';
-        ctx.fillRect(box.x, box.y - unit * 0.028, box.w * left, unit * 0.016);
-    }
-
-    const text = (value, y, size, fill) => {
-        ctx.font = `900 ${Math.round(size)}px system-ui, sans-serif`;
-        ctx.lineWidth = Math.max(4, size * 0.16); ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0, 0, 0, .85)';
-        ctx.strokeText(value, width / 2, y, width * 0.94);
-        ctx.fillStyle = fill; ctx.fillText(value, width / 2, y, width * 0.94);
-    };
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const line = box.y - unit * 0.085;
     if (phase === 'SHOW') {
         const grow = reducedMotion ? 1 : 1 + 0.35 * Math.max(0, 1 - spent / 0.18);
-        // The game waits dimmed behind its name, so the words are what you read first.
-        panel(ctx, box.x, box.y, box.w, box.h, unit * 0.04); ctx.fillStyle = 'rgba(8, 11, 20, .6)'; ctx.fill();
-        text(g.prompt, box.y + box.h * 0.42, unit * 0.115 * grow, '#fff200');
-        text(g.hint, box.y + box.h * 0.6, unit * 0.055, '#ffffff');
-    } else if (done) text(hit ? (g.kind === 'STARE' ? 'EYES OF STEEL!' : 'YES!') : loseLine(g, round.result.why), line, unit * 0.09, color);
-    else {
-        text(g.prompt, line, unit * 0.075, '#fff200');
-        text(g.hint, box.y + box.h + unit * 0.05, unit * 0.042, '#ffffff');
+        ctx.save(); ctx.translate(cx, box.y + box.h * 0.4); bigText(ctx, g.prompt, Math.round(unit * 0.12 * grow), '#ffe066', box.w * 0.92); ctx.restore();
+        smallText(ctx, g.hint, cx, box.y + box.h * 0.72, unit * 0.055, box.w * 0.92);
+    } else if (done) tab(ctx, hit ? (g.kind === 'STARE' ? 'Eyes of steel!' : 'Yes!') : loseLine(g, round.result.why), cx, box.y, unit * 0.07, color);
+    else tab(ctx, g.prompt, cx, box.y, unit * 0.056, '#ffffff');
+    if (phase === 'PLAY') {
+        // Time left, under the strip.
+        const left = round.timeLeft(now), h = unit * 0.02, y = box.y + box.h + unit * 0.022, x = box.x + unit * 0.075, w = box.w - unit * 0.15;
+        block(ctx, x, y, w, h, h / 2, 'rgba(24, 12, 48, .6)');
+        if (left > 0.02) block(ctx, x, y, Math.max(h, w * left), h, h / 2, left < 0.3 && g.kind !== 'STARE' ? BAD : SUN);
+        smallText(ctx, g.hint, cx, y + unit * 0.056, unit * 0.042, box.w);
     }
     ctx.restore();
 }

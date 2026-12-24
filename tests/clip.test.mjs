@@ -87,7 +87,7 @@ test('encoding replays every frame, holds on the blink, and returns a video', as
         stop() { this.ondataavailable({ data: new Blob(['abc']) }); this.ondataavailable({ data: new Blob([]) }); this.onstop(); }
     }
     const waits = [];
-    const blob = await encodeClip(buffer, { skinId: 'THANKSGIVING', caption: { headline: 'CAUGHT BLINKING!', detail: 'Lasted 9.50s' }, doc, Recorder, type: 'video/mp4', wait: async ms => { waits.push(ms); } });
+    const blob = await encodeClip(buffer, { skinId: 'THANKSGIVING', caption: { headline: 'Caught blinking!', detail: 'Lasted 9.50s' }, doc, Recorder, type: 'video/mp4', wait: async ms => { waits.push(ms); } });
     assert.equal(blob.type, 'video/mp4');
     assert.equal(blob.size, 3);
     assert.equal(recorder.options.mimeType, 'video/mp4');
@@ -95,9 +95,9 @@ test('encoding replays every frame, holds on the blink, and returns a video', as
     assert.equal(out.removed, true, 'the helper canvas leaves the page');
     assert.ok(waits.length > buffer.frames.length, 'frames, then a hold on the blink');
     const texts = drawCalls.filter(([key]) => key === 'fillText').map(([, text]) => text);
-    assert.ok(texts.includes("DON'T BLINK..."));
-    assert.ok(texts.includes('BLINK!'));
-    assert.ok(texts.includes('CAUGHT BLINKING!'));
+    assert.ok(texts.includes("Don't blink…"));
+    assert.ok(texts.includes('Blink!'));
+    assert.ok(texts.includes('Caught blinking!'));
     assert.ok(texts.includes('9.50s'));
     assert.ok(texts.some(text => /^[0-9.]+s$/.test(text) && Number.parseFloat(text) < 9.5), 'time ticks up before the blink');
     await assert.rejects(encodeClip(createClipBuffer({ makeCanvas: () => fakeCanvas() }), { doc, Recorder, type: 'video/mp4' }), /No clip/);
@@ -127,8 +127,8 @@ test('every clip frame carries the Blink Stop logo, and Thanksgiving clips read 
         caption: { headline: 'ANA WINS!', detail: 'Ben blinked first after 3.20s' } });
     assert.ok(calls.some(([key, image]) => key === 'drawImage' && image === logo), 'logo drawn');
     const texts = calls.filter(([key]) => key === 'fillText').map(([, text]) => text);
-    assert.ok(texts.includes('BLINK STOP'));
-    assert.ok(texts.includes('🦃 THANKSGIVING TABLE CHALLENGE 🦃'));
+    assert.ok(texts.includes('Blink Stop'));
+    assert.ok(texts.includes('🦃 Thanksgiving table challenge 🦃'));
     assert.ok(texts.includes('Ben blinked first after 3.20s'));
     assert.ok(texts.some(text => text.startsWith('Who blinks first at your table? playblinkstop.com')));
 });

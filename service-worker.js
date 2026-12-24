@@ -62,6 +62,7 @@ const ASSETS_TO_CACHE = [
     './src/beat.mjs',
     './src/pump.mjs',
     './src/race.mjs',
+    './src/look.mjs',
     './src/rush.mjs',
     './src/midnight.mjs',
     './src/feedback.mjs',

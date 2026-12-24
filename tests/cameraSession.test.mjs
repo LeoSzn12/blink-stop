@@ -71,7 +71,7 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
     requestAnimationFrame: fn => { const n = ++id; raf.set(n, fn); return n; }, cancelAnimationFrame: n => raf.delete(n), confirm: () => true, ...extra };
   if (blockStorage) Object.defineProperty(context, 'localStorage', { get() { throw new Error('SecurityError'); } });
   vm.runInNewContext(source + '\n globalThis.debug = { startGame, showMenu, startCalibration, endGame, startDemoAd, finishDemoAd, updateDemoAd, calibration, inference, Leaderboard, getState: () => gameState, balloonRound: () => balloonRound, startDaily: () => { dailyRun = true; dailyDay = dateKey(); startGame("BALLOON"); } };', context);
-  return { debug: context.debug, el, freezePicture: on => { frozenPicture = on; }, muteEngine: on => { engineMuted = on; }, setEye: value => { eyeValue = value; }, setBlinking: value => { blinking = value; }, threshold: () => threshold, click: key => listeners.get(`${key}:click`)(), jpegCount: () => jpegCount, tracks, meshes, document, visibility: () => documentEvents.get('visibilitychange')(), deferPermission() { let resolve; permission = new Promise(r => { resolve = r; }); return () => resolve(stream()); }, setClock: n => { clock = n; }, deliver: () => pending.shift()(), lateCallback: () => lastDelivered(), pendingSend: () => pending.length, tickInference() { for (const fn of intervals.values()) fn(); }, async settle() { for (let i = 0; i < 60; i++) await Promise.resolve(); }, async timers() { for (const [n,fn] of [...timers]) { timers.delete(n); fn(); } await this.settle(); }, raf() { for (const [n,fn] of [...raf]) { raf.delete(n); fn(); } }, pendingRaf: () => raf.size };
+  return { debug: context.debug, el, freezePicture: on => { frozenPicture = on; }, muteEngine: on => { engineMuted = on; }, setEye: value => { eyeValue = value; }, setBlinking: value => { blinking = value; }, threshold: () => threshold, click: key => listeners.get(`${key}:click`)(), touch: key => listeners.get(`${key}:pointerdown`)(), jpegCount: () => jpegCount, tracks, meshes, document, visibility: () => documentEvents.get('visibilitychange')(), deferPermission() { let resolve; permission = new Promise(r => { resolve = r; }); return () => resolve(stream()); }, setClock: n => { clock = n; }, deliver: () => pending.shift()(), lateCallback: () => lastDelivered(), pendingSend: () => pending.length, tickInference() { for (const fn of intervals.values()) fn(); }, async settle() { for (let i = 0; i < 60; i++) await Promise.resolve(); }, async timers() { for (const [n,fn] of [...timers]) { timers.delete(n); fn(); } await this.settle(); }, raf() { for (const [n,fn] of [...raf]) { raf.delete(n); fn(); } }, pendingRaf: () => raf.size };
 }
 
 test('slow iPhone calibration keeps progress past three seconds and fits the eye baseline', async () => {
@@ -90,7 +90,7 @@ test('missing face gives guidance, times out, and releases the camera instead of
   h.setEye(null);
   h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
   h.setClock(5000); h.tickInference(); h.deliver(); await h.settle(); h.raf();
-  assert.match(h.el('calibration-status').innerText,/FACE NOT FOUND.*LIGHT/);
+  assert.match(h.el('calibration-status').innerText,/Face not found.*light/);
   h.setClock(15000); h.tickInference(); h.deliver(); await h.settle(); h.raf();
   assert.equal(h.debug.getState(),'MENU');
   // The camera is parked for the next game (no second permission prompt), then released.
@@ -113,7 +113,7 @@ test('a slow eye-tracking download does not eat the calibration time', async () 
   h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
   h.setClock(15000); h.raf();
   assert.equal(h.debug.getState(),'CALIBRATING','no frames yet: still loading, not a failure');
-  assert.match(h.el('calibration-status').innerText,/DOWNLOADING EYE TRACKER \(ONE TIME\)/);
+  assert.match(h.el('calibration-status').innerText,/Downloading eye tracker \(one time\)/);
   assert.match(h.el('calibration-hint').innerText,/slow connection/i);
   // The first frame arrives late; the player still gets their full time from there.
   h.setClock(30000); h.tickInference(); h.deliver(); await h.settle(); h.raf();
@@ -207,7 +207,7 @@ test('corrupt score data remains untouched and cannot be reported saved', () => 
   h.click('save-score-btn');
   assert.equal(writes, 0);
   assert.equal(h.el('save-score-btn').disabled, false);
-  assert.match(h.el('save-score-btn').innerText, /^NOT SAVED/);
+  assert.match(h.el('save-score-btn').innerText, /^Not saved/);
 });
 test('storage write failure keeps score retryable and never claims saved', () => {
   const h = harness({ getItem: () => null, setItem() { throw new Error('quota'); } });
@@ -215,7 +215,7 @@ test('storage write failure keeps score retryable and never claims saved', () =>
   h.el('player-name-input').value = 'LEO';
   h.click('save-score-btn');
   assert.equal(h.el('save-score-btn').disabled, false);
-  assert.match(h.el('save-score-btn').innerText, /NOT SAVED/);
+  assert.match(h.el('save-score-btn').innerText, /Not saved/);
 });
 test('share fallback explains when clipboard API is absent', async () => {
   const h = harness();
@@ -393,23 +393,23 @@ test('party: every player takes a turn, photos go to the reel, and the champion 
   h.el('party-names').value = 'Ana\nBen';
   h.click('party-start-btn');
   assert.equal(h.debug.getState(), 'PARTY');
-  assert.match(h.el('party-message').textContent, /Ana, you're up/);
+  assert.match(h.el('party-message').textContent, /Turn 1 of \d: Ana/);
   h.click('party-go-btn'); await h.settle();
   h.debug.endGame('BLINK');
   assert.equal(h.el('party-next-btn').classList.contains('hidden'), false);
-  assert.match(h.el('party-next-btn').textContent, /BEN/);
+  assert.match(h.el('party-next-btn').textContent, /Ben/);
   assert.equal(h.el('player-name-input').value, 'ANA');
   assert.equal(h.el('game-over-screen').classList.contains('party-turn'), true);
   h.click('party-next-btn');
   assert.equal(h.debug.getState(), 'PARTY');
   h.click('party-go-btn'); await h.settle();
   h.debug.endGame('BLINK');
-  assert.match(h.el('party-next-btn').textContent, /FINAL/);
+  assert.match(h.el('party-next-btn').textContent, /final/);
   h.click('party-next-btn');
-  assert.equal(h.el('party-title').textContent, 'THE FINAL');
+  assert.equal(h.el('party-title').textContent.slice(0, 9), 'The final');
   h.click('party-skip-btn');
   await h.settle();
-  assert.match(h.el('party-title').textContent, /WINS!/);
+  assert.match(h.el('party-title').textContent, /wins!/);
   assert.equal(h.el('party-reel-btn').classList.contains('hidden'), false);
   assert.match(h.el('party-reel-status').textContent, /2 caught-blinking photos/);
   h.click('party-end-btn');
@@ -454,7 +454,7 @@ test('party: a camera error on one turn keeps the party and its scores', async (
   fail = false;
   h.click('party-go-btn'); await h.settle(); await h.timers();
   h.debug.endGame('BLINK');
-  assert.match(h.el('party-next-btn').textContent, /FINAL/, 'Ana\'s score is still counted');
+  assert.match(h.el('party-next-btn').textContent, /final/, 'Ana\'s score is still counted');
 });
 
 test('party: after the app reloads mid-party, home offers to pick up where it left off', async () => {
@@ -504,7 +504,7 @@ test('head-to-head asks for both faces, then times out to the menu with guidance
   h.debug.startGame('VERSUS'); await h.settle(); await h.timers();
   assert.equal(h.debug.getState(), 'VERSUS_CALIBRATING');
   h.setClock(1000); h.tickInference(); h.deliver(); await h.settle(); h.raf();
-  assert.match(h.el('calibration-status').innerText, /BOTH OF YOU IN VIEW/);
+  assert.match(h.el('calibration-status').innerText, /both of you in view/);
   h.setClock(20000); h.raf();
   assert.equal(h.debug.getState(), 'MENU');
   assert.match(h.el('camera-error').textContent, /both faces/i);
@@ -534,7 +534,7 @@ test('distraction round shows jokes while playing and hides them at the end', ()
   h.debug.startGame('DISTRACT');
   h.debug.endGame('BLINK');
   assert.equal(h.el('joke-card').classList.contains('hidden'), true);
-  assert.equal(h.el('final-score-label').innerText, 'JOKES SURVIVED FOR');
+  assert.equal(h.el('final-score-label').innerText, 'Jokes survived for');
 });
 
 test('Blink Olympics: Balloon Pop counts blinks as pops, ends on misses and shares a count', async () => {
@@ -543,7 +543,7 @@ test('Blink Olympics: Balloon Pop counts blinks as pops, ends on misses and shar
   for (let i = 0; i < 10; i++) { h.setClock(i * 400); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
   assert.equal(h.debug.getState(), 'BALLOON');
   assert.equal(h.el('balloon-layer').classList.contains('hidden'), false);
-  assert.equal(h.el('hud-label').innerText, 'POPPED');
+  assert.equal(h.el('hud-label').innerText, 'Popped');
   assert.equal(h.el('lives-display').classList.contains('hidden'), false);
   // Blink while nothing is in the zone: the first is free, then three more is out.
   for (let i = 0; i < 4; i++) {
@@ -553,7 +553,7 @@ test('Blink Olympics: Balloon Pop counts blinks as pops, ends on misses and shar
   }
   assert.equal(h.debug.getState(), 'GAME_OVER');
   assert.equal(h.el('final-score-val').innerText, '0');
-  assert.equal(h.el('final-score-label').innerText, 'BALLOONS POPPED');
+  assert.equal(h.el('final-score-label').innerText, 'Balloons popped');
   assert.equal(h.el('final-score-sub').innerText, 'Out of lives');
   assert.equal(h.el('balloon-layer').classList.contains('hidden'), true);
   assert.equal(h.el('lives-display').classList.contains('hidden'), true);
@@ -585,7 +585,7 @@ test('blink clip: a Classic blink becomes a shareable clip made on the phone; a 
   assert.equal(h.debug.getState(), 'GAME_OVER');
   assert.equal(h.el('clip-btn').classList.contains('hidden'), false);
   assert.equal(h.el('clip-btn').disabled, true);
-  assert.equal(h.el('clip-btn').innerText, 'MAKING YOUR CLIP...');
+  assert.equal(h.el('clip-btn').innerText, 'Making your clip…');
   h.setBlinking(false);
   for (let t = 6200; t <= 7700; t += 100) { h.setClock(t); h.tickInference(); h.deliver(); await h.settle(); }
   assert.equal(FakeRecorder.made.length, 1);
@@ -597,7 +597,7 @@ test('blink clip: a Classic blink becomes a shareable clip made on the phone; a 
     await h.settle();
   }
   assert.equal(h.el('clip-btn').disabled, false);
-  assert.equal(h.el('clip-btn').innerText, 'SHARE CLIP');
+  assert.equal(h.el('clip-btn').innerText, 'Share clip');
   assert.equal(h.el('clip-preview').src, 'blob:clip');
   assert.equal(h.el('clip-preview').classList.contains('hidden'), false);
   // Back to the menu drops the clip.
@@ -637,7 +637,7 @@ test('one tap after a round shares the finished clip as a video file; without a 
   assert.equal(h.debug.getState(), 'GAME_OVER');
   assert.equal(h.el('quick-share').classList.contains('hidden'), false);
   assert.equal(h.el('quick-share-btn').disabled, true);
-  assert.equal(h.el('quick-share-btn').innerText, 'MAKING YOUR CLIP...');
+  assert.equal(h.el('quick-share-btn').innerText, 'Making your clip…');
   h.setBlinking(false);
   for (let t = 6200; t <= 7700; t += 100) { h.setClock(t); h.tickInference(); h.deliver(); await h.settle(); }
   for (let waited = 0; h.el('quick-share-btn').disabled && waited < 12000; waited += 250) {
@@ -645,7 +645,7 @@ test('one tap after a round shares the finished clip as a video file; without a 
     await h.settle();
   }
   assert.equal(h.el('quick-share-btn').disabled, false);
-  assert.match(h.el('quick-share-btn').innerText, /SHARE YOUR CLIP$/);
+  assert.match(h.el('quick-share-btn').innerText, /Share your clip$/);
   assert.match(h.el('quick-share-note').innerText, /TikTok or Reels/);
   await h.click('quick-share-btn');
   assert.equal(shared.length, 1);
@@ -658,7 +658,7 @@ test('one tap after a round shares the finished clip as a video file; without a 
   h.debug.endGame('DISQUALIFIED');
   await h.timers();
   assert.equal(h.el('quick-share').classList.contains('hidden'), false);
-  assert.match(h.el('quick-share-btn').innerText, /SHARE YOUR PHOTO$/);
+  assert.match(h.el('quick-share-btn').innerText, /Share your photo$/);
   await h.click('quick-share-btn');
   assert.equal(shared.length, 2);
   assert.equal(shared[1].files[0].type, 'image/jpeg');
@@ -692,16 +692,43 @@ test('a game started from the menu shows the live camera to pick a look, then ca
   h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
   assert.equal(h.debug.getState(), 'CALIBRATING');
 });
+test('get ready: two blinks start the round; one stray blink, or touching a look, does not', async () => {
+  const h = harness();
+  for (const id of ['game-hud', 'calibration-screen', 'game-over-screen']) h.el(id).classList.add('hidden');
+  h.click('surprise-start-btn'); await h.settle(); await h.timers();
+  const frame = async (t, eye) => { h.setEye(eye); h.setClock(t); h.tickInference(); h.deliver(); await h.settle(); h.raf(); };
+  let t = 0;
+  const open = async ms => { for (const end = t + ms; t < end;) await frame(t += 100, .3); };
+  const blink = async () => { await frame(t += 60, .05); await frame(t += 60, .3); };
+  await open(1600);
+  const prompt = h.el('ready-prompt');
+  assert.equal(prompt.dataset.state, 'ready');
+  assert.match(h.el('ready-text').textContent, /Blink twice/);
+  // Everyone blinks without meaning to: one, then nothing.
+  await blink(); await open(200);
+  assert.equal(prompt.dataset.state, 'one');
+  await open(1500);
+  assert.equal(prompt.dataset.state, 'ready');
+  // Choosing a look: blinks don't count until the hand is away.
+  h.touch('skin-pick-screen'); await blink(); await open(200); await blink(); await open(700);
+  assert.equal(h.debug.getState(), 'SKIN_PICK');
+  await open(1600);
+  await blink(); await open(200); await blink();
+  assert.equal(prompt.dataset.state, 'go');
+  await open(600);
+  assert.equal(h.debug.getState(), 'PLAYING', 'no countdown, no extra tap');
+  assert.ok(Math.abs(h.threshold() - .3 * .78) < 1e-9, 'the same blink line the longer setup gives');
+});
 test('results show your saved best, and NEW BEST when you beat it', () => {
   const store = new Map([['blink_best_CLASSIC', '1e12']]);
   const h = harness({ getItem: key => store.get(key) ?? null, setItem(key, value) { store.set(key, value); } });
   h.debug.endGame('BLINK');
-  assert.equal(h.el('restart-btn').innerText, 'PLAY AGAIN');
+  assert.equal(h.el('restart-btn').innerText, 'Play again');
   assert.match(h.el('best-score').innerText, /^Your best: /);
   assert.equal(store.get('blink_best_CLASSIC'), '1e12');
   store.set('blink_best_CLASSIC', '-1');
   h.debug.endGame('BLINK');
-  assert.equal(h.el('best-score').innerText, 'NEW BEST!');
+  assert.equal(h.el('best-score').innerText, 'New best!');
   assert.ok(Number(store.get('blink_best_CLASSIC')) >= 0);
 });
 test('Quick Games: Flash scores your fastest blink after green, in ms', async () => {
@@ -712,7 +739,7 @@ test('Quick Games: Flash scores your fastest blink after green, in ms', async ()
   while (t < 4000) await frame();
   assert.equal(h.debug.getState(), 'FLASH');
   assert.equal(h.el('quick-stage').classList.contains('hidden'), false);
-  assert.equal(h.el('hud-label').innerText, 'TRY');
+  assert.equal(h.el('hud-label').innerText, 'Try');
   let hits = 0;
   while (h.debug.getState() === 'FLASH' && t < 60000) {
     await frame();
@@ -724,7 +751,7 @@ test('Quick Games: Flash scores your fastest blink after green, in ms', async ()
   }
   assert.equal(hits, 3);
   assert.equal(h.debug.getState(), 'GAME_OVER');
-  assert.equal(h.el('final-score-label').innerText, 'FASTEST BLINK');
+  assert.equal(h.el('final-score-label').innerText, 'Fastest blink');
   assert.match(h.el('final-score-val').innerText, /^\d+ ms$/);
   assert.match(h.el('final-score-sub').innerText, /^Your tries: \d+ ms · \d+ ms · \d+ ms$/);
   assert.equal(h.el('quick-stage').classList.contains('hidden'), true);
@@ -737,7 +764,7 @@ test('Quick Games: Blink Beat ends after three missed notes and counts hits', as
   const frame = async () => { h.setClock(t); h.tickInference(); h.deliver(); await h.settle(); h.raf(); t += 100; };
   while (h.debug.getState() !== 'BEAT' && t < 8000) await frame();
   assert.equal(h.debug.getState(), 'BEAT');
-  assert.equal(h.el('hud-label').innerText, 'HITS');
+  assert.equal(h.el('hud-label').innerText, 'Hits');
   assert.equal(h.el('lives-display').classList.contains('hidden'), false);
   assert.equal(h.el('balloon-layer').classList.contains('hidden'), false, 'the note lane is drawn over the camera');
   assert.equal(h.el('quick-stage').classList.contains('hidden'), true);
@@ -745,7 +772,7 @@ test('Quick Games: Blink Beat ends after three missed notes and counts hits', as
   while (h.debug.getState() === 'BEAT' && t < 120000) await frame();
   assert.equal(h.debug.getState(), 'GAME_OVER');
   assert.equal(h.el('final-score-val').innerText, '0');
-  assert.equal(h.el('final-score-label').innerText, 'NOTES HIT');
+  assert.equal(h.el('final-score-label').innerText, 'Notes hit');
   assert.equal(h.el('lives-display').classList.contains('hidden'), true);
   assert.equal(h.el('balloon-layer').classList.contains('hidden'), true);
 });
@@ -780,7 +807,7 @@ test('Flash shows no green GO, and a round with every try timed out saves no bes
   assert.equal(h.el('go-flash').classList.contains('hidden'), true, 'green means blink in Flash, so no GO flash');
   while (h.debug.getState() === 'FLASH' && t < 60000) await frame();
   assert.equal(h.debug.getState(), 'GAME_OVER');
-  assert.equal(h.el('final-score-label').innerText, 'NO BLINK IN TIME');
+  assert.equal(h.el('final-score-label').innerText, 'No blink in time');
   assert.equal(saved.includes('blink_best_FLASH'), false);
 });
 
@@ -837,9 +864,9 @@ test('Gas Pump: the Precision screen starts it, the HUD shows dollars, and a bli
   assert.match(h.el('score').innerText, /^\$\d+\.\d{2}$/);
   h.setBlinking(true); h.setClock(4100); h.tickInference(); h.deliver(); await h.settle();
   assert.equal(h.debug.getState(), 'GAME_OVER');
-  assert.equal(h.el('final-score-label').innerText, 'OFF $10.00 BY');
+  assert.equal(h.el('final-score-label').innerText, 'Off $10.00 by');
   assert.match(h.el('final-score-sub').innerText, /^You stopped the pump at \$\d+\.\d{2}$/);
-  assert.equal(h.el('game-over-title').innerText, 'STOPPED SHORT');
+  assert.equal(h.el('game-over-title').innerText, 'Stopped short');
   assert.ok(saved.has('blink_best_PUMP'), 'its own best, apart from Precision');
 });
 
@@ -852,11 +879,11 @@ test('first round: a one-blink check learns the blink line, shows it was seen, t
   let t = 0;
   for (let i = 0; i < 12; i++) await frame(t += 350, .3);
   assert.equal(h.debug.getState(), 'CALIBRATING');
-  assert.equal(h.el('calibration-status').innerText, 'NOW BLINK ONCE');
+  assert.equal(h.el('calibration-status').innerText, 'Now blink once');
   await frame(t += 50, .08);
   assert.equal(h.el('eye-light').dataset.state, 'closed');
   await frame(t += 50, .3);
-  assert.equal(h.el('calibration-status').innerText, 'GOT IT ✓');
+  assert.equal(h.el('calibration-status').innerText, 'Got it ✓');
   assert.equal(h.el('eye-light').dataset.state, 'seen');
   assert.ok(Math.abs(h.threshold() - .21) < 1e-9, 'a deep blink sets the line at 70% of open');
   assert.equal(saved.blink_line, '0.700');
@@ -870,7 +897,7 @@ test('no blink seen in the check: the round starts anyway with the usual line', 
   h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
   let t = 0;
   for (let i = 0; i < 12; i++) { h.setClock(t += 350); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
-  assert.equal(h.el('calibration-status').innerText, 'NOW BLINK ONCE');
+  assert.equal(h.el('calibration-status').innerText, 'Now blink once');
   for (let i = 0; i < 12; i++) { h.setClock(t += 500); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
   assert.equal(h.debug.getState(), 'PLAYING');
   assert.ok(Math.abs(h.threshold() - .3 * .78) < 1e-9);
