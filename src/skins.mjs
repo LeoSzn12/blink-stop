@@ -1,5 +1,6 @@
 import { pumpDollars, pumpMiss, formatDollars } from './pump.mjs';
 import { ROUND_FONT, EMOJI_FONT } from './look.mjs';
+import { POINT_GAMES, pointsText } from './pointGames.mjs';
 // Holiday and party skins. Everything here draws on canvases the game already owns:
 // the on-screen camera canvas (display only, never sent to blink detection) and the
 // selfie the player chooses to share. No images are fetched and nothing is uploaded.
@@ -230,6 +231,7 @@ export function selfieCaption({ reason, mode, elapsed, target, score }) {
         const n = Number.isFinite(score) ? score : 0;
         return { headline: `${n} note${n === 1 ? '' : 's'} hit!`, detail: 'Hit the beat just by blinking. Your turn?' };
     }
+    if (POINT_GAMES[mode]) return { headline: `${pointsText(Number.isFinite(score) ? score : 0)} in ${POINT_GAMES[mode].name}!`, detail: `${POINT_GAMES[mode].detail}. Your turn?` };
     if (mode === 'RUSH') {
         const n = Number.isFinite(score) ? score : 0;
         return { headline: `${n} won in Blink Rush!`, detail: 'Tiny games, all played by blinking. Your turn?' };
