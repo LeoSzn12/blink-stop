@@ -313,8 +313,20 @@ await check('counts', '12 laughs in Balloon Pop', async start => {
 const looks = v => v.page.evaluate(() => { const cam = document.querySelector('.output_canvas'); if (!window.realLooks) { window.realLooks = { n: 0 }; const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (this.canvas === cam && a.length === 5) window.realLooks.n++; return draw.apply(this, a); }; } const n = window.realLooks.n; window.realLooks.n = 0; return n; });
 const head = async (start, aiming) => { const v = await start({ real: true }); await v.page.evaluate(a => player.warm(a), aiming); return v; };
 await check('real', 'Real tracker: finds the eyes and starts on two blinks', async start => {
-    const v = await head(start); const t0 = Date.now(); await open(v, 'BALLOON'); await v.page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 60000 }); const found = Date.now() - t0; await sleep(500); await v.page.evaluate(() => [[0, 0], [350, 1], [750, 0], [1100, 1]].forEach(([at, open]) => setTimeout(() => { player.open = open; }, at)));
-    await sleep(2500); expect(!(await v.visible('#skin-pick-play')), `two clear blinks did not start the round; it says "${(await v.text('#ready-text')).trim()}"`); await playing(v, 6000); return `eyes found ${(found / 1000).toFixed(1)} s after the tap`;
+    const v = await head(start); const t0 = Date.now(); await open(v, 'BALLOON'); await v.page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 60000 }); const found = Date.now() - t0; await sleep(1000);
+    // One blink every 0.8 s, timed inside the page, until the round starts. The timeline says when the game saw each one.
+    const saw = await v.page.evaluate(() => new Promise(done => {
+        const t = performance.now(), log = [], at = () => ((performance.now() - t) / 1000).toFixed(2), prompt = document.getElementById('ready-prompt'), text = document.getElementById('ready-text');
+        let blinks = 0, shut = false, said = text.textContent;
+        const blink = () => { blinks++; player.open = 0; log.push(`${at()} blink ${blinks}`); setTimeout(() => { player.open = 1; }, 400); }; blink();
+        const next = setInterval(() => (blinks < 6 ? blink() : end()), 800), watch = setInterval(() => {
+            const now = prompt.classList.contains('eyes-shut'); if (now !== shut) { shut = now; log.push(`${at()} game sees eyes ${now ? 'shut' : 'open'}`); }
+            if (text.textContent !== said) { said = text.textContent; log.push(`${at()} says "${said}"`); if (said === 'Got it!') end(); }
+        }, 10);
+        const end = () => { clearInterval(next); clearInterval(watch); player.open = 1; done({ blinks, started: said === 'Got it!', log: log.join(', ') }); };
+    }));
+    console.log('TIMELINE', saw.log); expect(saw.started && saw.blinks <= 2, saw.started ? `it took ${saw.blinks} blinks, not two (${saw.log})` : `six blinks did not start the round (${saw.log})`);
+    await playing(v, 6000); return `eyes found ${(found / 1000).toFixed(1)} s after the tap`;
 });
 await check('real', 'Real tracker: 20 blinks (0.4 s each)', async start => { const v = await head(start); let rate = 0; const seen = await countBlinks(v, 20, 400).finally(async () => {}); await v.page.locator('#restart-btn').click(); await playing(v); await looks(v); await sleep(4000); rate = (await looks(v)) / 4; expect(seen >= 19, `${seen} of 20 counted, at ${rate.toFixed(0)} looks a second`); return `${seen} of 20 counted, at ${rate.toFixed(0)} looks a second (a phone manages about 30)`; });
 await check('real', 'Real tracker: 20 seconds of open eyes', async start => { const v = await head(start); await begin(v, 'CLASSIC'); await sleep(20000); expect(!(await v.visible('#game-over-screen')), `a blink was counted that never happened: ${await v.text('#final-score-val')}`); return 'no false blink'; });

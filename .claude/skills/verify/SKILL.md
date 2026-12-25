@@ -28,7 +28,7 @@ The report, `results.json` and the picture boards are in the run's `self-check` 
 |---|---|
 | `rounds` | Every game a player can reach, from home to results and back: Balloon Pop, Daily, Blink Rush, Don't Blink, Sharpeye, Blink Slice, Precision, Gas Pump, Flash, Blink Beat, Stare-Down, Jokes, the New Year countdown, Pass the Phone, a friend's race link, the scoreboard, a computer screen |
 | `break` | Camera refused, missing, busy, ignored or unplugged; face out of the picture; another app or a closed page mid-round and mid-party; tapping too fast; a tiny phone; no internet; a slow phone; slow Wi-Fi |
-| `counts` | 20 quick blinks, 30 seconds without one, 10 laughs |
+| `counts` | 20 quick blinks, 30 seconds without one, 12 laughs that squeeze the eyes a little more each time |
 | `real` | The same ideas with the real eye tracker looking at a drawn 3D head that turns and blinks |
 
 `rounds`, `break` and `counts` swap the eye tracker for a stand-in, so they test the game and not how well it sees. `real` tests the tracker, but slowly: GitHub's computers have no graphics chip.
