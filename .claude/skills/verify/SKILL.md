@@ -52,7 +52,7 @@ The player and the camera are drawings and the phone is a computer pretending. I
 - the sound, the vibration and the real share sheet work
 - iPhone Safari or the iPhone app behaves the same (this is Chrome)
 
-Never write "tested" without saying "with a drawn face". For the rest, ask AP to play and name the one thing to look for.
+Never write "tested" without saying "with a drawn face". For the rest, ask the owner to play and name the one thing to look for.
 
 ## Keep it current
 
