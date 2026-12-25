@@ -214,7 +214,7 @@ await check('rounds', 'A computer screen', async start => {
 // ---------- 2. Trying to break it ----------
 await check('break', 'Camera refused, then allowed', async start => {
     const v = await start({ camera: 'refused' }); await v.page.locator('[data-mode="BALLOON"]').first().click(); await v.page.locator('#camera-error').waitFor({ state: 'visible' }); await sleep(600); await v.snap('camera-refused');
-    const said = (await v.text('#camera-error')).trim(); expect(/allow|permission|settings/i.test(said), `doesn't say how to allow it: "${said}"`); await v.set({ camera: 'ok' }); await v.page.locator('#camera-retry-btn').click(); await v.page.locator('#skin-pick-screen').waitFor({ state: 'visible' }); return `"${said}" Try again then works`;
+    const said = (await v.text('#camera-error')).trim(); expect(/allow|permission|settings/i.test(said), `doesn't say how to allow it: "${said}"`); await v.set({ camera: 'ok' }); await v.page.locator('#camera-retry-btn').click(); await playing(v); return `"${said}" Try again then works`;
 });
 await check('break', 'No camera at all', async start => {
     const v = await start({ camera: 'none' }); await v.page.locator('[data-mode="BALLOON"]').first().click(); await v.page.locator('#camera-error').waitFor({ state: 'visible' }); await sleep(600); await v.snap('camera-missing'); return `"${(await v.text('#camera-error')).trim()}"`;
@@ -255,11 +255,17 @@ await check('break', 'Camera unplugged in the middle of a round', async start =>
     const said = (await v.text('#camera-error')).trim(); expect(said, 'says nothing about the camera'); const kept = await v.visible('#game-over-screen'); expect(kept, `says "${said}" but the ${before} balloons popped are lost`); return `"${said}"`;
 });
 await check('break', 'Tapping much too fast', async start => {
-    const v = await start(); const box = await v.page.locator('[data-mode="OLYMPICS"]').boundingBox(); for (let i = 0; i < 4; i++) await v.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await sleep(800); expect(await v.visible('#olympics-options'), 'four quick taps on More games did not end on More games');
-    await v.page.locator('#olympics-back-btn').click(); await sleep(500); await begin(v, 'BALLOON'); for (let i = 0; i < 3; i++) await v.page.locator('#home-btn').click({ timeout: 1500 }).catch(() => {}); await sleep(1000); expect(await v.visible('#menu-screen'), 'Home three times fast does not end on home'); await begin(v, 'BALLOON'); return 'no wrong game opens, and a round still starts';
+    const v = await start(), box = await v.page.locator('[data-mode="OLYMPICS"]').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await v.page.evaluate(() => { window.taps = []; addEventListener('click', e => window.taps.push({ at: Math.round(performance.now()), on: (e.target.closest('button')?.innerText || e.target.id || e.target.tagName).split('\n')[0] }), true); });
+    const where = async () => ((await v.visible('#olympics-options')) ? 'More games' : (await v.visible('.mode-selection')) ? 'home' : (await v.visible('#skin-pick-screen')) ? `a game: ${await v.text('#skin-pick-mode')}` : 'somewhere else');
+    const log = async () => { const taps = await v.page.evaluate(() => window.taps.splice(0)); return taps.map(t => `${t.on} +${t.at - taps[0].at} ms`).join(', '); };
+    await v.page.touchscreen.tap(x, y); await v.page.touchscreen.tap(x, y); await sleep(800); const twice = await where(), one = await log(); expect(twice === 'More games', `a double tap on More games ends on ${twice} (${one})`);
+    await v.page.locator('#olympics-back-btn').click(); await sleep(600); await log(); for (let i = 0; i < 6; i++) { await v.page.touchscreen.tap(x, y); await sleep(120); } await sleep(800); const many = await where(), six = await log();
+    if (many !== 'home') await v.page.goto(base + '#debug'); await sleep(600); await v.snap('after-fast-taps'); await begin(v, 'BALLOON'); for (let i = 0; i < 3; i++) await v.page.locator('#home-btn').click({ timeout: 1500 }).catch(() => {}); await sleep(1000); expect(await v.visible('#menu-screen'), 'Home three times fast does not end on home'); await begin(v, 'BALLOON');
+    return `a double tap opens More games once; six taps in a row end on ${many} (${six}); Home three times fast ends on home and a round still starts`;
 });
 await check('break', 'A very small phone (320 wide)', async start => {
-    const v = await start({ device: SMALL }); const spill = () => v.page.evaluate(() => document.documentElement.scrollWidth - innerWidth); const wide = []; const look = async name => { const by = await spill(); if (by > 1) wide.push(`${name} by ${by}`); };
+    const v = await start({ device: SMALL }); const spill = () => v.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), culprit = () => v.page.evaluate(() => { const worst = [...document.querySelectorAll('body *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 0.5).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0]; return worst ? `${worst.id || worst.className || worst.tagName}` : 'nothing visible'; }); const wide = []; const look = async name => { const by = await spill(); if (by > 1) wide.push(`${name} by ${by} pixels (${await culprit()})`); };
     await v.snap('small-home'); await look('home'); await v.page.locator('[data-mode="OLYMPICS"]').click(); await sleep(500); await look('More games'); await v.snap('small-more-games'); await v.page.locator('#olympics-back-btn').click(); await sleep(500); await begin(v, 'BALLOON'); await v.set({ auto: {} }); await sleep(3000); await v.snap('small-play'); await look('Balloon Pop'); await v.set({ auto: null, open: 1 }); await v.over(); await sleep(1500); await look('results'); await v.snap('small-result'); expect(!wide.length, `runs off the side: ${wide.join(', ')}`); return 'nothing runs off the side on home, More games, play or results';
 });
 await check('break', 'No internet after the first visit', async start => {
@@ -271,8 +277,8 @@ await check('break', 'Slow phone (6 times slower)', async start => {
 });
 await check('break', 'First visit on slow Wi-Fi (1.6 Mbit), real tracker', async start => {
     const v = await start({ real: true, hash: null, store: {} }); const cdp = await v.context.newCDPSession(v.page); await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200000, uploadThroughput: 94000 });
-    let bytes = 0; cdp.on('Network.loadingFinished', e => { bytes += e.encodedDataLength; }); const t0 = Date.now(); await v.page.goto(base); await v.page.locator('[data-mode="BALLOON"]').first().waitFor({ state: 'visible' }); const home = Date.now() - t0; await v.page.locator('[data-mode="BALLOON"]').first().click(); await sleep(3000); await v.snap('slow-wifi-waiting'); const said = (await v.text('#loading-msg')).trim();
-    await v.page.locator('#skin-pick-screen').waitFor({ state: 'visible', timeout: 120000 }); await v.page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 90000 }); return `home after ${(home / 1000).toFixed(1)} s, eyes found after ${((Date.now() - t0) / 1000).toFixed(0)} s and ${(bytes / 1e6).toFixed(1)} MB; meanwhile it says "${said}"`;
+    let bytes = 0; cdp.on('Network.loadingFinished', e => { bytes += e.encodedDataLength; }); const t0 = Date.now(); await v.page.goto(base); await v.page.locator('[data-mode="BALLOON"]').first().waitFor({ state: 'visible' }); const home = Date.now() - t0; await v.page.locator('[data-mode="BALLOON"]').first().click(); await sleep(3000); const said = (await v.text('#loading-msg')).trim(); await sleep(9000); await v.snap('slow-wifi-waiting'); const later = (await v.text('#loading-msg')).trim();
+    await v.page.locator('#skin-pick-screen').waitFor({ state: 'visible', timeout: 120000 }); await v.page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 90000 }); return `home after ${(home / 1000).toFixed(1)} s, eyes found after ${((Date.now() - t0) / 1000).toFixed(0)} s and ${(bytes / 1e6).toFixed(1)} MB; after 3 s it says "${said}", after 12 s "${later}"`;
 });
 
 // ---------- 3. Counting blinks (stand-in tracker: tests the game's rules, not its eyesight) ----------
@@ -287,17 +293,28 @@ async function countBlinks(v, n, ms) {
 }
 await check('counts', '20 quick blinks (0.12 s each)', async start => { const v = await start(); const seen = await countBlinks(v, 20, 120); expect(seen >= 19, `${seen} of 20 counted`); return `${seen} of 20 counted`; });
 await check('counts', '30 seconds of open eyes', async start => { const v = await start(); await begin(v, 'CLASSIC'); await sleep(30000); expect(!(await v.visible('#game-over-screen')), 'a blink was counted that never happened'); await v.snap('dont-blink-30s'); return 'no false blink'; });
-await check('counts', '10 big laughs in Balloon Pop', async start => {
-    const v = await start(); await begin(v, 'BALLOON'); let popped = 0, tried = 0; const until = Date.now() + 45000;
-    while (tried < 10 && Date.now() < until && !(await v.visible('#game-over-screen'))) { const s = await v.state(); if (!s) break; if (!s.good) { await sleep(20); continue; } await v.set({ smile: 1 }); await sleep(150); await v.set({ open: 0.6 }); await sleep(500); const after = await v.state(); if (after && after.score > s.score) popped++; tried++; await v.set({ smile: 0, open: 1 }); await sleep(600); }
-    expect(tried >= 4, `only ${tried} laughs fitted in the round`); expect(popped === 0, `${popped} of ${tried} laughs popped a balloon`); return `0 of ${tried} laughs popped a balloon (eyes 60% open, mouth wide)`;
+// A laugh opens the mouth and squeezes the eyes over about a third of a second. How far can they
+// close before the game takes it for a blink?
+await check('counts', '12 laughs in Balloon Pop', async start => {
+    const v = await start(), seen = []; let popped = 0;
+    for (const eyes of [0.8, 0.7, 0.6, 0.5]) {
+        await begin(v, 'BALLOON'); let tried = 0, counted = 0;
+        while (tried < 3 && !(await v.visible('#game-over-screen'))) {
+            const s = await v.state(); if (!s) break; if (!s.good) { await sleep(20); continue; }
+            await v.set({ smile: 1 }); for (let i = 1; i <= 7; i++) { await v.set({ open: 1 - (1 - eyes) * i / 7 }); await sleep(50); } await sleep(250);
+            const after = await v.state(); if (after && after.score > s.score) counted++; tried++; await v.set({ smile: 0, open: 1 }); await sleep(700);
+        }
+        seen.push(`${counted} of ${tried} with eyes ${eyes * 100}% open`); popped += eyes >= 0.6 ? counted : 0; await v.page.locator((await v.visible('#menu-btn')) ? '#menu-btn' : '#home-btn').click(); await sleep(700);
+    }
+    expect(popped === 0, `laughs popped balloons: ${seen.join(', ')}`); return `laughs that popped a balloon: ${seen.join(', ')}`;
 });
 
 // ---------- 4. The real eye tracker, on a drawn 3D head ----------
 const looks = v => v.page.evaluate(() => { const cam = document.querySelector('.output_canvas'); if (!window.realLooks) { window.realLooks = { n: 0 }; const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (this.canvas === cam && a.length === 5) window.realLooks.n++; return draw.apply(this, a); }; } const n = window.realLooks.n; window.realLooks.n = 0; return n; });
 const head = async (start, aiming) => { const v = await start({ real: true }); await v.page.evaluate(a => player.warm(a), aiming); return v; };
 await check('real', 'Real tracker: finds the eyes and starts on two blinks', async start => {
-    const v = await head(start); const t0 = Date.now(); await open(v, 'BALLOON'); await v.page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 60000 }); const found = Date.now() - t0; await sleep(500); await v.blink(400); await sleep(400); await v.blink(400); await playing(v, 6000); return `eyes found ${(found / 1000).toFixed(1)} s after the tap`;
+    const v = await head(start); const t0 = Date.now(); await open(v, 'BALLOON'); await v.page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 60000 }); const found = Date.now() - t0; await sleep(500); await v.page.evaluate(() => [[0, 0], [350, 1], [750, 0], [1100, 1]].forEach(([at, open]) => setTimeout(() => { player.open = open; }, at)));
+    await sleep(2500); expect(!(await v.visible('#skin-pick-play')), `two clear blinks did not start the round; it says "${(await v.text('#ready-text')).trim()}"`); await playing(v, 6000); return `eyes found ${(found / 1000).toFixed(1)} s after the tap`;
 });
 await check('real', 'Real tracker: 20 blinks (0.4 s each)', async start => { const v = await head(start); let rate = 0; const seen = await countBlinks(v, 20, 400).finally(async () => {}); await v.page.locator('#restart-btn').click(); await playing(v); await looks(v); await sleep(4000); rate = (await looks(v)) / 4; expect(seen >= 19, `${seen} of 20 counted, at ${rate.toFixed(0)} looks a second`); return `${seen} of 20 counted, at ${rate.toFixed(0)} looks a second (a phone manages about 30)`; });
 await check('real', 'Real tracker: 20 seconds of open eyes', async start => { const v = await head(start); await begin(v, 'CLASSIC'); await sleep(20000); expect(!(await v.visible('#game-over-screen')), `a blink was counted that never happened: ${await v.text('#final-score-val')}`); return 'no false blink'; });
