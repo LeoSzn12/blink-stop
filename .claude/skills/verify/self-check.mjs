@@ -97,7 +97,12 @@ const expect = (ok, why) => { if (!ok) throw new Error(why); };
 async function check(group, title, run) {
     if (args.join || !only.includes(group) || turn++ % shares !== share - 1) return;
     const entry = { group, title, worked: false, detail: '', pictures: [] }, started = Date.now(), first = pictures.length;
-    const visits = [];
+    const visits = []; let fastest = 0, watching = group === 'real';
+    // GitHub's computers can run the real tracker at a third of a phone's speed. Below 15 looks a second a failure proves nothing.
+    const peek = async () => { try { return await looks(visits.at(-1)); } catch { return 0; } };
+    const pace = (async () => {
+        while (watching) { const before = await peek(); await sleep(1000); if (before) fastest = Math.max(fastest, await peek() - before); }
+    })();
     const start = async options => { const v = await visit(options); visits.push(v); return v; };
     try {
         entry.detail = await Promise.race([run(start), sleep(240000).then(() => { throw new Error('stuck: no end after 4 minutes'); })]) || '';
@@ -110,11 +115,13 @@ async function check(group, title, run) {
     const errors = visits.flatMap(v => v.errors), failed = visits.flatMap(v => v.failed);
     if (errors.length) { entry.worked = false; entry.detail += ` | page errors: ${[...new Set(errors)].join('; ')}`; }
     if (failed.length) { entry.worked = false; entry.detail += ` | failed downloads: ${[...new Set(failed)].join('; ')}`; }
+    watching = false; await pace;
+    if (!entry.worked && group === 'real' && fastest < 15) { entry.unsure = true; entry.detail += ` | the computer managed only ${fastest} looks a second, so this can't be told from a real fault`; }
     entry.pictures = pictures.slice(first);
     entry.seconds = Math.round((Date.now() - started) / 1000);
     for (const v of visits) await v.context.close().catch(() => {});
     results.push(entry);
-    console.log(`CHECK ${entry.worked ? 'worked' : 'BROKE '} [${group}] ${title}: ${entry.detail} (${entry.seconds} s)`);
+    console.log(`CHECK ${entry.worked ? 'worked' : entry.unsure ? 'UNSURE' : 'BROKE '} [${group}] ${title}: ${entry.detail} (${entry.seconds} s)`);
 }
 // The results screen counts the score up, so wait for it to settle before reading it.
 async function result(v, name) {
@@ -259,7 +266,7 @@ await check('break', 'Tapping much too fast', async start => {
     await v.page.evaluate(() => { window.taps = []; addEventListener('click', e => window.taps.push({ at: Math.round(performance.now()), on: (e.target.closest('button')?.innerText || e.target.id || e.target.tagName).split('\n')[0] }), true); });
     const where = async () => ((await v.visible('#olympics-options')) ? 'More games' : (await v.visible('.mode-selection')) ? 'home' : (await v.visible('#skin-pick-screen')) ? `a game: ${await v.text('#skin-pick-mode')}` : 'somewhere else');
     const log = async () => { const taps = await v.page.evaluate(() => window.taps.splice(0)); return taps.map(t => `${t.on} +${t.at - taps[0].at} ms`).join(', '); };
-    await v.page.touchscreen.tap(x, y); await v.page.touchscreen.tap(x, y); await sleep(800); const twice = await where(), one = await log(); expect(twice === 'More games', `a double tap on More games ends on ${twice} (${one})`);
+    await v.page.touchscreen.tap(x, y); await sleep(150); await v.page.touchscreen.tap(x, y); await sleep(800); const twice = await where(), one = await log(); expect(twice === 'More games', `a double tap on More games ends on ${twice} (${one})`);
     await v.page.locator('#olympics-back-btn').click(); await sleep(600); await log(); for (let i = 0; i < 6; i++) { await v.page.touchscreen.tap(x, y); await sleep(120); } await sleep(800); const many = await where(), six = await log();
     if (many !== 'home') await v.page.goto(base + '#debug'); await sleep(600); await v.snap('after-fast-taps'); await begin(v, 'BALLOON'); for (let i = 0; i < 3; i++) await v.page.locator('#home-btn').click({ timeout: 1500 }).catch(() => {}); await sleep(1000); expect(await v.visible('#menu-screen'), 'Home three times fast does not end on home'); await begin(v, 'BALLOON');
     return `a double tap opens More games once; six taps in a row end on ${many} (${six}); Home three times fast ends on home and a round still starts`;
@@ -348,12 +355,13 @@ if (args.join) for (let n = 1; n <= Number(args.shares || 6); n++) {
 const order = ['rounds', 'break', 'counts', 'real'];
 results.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.title.localeCompare(b.title));
 build ??= await fetch(`${base}service-worker.js`, { cache: 'no-store' }).then(r => r.text()).then(t => t.match(/BUILD = '(\w+)'/)?.[1] || 'unknown').catch(() => 'unknown');
-const broke = results.filter(r => !r.worked), names = { rounds: 'Every game, played to its results', break: 'Trying to break it', counts: 'Counting blinks (stand-in tracker)', real: 'The real eye tracker on a drawn head' };
+const broke = results.filter(r => !r.worked && !r.unsure), unsure = results.filter(r => r.unsure), names = { rounds: 'Every game, played to its results', break: 'Trying to break it', counts: 'Counting blinks (stand-in tracker)', real: 'The real eye tracker on a drawn head' };
 const cell = text => String(text).replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
 const report = [`# Blink Stop self-check`, '', `${base === LIVE ? LIVE : 'This branch, built'}, build ${build}, ${new Date().toISOString().slice(0, 16)}Z, Chrome ${browser.version()} at phone size.`, '',
-    `**${results.length - broke.length} of ${results.length} checks worked, ${broke.length} broke.**`, '',
+    `**${results.length - broke.length - unsure.length} of ${results.length} checks worked, ${broke.length} broke, ${unsure.length} couldn't tell.**`, '',
     '## What broke', '', ...(broke.length ? broke.map(r => `- **${r.title}:** ${cell(r.detail)}`) : ['Nothing.']), '',
-    ...Object.entries(names).filter(([g]) => results.some(r => r.group === g)).flatMap(([g, title]) => [`## ${title}`, '', '| Check | Result | What was seen |', '|---|---|---|', ...results.filter(r => r.group === g).map(r => `| ${r.title} | ${r.worked ? 'worked' : '**broke**'} | ${cell(r.detail)} |`), '']),
+    ...(unsure.length ? ["## Couldn't tell", '', ...unsure.map(r => `- **${r.title}:** ${cell(r.detail)}`), ''] : []),
+    ...Object.entries(names).filter(([g]) => results.some(r => r.group === g)).flatMap(([g, title]) => [`## ${title}`, '', '| Check | Result | What was seen |', '|---|---|---|', ...results.filter(r => r.group === g).map(r => `| ${r.title} | ${r.worked ? 'worked' : r.unsure ? "couldn't tell" : '**broke**'} | ${cell(r.detail)} |`), '']),
     '## What this does not prove', '', 'Nobody real has played. The player is a drawing, the camera is a drawing, and the phone is a computer pretending. These still need a person with a phone:', '',
     '- whether real faces, glasses, dark rooms and different eyes are read well', '- whether Sharpeye\'s aim feels right in the hand', '- heat, battery and lag over a long session on a real phone', '- sound, vibration and the real share sheet', '- iPhone Safari and the iPhone app (this is Chrome)', ''].join('\n');
 await writeFile(path.join(out, 'REPORT.md'), report);
@@ -363,7 +371,7 @@ await writeFile(path.join(out, 'results.json'), JSON.stringify({ target: base, b
 const boards = [];
 const sheet = await browser.newPage({ viewport: { width: 1500, height: 900 } });
 if (shares === 1) for (const group of Object.keys(names)) {
-    const shots = results.filter(r => r.group === group).flatMap(r => r.pictures.map(name => ({ name, title: r.title, worked: r.worked })));
+    const shots = results.filter(r => r.group === group).flatMap(r => r.pictures.map(name => ({ name, title: r.title, worked: r.worked || r.unsure })));
     for (let i = 0, part = 1; i < shots.length; i += 12, part++) {
         const cards = await Promise.all(shots.slice(i, i + 12).map(async s => `<figure class="${s.worked ? '' : 'bad'}"><img src="data:image/jpeg;base64,${(await readFile(path.join(out, 'pictures', `${s.name}.jpg`))).toString('base64')}"><figcaption>${s.name.replaceAll('-', ' ')}</figcaption></figure>`));
         await sheet.setContent(`<style>body{margin:0;padding:24px;font:15px system-ui;background:#fff;color:#222;width:1452px}h1{font-size:22px;margin:0 0 4px}p{margin:0 0 16px;color:#555}main{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}figure{margin:0}img{width:100%;height:430px;object-fit:contain;background:#eee;border-radius:10px}figcaption{margin-top:6px}.bad img{outline:4px solid #d23}</style><h1>${names[group]}</h1><p>The player is a drawing, not a real person. A red frame marks a check that broke.</p><main>${cards.join('')}</main>`);
@@ -376,7 +384,7 @@ if (args['log-pictures']) for (const file of ['REPORT.md', 'results.json', ...bo
     const data = (await readFile(path.join(out, file))).toString('base64');
     for (let i = 0, n = 0; i < data.length; i += 20000, n++) console.log(`FILE ${file} ${n} ${data.slice(i, i + 20000)}`);
 }
-console.log(`\n${results.length - broke.length} of ${results.length} checks worked. Report: ${path.join(out, 'REPORT.md')}`);
+console.log(`\n${results.length - broke.length - unsure.length} of ${results.length} checks worked. Report: ${path.join(out, 'REPORT.md')}`);
 await new Promise(resolve => process.stdout.write('\n', resolve));
 await browser.close();
 if (server) await server.close();

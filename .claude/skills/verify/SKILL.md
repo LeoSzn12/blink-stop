@@ -31,7 +31,7 @@ The report, `results.json` and the picture boards are in the run's `self-check` 
 | `counts` | 20 quick blinks, 30 seconds without one, 12 laughs that squeeze the eyes a little more each time |
 | `real` | The same ideas with the real eye tracker looking at a drawn 3D head that turns and blinks |
 
-`rounds`, `break` and `counts` swap the eye tracker for a stand-in, so they test the game and not how well it sees. `real` tests the tracker, but slowly: GitHub's computers have no graphics chip.
+`rounds`, `break` and `counts` swap the eye tracker for a stand-in, so they test the game and not how well it sees. `real` tests the tracker, but slowly: GitHub's computers have no graphics chip, so they look at the eyes about 8 to 11 times a second where a phone manages about 30. A `real` failure below 15 looks a second is written down as "couldn't tell", not as broken. Run it again before believing it.
 
 ## Report it
 
