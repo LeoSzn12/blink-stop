@@ -3,8 +3,12 @@
 //
 //   node .claude/skills/verify/self-check.mjs --target=live            the site players use
 //   node .claude/skills/verify/self-check.mjs --target=built           this branch (npm run build first)
-//   ... --only=rounds,break,counts,real      some of the groups     --out=folder     --log-pictures
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+//   ... --only=rounds,break,counts,real   some of the groups     --share=2/3   every third check from the second
+//   ... --out=folder     --join=folder    one report from the shares already run     --log-pictures
+//
+// The checks don't depend on each other. On GitHub each share runs on its own computer at the same
+// time (never two on one computer: that would slow the game and spoil what is measured).
+import { mkdir, writeFile, readFile, readdir, copyFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -13,6 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const out = path.resolve(args.out || 'build/self-check');
 const only = args.only ? String(args.only).split(',') : ['rounds', 'break', 'counts', 'real'];
+const [share, shares] = String(args.share || '1/1').split('/').map(Number);
 const LIVE = 'https://www.playblinkstop.com/';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -87,9 +92,10 @@ const playing = (v, ms = v.real ? 45000 : 15000) => v.page.locator('#game-hud').
 
 // ---------- Writing it down ----------
 const results = [];
+let turn = 0;
 const expect = (ok, why) => { if (!ok) throw new Error(why); };
 async function check(group, title, run) {
-    if (!only.includes(group)) return;
+    if (args.join || !only.includes(group) || turn++ % shares !== share - 1) return;
     const entry = { group, title, worked: false, detail: '', pictures: [] }, started = Date.now(), first = pictures.length;
     const visits = [];
     const start = async options => { const v = await visit(options); visits.push(v); return v; };
@@ -99,7 +105,7 @@ async function check(group, title, run) {
     } catch (error) {
         entry.detail = error.message.split('\n')[0];
         const last = visits.at(-1);
-        if (last) await last.snap(`stopped-${results.length + 1}`).catch(() => {});
+        if (last) await last.snap(`stopped-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`).catch(() => {});
     }
     const errors = visits.flatMap(v => v.errors), failed = visits.flatMap(v => v.failed);
     if (errors.length) { entry.worked = false; entry.detail += ` | page errors: ${[...new Set(errors)].join('; ')}`; }
@@ -300,10 +306,22 @@ await check('real', 'Real tracker: Sharpeye aim follows the head', async start =
 await check('real', 'Real tracker: empty room, then a face', async start => { const v = await head(start); await v.set({ none: true }); await open(v, 'BALLOON'); await sleep(6000); await v.snap('real-no-face'); const said = (await v.text('#ready-text')).trim(); expect(!/blink twice/i.test(said), 'it says it found eyes in an empty room'); await v.set({ none: false }); await v.page.locator('#ready-prompt[data-state="ready"]').waitFor({ timeout: 30000 }); return `says "${said}", then finds the face`; });
 
 // ---------- The report ----------
-const build = await fetch(`${base}service-worker.js`, { cache: 'no-store' }).then(r => r.text()).then(t => t.match(/BUILD = '(\w+)'/)?.[1] || 'unknown').catch(() => 'unknown');
+let build = null;
+if (args.join) for (let n = 1; n <= Number(args.shares || 6); n++) {
+    const dir = (await readdir(args.join)).find(name => name.endsWith(`-${n}`)) || String(n);
+    const part = JSON.parse(await readFile(path.join(args.join, dir, 'results.json'), 'utf8').catch(() => 'null'));
+    // A share that never reported is not a pass.
+    if (!part) { results.push({ group: 'rounds', title: `Share ${n} of the checks`, worked: false, detail: 'gave no result, so its checks did not run', pictures: [] }); continue; }
+    results.push(...part.results);
+    base = part.target; build = part.build;
+    for (const r of part.results) for (const name of r.pictures) await copyFile(path.join(args.join, dir, 'pictures', `${name}.jpg`), path.join(out, 'pictures', `${name}.jpg`));
+}
+const order = ['rounds', 'break', 'counts', 'real'];
+results.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.title.localeCompare(b.title));
+build ??= await fetch(`${base}service-worker.js`, { cache: 'no-store' }).then(r => r.text()).then(t => t.match(/BUILD = '(\w+)'/)?.[1] || 'unknown').catch(() => 'unknown');
 const broke = results.filter(r => !r.worked), names = { rounds: 'Every game, played to its results', break: 'Trying to break it', counts: 'Counting blinks (stand-in tracker)', real: 'The real eye tracker on a drawn head' };
 const cell = text => String(text).replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
-const report = [`# Blink Stop self-check`, '', `${args.target === 'built' ? 'This branch, built' : LIVE}, build ${build}, ${new Date().toISOString().slice(0, 16)}Z, Chrome ${browser.version()} at phone size.`, '',
+const report = [`# Blink Stop self-check`, '', `${base === LIVE ? LIVE : 'This branch, built'}, build ${build}, ${new Date().toISOString().slice(0, 16)}Z, Chrome ${browser.version()} at phone size.`, '',
     `**${results.length - broke.length} of ${results.length} checks worked, ${broke.length} broke.**`, '',
     '## What broke', '', ...(broke.length ? broke.map(r => `- **${r.title}:** ${cell(r.detail)}`) : ['Nothing.']), '',
     ...Object.entries(names).filter(([g]) => results.some(r => r.group === g)).flatMap(([g, title]) => [`## ${title}`, '', '| Check | Result | What was seen |', '|---|---|---|', ...results.filter(r => r.group === g).map(r => `| ${r.title} | ${r.worked ? 'worked' : '**broke**'} | ${cell(r.detail)} |`), '']),
@@ -315,7 +333,7 @@ await writeFile(path.join(out, 'results.json'), JSON.stringify({ target: base, b
 // Picture boards: a few big sheets instead of dozens of files.
 const boards = [];
 const sheet = await browser.newPage({ viewport: { width: 1500, height: 900 } });
-for (const group of Object.keys(names)) {
+if (shares === 1) for (const group of Object.keys(names)) {
     const shots = results.filter(r => r.group === group).flatMap(r => r.pictures.map(name => ({ name, title: r.title, worked: r.worked })));
     for (let i = 0, part = 1; i < shots.length; i += 12, part++) {
         const cards = await Promise.all(shots.slice(i, i + 12).map(async s => `<figure class="${s.worked ? '' : 'bad'}"><img src="data:image/jpeg;base64,${(await readFile(path.join(out, 'pictures', `${s.name}.jpg`))).toString('base64')}"><figcaption>${s.name.replaceAll('-', ' ')}</figcaption></figure>`));
@@ -333,4 +351,4 @@ console.log(`\n${results.length - broke.length} of ${results.length} checks work
 await new Promise(resolve => process.stdout.write('\n', resolve));
 await browser.close();
 if (server) await server.close();
-process.exit(broke.length && !args['log-pictures'] ? 1 : 0);
+process.exit(broke.length && !process.env.GITHUB_ACTIONS ? 1 : 0); // on GitHub the report says it, not a red cross

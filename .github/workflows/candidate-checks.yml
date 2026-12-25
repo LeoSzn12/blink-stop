@@ -16,14 +16,20 @@ on:
 
 permissions:
   contents: read
+  actions: read # the self-check report collects the shares of its own run
 
 jobs:
   # Plays every game on the live site or on this branch, tries to break it, and reports with
-  # pictures. Only when asked for by hand; it changes nothing and sends nothing.
+  # pictures. Only when asked for by hand; it changes nothing and sends nothing. Six computers
+  # share the checks, then one joins what they saw into a single report.
   self-check:
     if: github.event_name == 'workflow_dispatch' && inputs.self_check != 'off'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -40,14 +46,39 @@ jobs:
         env:
           TARGET: ${{ inputs.self_check }}
           ONLY: ${{ inputs.only }}
-        run: CHROME_PATH="$(command -v google-chrome)" node .claude/skills/verify/self-check.mjs --target="$TARGET" --only="$ONLY" --log-pictures
+          SHARE: ${{ matrix.share }}
+        run: CHROME_PATH="$(command -v google-chrome)" node .claude/skills/verify/self-check.mjs --target="$TARGET" --only="$ONLY" --share="$SHARE/6"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        with:
+          name: self-check-share-${{ matrix.share }}
+          path: build/self-check
+          retention-days: 14
+
+  self-check-report:
+    needs: self-check
+    if: ${{ !cancelled() && needs.self-check.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Collect what each computer saw
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --pattern 'self-check-share-*' --dir build/shares
+      - name: Write one report
+        run: CHROME_PATH="$(command -v google-chrome)" node .claude/skills/verify/self-check.mjs --join=build/shares --log-pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: self-check
           path: build/self-check
           retention-days: 14
-          if-no-files-found: ignore
 
   test:
     if: github.event_name != 'workflow_dispatch' || inputs.self_check == 'off'
