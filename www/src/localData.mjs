@@ -3,7 +3,9 @@ const BEST_MODES = ['CLASSIC', 'ENDURANCE', 'DAILY', 'SURPRISE', 'DISTRACT', 'BA
 export const GAME_KEYS = [
     'blink_lb_CLASSIC', 'blink_lb_PRECISION', 'blink_lb_ENDURANCE', 'blink_lb_DAILY', 'blink_lb_SURPRISE', 'blink_lb_DISTRACT', 'blink_lb_BALLOON', 'blink_lb_FLASH', 'blink_lb_BEAT', 'blink_lb_PUMP',
     ...BEST_MODES.map(mode => `blink_best_${mode}`),
-    'blink_theme_purple', 'blink_skin', 'blink_line', 'blink_lite_tracker', 'blink_haptics', 'blink_sound', 'blink_music', 'blink_app_banner_dismissed',
+    // Blink Rush, Sharpeye (its one-minute rounds and the longer ones before them) and Blink Slice.
+    ...['RUSH', 'SHARPEYE', 'SHARPEYE_60', 'NINJA'].flatMap(game => [`blink_lb_${game}`, `blink_best_${game}`]),
+    'blink_theme_purple', 'blink_skin', 'blink_sharp_look', 'blink_line', 'blink_lite_tracker', 'blink_haptics', 'blink_sound', 'blink_music', 'blink_app_banner_dismissed',
     'blink_daily', 'blink_party',
 ];
 

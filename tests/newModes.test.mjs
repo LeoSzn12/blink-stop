@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { measurePose, createHeadAim, createMovingBlink, REACH } from '../src/aim.mjs';
-import { createSharpRound, createTargetDraw, targetAt, drawSharp, sharpField, SHELF, SHARP_START_S, SHARP_MAX_S } from '../src/sharpeye.mjs';
+import { createSharpRound, createTargetDraw, targetAt, drawSharp, sharpField, SHELF, SHARP_S, SHARP_LOOKS, STREAK_BONUS, STREAK_POINTS } from '../src/sharpeye.mjs';
 import { createNinjaRound, ninjaWave, itemY, isUp, clearTime, drawNinja, SLICE_LINE, NINJA_LIVES, GOLD_FRUIT } from '../src/ninja.mjs';
-import { createArcade } from '../src/arcade.mjs';
+import { createArcade, eyePlaces, onScreen } from '../src/arcade.mjs';
 import { POINT_GAMES, POINT_MODES, pointTitle } from '../src/pointGames.mjs';
 import { resultDetails, challengeCode, parseChallenge, challengeUrl, parseChallengeLink, challengeHeadline, inviteLine, formatScore } from '../src/share.mjs';
 import { selfieCaption } from '../src/skins.mjs';
@@ -111,19 +111,17 @@ function playSharp({ seed = 1, seconds = 1.6, miss = 0, limit = 600000 } = {}) {
     return { round, seconds: round.elapsed(now), most, kinds };
 }
 
-test('Sharpeye: hits add time, so better aim plays longer, and every run ends', () => {
+test('Sharpeye: one minute for everyone, and better aim scores more in it', () => {
     const idle = playSharp({ seconds: 9999 }), slow = playSharp({ seconds: 3 }), fair = playSharp({ seconds: 1.8, miss: 2 }), sharp = playSharp({ seconds: 0.9 });
-    near(idle.seconds, SHARP_START_S + 1, 0.5, 'nobody aiming');
+    assert.equal(SHARP_S, 60);
+    for (const run of [idle, slow, fair, sharp]) near(run.seconds, SHARP_S + 1, 0.5, 'a minute, however well you aim');
     assert.equal(idle.round.score, 0);
-    assert.ok(slow.seconds > 34 && slow.seconds < fair.seconds, `slow ${slow.seconds}`);
-    assert.ok(fair.seconds > 45 && fair.seconds < 150, `fair ${fair.seconds}`);
-    assert.ok(sharp.seconds < 600, `even a sharp player runs out: ${sharp.seconds}`);
-    assert.ok(sharp.round.score > fair.round.score * 1.5);
+    assert.ok(slow.round.score > 10 && fair.round.score > slow.round.score && sharp.round.score > fair.round.score * 1.5, `${slow.round.score} ${fair.round.score} ${sharp.round.score}`);
     assert.ok(sharp.most <= 3, 'never crowded');
     assert.deepEqual([...sharp.kinds].sort(), ['BULL', 'CAN', 'DUCK', 'STAR']);
 });
 
-test('Sharpeye: a blink that hits nothing costs only the streak, and time never passes the cap', () => {
+test('Sharpeye: a blink that hits nothing costs only the streak, and no hit adds time', () => {
     const round = createSharpRound({ seed: 3 }); round.setView(sharpField(400, 800));
     let now = 0; for (; now < 900; now += 16) round.update(now);
     const left = round.timeLeft();
@@ -131,8 +129,14 @@ test('Sharpeye: a blink that hits nothing costs only the streak, and time never 
     assert.equal(round.timeLeft(), left); assert.equal(round.score, 0);
     assert.equal(round.fire(now + 50, [{ t: now, x: 0.5, y: 0.5 }]), null, 'one blink, one shot');
     assert.equal(round.fire(now + 500, []), null, 'no shot before the aim is known');
-    for (let i = 0; i < 12; i++) { const until = now + 900; for (; now < until; now += 16) round.update(now); const t = round.targets.find(t => !t.hitAt && !t.leftAt); if (t) round.fire(now, [{ t: now, ...targetAt(t, now) }]); assert.ok(round.timeLeft() <= SHARP_MAX_S); }
-    assert.ok(round.hits >= 10); assert.equal(round.bulls, round.hits, 'dead centre counts as dead centre');
+    for (let i = 0; i < 12; i++) { const until = now + 900; for (; now < until; now += 16) round.update(now); const t = round.targets.find(t => !t.hitAt && !t.leftAt); if (t) round.fire(now, [{ t: now, ...targetAt(t, now) }]); near(round.timeLeft(), SHARP_S - round.elapsed(now), 0.05, 'the clock only runs down'); }
+    assert.ok(round.hits >= 10); assert.ok(round.best >= STREAK_BONUS); assert.equal(round.bulls, round.hits, 'dead centre counts as dead centre');
+});
+
+test('Sharpeye: every fifth hit in a row is worth three points more', () => {
+    const round = createSharpRound({ seed: 6 }); round.setView(sharpField(400, 800)); let now = 0, plain = 0, hot = 0;
+    for (; hot < 2; now += 16) { round.update(now); const t = round.targets.find(t => !t.hitAt && !t.leftAt && now - t.bornAt > 300); const shot = t && round.fire(now, [{ t: now, ...targetAt(t, now) }]); if (!shot) continue; plain += shot.points; hot += shot.hot ? 1 : 0; assert.equal(shot.hot, round.hits % STREAK_BONUS === 0); assert.equal(round.score, plain + hot * STREAK_POINTS); }
+    assert.equal(round.hits, 10);
 });
 
 test('Sharpeye: targets stand around the face, never on it, and never twice running in one corner', () => {
@@ -227,12 +231,13 @@ test('Blink Slice: more in one blink is worth more, a late camera still counts',
 const canvas = calls => { const own = { measureText: () => ({ width: 50 }), createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }) }; return new Proxy(own, { get: (t, k) => t[k] ?? ((...a) => { for (const v of a) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${String(k)}(${a})`); calls.push(k); }), set: () => true }); };
 
 test('both games draw every moment on every screen, still or moving', () => {
-    for (const [w, h] of [[390, 844], [750, 1334], [1440, 900], [834, 1112]]) for (const reducedMotion of [false, true]) {
+    assert.deepEqual(SHARP_LOOKS, ['CARNIVAL', 'LASER']);
+    for (const look of SHARP_LOOKS) for (const eyes of [null, [{ x: 150, y: 300 }, { x: 240, y: 300 }]]) for (const [w, h] of [[390, 844], [750, 1334], [1440, 900], [834, 1112]]) for (const reducedMotion of [false, true]) {
         const calls = [], ctx = canvas(calls), ninja = createNinjaRound({ seed: 3 }), sharp = createSharpRound({ seed: 3 }); sharp.setView(sharpField(w, h));
         for (let now = 0; now < 40000; now += 40) {
             ninja.update(now); if (now % 560 === 0) ninja.blink(now); drawNinja(ctx, ninja, w, h, now, { reducedMotion });
             sharp.update(now); const t = sharp.targets.find(t => !t.hitAt && !t.leftAt); if (t && now % 1000 === 0) sharp.fire(now, [{ t: now, ...targetAt(t, now) }]); else if (now % 1000 === 480) sharp.fire(now, [{ t: now, x: 0.5, y: 0.5 }]);
-            drawSharp(ctx, sharp, { x: 0.5, y: 0.5 }, w, h, now, { reducedMotion, settling: now < 300 ? 0.5 : 0 });
+            drawSharp(ctx, sharp, { x: 0.5, y: 0.5 }, w, h, now, { reducedMotion, look, eyes, settling: now < 300 ? 0.5 : 0 });
         }
         assert.equal(calls.filter(c => c === 'save').length, calls.filter(c => c === 'restore').length, 'the canvas is left as it was found');
     }
@@ -257,6 +262,21 @@ test('the runner plays both games from tracked pictures alone', () => {
     for (; now < 20000; now += 33) { arcade.frame(ctx, 390, 844, now, {}); const s = arcade.debug(now); if (s.signal === 'GO' && s.up === s.fruit) arcade.blink(now); }
     assert.ok(arcade.result().score >= 8); assert.match(arcade.result().line, /fruit sliced/);
     arcade.stop(); assert.equal(arcade.active, false); assert.equal(arcade.timeLeft(), null);
+});
+
+test('the laser leaves the eyes the player sees, and both looks play the same game', () => {
+    const lm = head(); lm[33] = { x: 0.3, y: 0.4 }; lm[133] = { x: 0.4, y: 0.4 }; lm[362] = { x: 0.6, y: 0.4 }; lm[263] = { x: 0.7, y: 0.4 };
+    const eyes = eyePlaces(lm, 480, 640).map(eye => onScreen(eye, 390, 844)), scale = 844 / 640;
+    near(eyes[0].x, 195 + 0.15 * 480 * scale, 0.01, 'mirrored, like the picture'); near(eyes[1].x, 195 - 0.15 * 480 * scale, 0.01, 'and the other'); near(eyes[0].y, 0.4 * 844, 0.01, 'height');
+    assert.equal(eyePlaces([], 480, 640), null); assert.equal(eyePlaces(lm, 0, 0), null); assert.equal(eyePlaces(null, 480, 640), null);
+    const played = SHARP_LOOKS.map(look => {
+        const notes = [], arcade = createArcade({ audio: { ctx: { currentTime: 0 }, tone: (f, at, length, o) => notes.push(o?.type), hiss() {} }, haptics: { fire() {} }, callout() {}, onScore() {}, onLives() {} });
+        arcade.start('SHARPEYE', 11, { look }); let now = 0, yaw = 0, pitch = 0, close = 0;
+        for (; now < 12000; now += 33) { const seen = arcade.debug(now), target = seen.targets?.[0]; if (target && seen.aim) { yaw += Math.max(-1.5, Math.min(1.5, (seen.aim.x - target.x) * 12)); pitch += Math.max(-1, Math.min(1, (target.y - seen.aim.y) * 12)); if (close <= -8 && seen.on) close = 4; } arcade.look(head({ yaw, pitch }), close-- > 0 ? { left: 0.04, right: 0.04 } : { left: 0.33, right: 0.33 }, now, W, H); arcade.frame(canvas([]), 390, 844, now, {}); }
+        return { score: arcade.result().score, shots: arcade.round.shots, notes };
+    });
+    assert.ok(played[0].score > 0); assert.equal(played[0].score, played[1].score); assert.equal(played[0].shots, played[1].shots);
+    assert.notDeepEqual(played[0].notes, played[1].notes, 'the laser has its own sound');
 });
 
 test('points travel: results, codes, race links, party and photo know both games', () => {
