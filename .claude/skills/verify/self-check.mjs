@@ -95,6 +95,7 @@ const results = [];
 let turn = 0;
 const expect = (ok, why) => { if (!ok) throw new Error(why); };
 async function check(group, title, run) {
+    if (args.match && !title.includes(args.match)) return;
     if (args.join || !only.includes(group) || turn++ % shares !== share - 1) return;
     const entry = { group, title, worked: false, detail: '', pictures: [] }, started = Date.now(), first = pictures.length;
     const visits = []; let fastest = 0, watching = group === 'real';
