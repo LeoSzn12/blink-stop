@@ -32,7 +32,7 @@
       const pose = (yaw, pitch, open) => { const k = [yaw, pitch, open].join(); if (!poses.has(k)) poses.set(k, __card(labHead.render(480, 640, { yaw, pitch, open, smile: 0, noise: 5, seed: 7 }))); return poses.get(k); };
       if (S.head) { canvas.width = 480; canvas.height = 640; window.__pose = pose; }
       const paint = () => {
-        if (S.head) { ctxHead.drawImage(pose(step(eye.yaw, 2, 14), step(eye.pitch, 3, 12), eye.open > .5 ? 1 : .03), 0, 0); ctxHead.fillStyle = `rgb(${90 + (performance.now() / 33 | 0) % 40},100,120)`; ctxHead.fillRect(0, 0, 12, 12); return; }
+        if (S.head) { ctxHead.drawImage(pose(step(eye.yaw, 2, 14), step(eye.pitch, 3, 12), eye.open > .5 ? 1 : .03), Math.sin(performance.now() / 700) * 2, Math.sin(performance.now() / 500) * 1.5); ctxHead.fillStyle = `rgb(${90 + (performance.now() / 33 | 0) % 40},100,120)`; ctxHead.fillRect(0, 0, 12, 12); return; }
         const t = performance.now() / 1000, W = canvas.width, H = canvas.height, o = { t, smile: eye.smile, dx: eye.dx + eye.yaw * 2.4 + Math.sin(t) * 2, dy: eye.dy + Math.sin(t * 1.4) * 1.5 };
         if (eye.two) { labFace.drawFace(ctx, W, H, { ...o, who: eye.who, scale: .6, dx: (S.close ? -76 : -115) / .6, open: eye.open }); labFace.drawFace(sctx, W / 2, H, { ...o, who: eye.other || 'sam', scale: 1.2, dx: S.close ? -74 : 0, open: eye.open2 ?? 1 }); ctx.drawImage(side, W / 2, 0); }
         else labFace.drawFace(ctx, W, H, { ...o, who: eye.who, open: eye.open, scale: eye.scale });
