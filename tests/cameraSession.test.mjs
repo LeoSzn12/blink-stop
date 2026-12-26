@@ -339,6 +339,36 @@ test('ended camera track during calibration returns to actionable camera error',
   assert.match(h.el('camera-error').textContent, /camera/i);
 });
 
+test('the camera cutting out mid-round keeps the score and says why', async () => {
+  const h = harness();
+  h.debug.startGame('BALLOON'); await h.settle(); await h.timers();
+  for (let i = 0; i < 10; i++) { h.setClock(i * 400); h.tickInference(); h.deliver(); await h.settle(); h.raf(); }
+  assert.equal(h.debug.getState(), 'BALLOON');
+  Object.defineProperty(h.debug.balloonRound(), 'score', { value: 7 });
+  h.tracks[0].end(); await h.settle();
+  assert.equal(h.debug.getState(), 'GAME_OVER', 'on the results, not thrown back home');
+  assert.match(h.el('final-score-sub').innerText, /camera cut out/);
+  assert.equal(h.tracks[0].stops, 1, 'the camera is let go');
+  h.debug.startGame('BALLOON'); await h.settle(); await h.timers();
+  assert.equal(h.tracks.length, 2, 'Play again asks for the camera afresh');
+});
+test('the camera cutting out on the results screen leaves the results alone', async () => {
+  const h = harness();
+  h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();
+  h.debug.endGame('BLINK');
+  h.tracks[0].end(); await h.settle();
+  assert.equal(h.debug.getState(), 'GAME_OVER');
+});
+test('the camera cutting out in a party turn starts the turn over and keeps the scores', async () => {
+  const h = harness();
+  h.el('party-names').value = 'Ana, Ben';
+  h.click('party-start-btn');
+  h.click('party-go-btn'); await h.settle(); await h.timers();
+  h.tracks[0].end(); await h.settle();
+  assert.equal(h.debug.getState(), 'PARTY');
+  assert.match(h.el('party-message').textContent, /camera cut out, so Ana's turn starts over\. The scores so far are safe/);
+});
+
 test('demo from results immediately releases the camera and preserves the unsaved result', async () => {
   const h = harness();
   h.debug.startGame('CLASSIC'); await h.settle(); await h.timers();

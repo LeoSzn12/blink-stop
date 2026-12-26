@@ -27,7 +27,7 @@ import { pumpDollars, pumpMiss, formatDollars, PUMP_TARGET } from './pump.mjs';
 import { createHaptics, confetti, drawCallout, countUp, prefersReducedMotion } from './feedback.mjs';
 import { setupAppBanner } from './appBanner.mjs';
 import { createDebugTrace, wantsDebugTrace } from './debugTrace.mjs';
-import { createTracker, createFreezeCheck, withTimeout } from './tracker.mjs';
+import { createTracker, createFreezeCheck, withTimeout, countDownload } from './tracker.mjs';
 import { createWakeLock } from './wakeLock.mjs';
 import { safeStorage } from './localData.mjs';
 
@@ -71,15 +71,35 @@ const restartBtn = document.getElementById('restart-btn');
 const menuBtn = document.getElementById('menu-btn');
 const loadingMsg = document.getElementById('loading-msg');
 const loadingCancelBtn = document.getElementById('loading-cancel-btn');
+const loadingDownload = document.getElementById('loading-download');
+const loadingBar = document.getElementById('loading-bar');
+const loadingBarFill = document.getElementById('loading-bar-fill');
+const loadingNote = document.getElementById('loading-note');
+// How much of the eye tracker's first download has arrived (0 to 1); null when nothing is counted.
+let trackerArrived = null, waitingForTracker = false;
+function drawDownload() {
+    const shown = waitingForTracker && trackerArrived !== null;
+    loadingDownload?.classList.toggle('hidden', !shown);
+    if (!shown || !loadingDownload) return;
+    const percent = Math.floor(trackerArrived * 100);
+    loadingBarFill.style.width = `${percent}%`;
+    loadingBar.setAttribute('aria-valuenow', String(percent));
+    const note = percent >= 100 ? 'Almost ready…' : `${percent}%, first time only`;
+    if (loadingNote.textContent !== note) loadingNote.textContent = note;
+}
 // The full-screen "starting" cover, always with a way out of it.
-function showLoading(text) {
+function showLoading(text, { tracker: forTracker = false } = {}) {
     loadingMsg.innerText = text;
     loadingMsg.style.display = 'block';
     loadingCancelBtn?.classList.remove('hidden');
+    waitingForTracker = forTracker;
+    drawDownload();
 }
 function hideLoading() {
     loadingMsg.style.display = 'none';
     loadingCancelBtn?.classList.add('hidden');
+    waitingForTracker = false;
+    drawDownload();
 }
 const cameraError = document.getElementById('camera-error');
 const cameraProblem = document.getElementById('camera-problem');
@@ -736,12 +756,15 @@ function warmEyeTracking() {
         setEyeTrackingStatus(NO_GRAPHICS_MESSAGE);
         return (eyeTrackingWarm = Promise.resolve(false));
     }
-    // MediaPipe gives no download progress, so show how long it has been and what it is.
+    // A first visit downloads the tracker, so count it as it arrives. Later visits (and the app)
+    // already have it on the device: nothing to count, and their loading is left alone.
+    const onDevice = isNativeApp() || !!navigator.serviceWorker?.controller;
+    const stopCounting = onDevice ? () => {} : countDownload(window, arrived => { trackerArrived = arrived; drawDownload(); });
     const warmStart = performance.now();
     const warmText = () => {
         const s = Math.round((performance.now() - warmStart) / 1000);
         return s < 3 ? 'Getting eye tracking ready...'
-            : `Downloading the eye tracker, one time only... ${s}s${s >= 12 ? ' (Wi-Fi helps)' : ''}`;
+            : `Downloading the eye tracker, one time only... ${trackerArrived ? `${Math.floor(trackerArrived * 100)}%` : `${s}s`}${s >= 12 ? ' (Wi-Fi helps)' : ''}`;
     };
     setEyeTrackingStatus(warmText());
     eyeTrackingFailed = false;
@@ -773,7 +796,7 @@ function warmEyeTracking() {
             eyeTrackingWarm = null; // the next Play tries again
             return false;
         })
-        .finally(() => clearInterval(warmTicker));
+        .finally(() => { clearInterval(warmTicker); stopCounting(); trackerArrived = null; drawDownload(); });
     return eyeTrackingWarm;
 }
 
@@ -839,7 +862,8 @@ function hideCameraProblem() {
 }
 
 // A quick double tap must not open a menu and then start whatever sits under the
-// finger in it (Blink Olympics then Stare-down). Back buttons clear the guard.
+// finger in it (Blink Olympics then Stare-down), nor press that menu's Back button and close it
+// again. A real Back clears the guard, so the next pick works at once.
 const TAP_GUARD_MS = 450;
 let lastMenuTapAt = -Infinity;
 function tapTooSoon() { return performance.now() - lastMenuTapAt < TAP_GUARD_MS; }
@@ -921,8 +945,7 @@ async function startCameraLoop(session) {
         videoElement.srcObject = stream;
         stream.getTracks().forEach(track => track.addEventListener('ended', () => {
             if (session !== cameraSession || videoElement.srcObject !== stream) return;
-            if (party) returnToParty(); else showMenu();
-            showCameraProblem('Camera disconnected. Check your camera and try again.');
+            cameraCutOut();
         }));
 
         // Wait for video to actually play
@@ -939,7 +962,7 @@ async function startCameraLoop(session) {
         // 2. If eye tracking is still downloading, finish that first (one download, and
         // calibration time only starts once it can actually see eyes).
         if (!eyeTrackingReady && (eyeTrackingWarm || eyeTrackingFailed || typeof FaceMesh !== 'function')) {
-            showLoading('Loading eye tracking…');
+            showLoading('Loading eye tracking…', { tracker: true });
             const ready = await warmEyeTracking();
             if (session !== cameraSession || document.hidden) return false;
             if (!ready) throw Object.assign(new Error('Eye tracker unavailable'), { name: 'TrackerDownloadError' });
@@ -1082,6 +1105,7 @@ cameraRetryBtn.addEventListener('click', () => {
     startGame(retryMode);
 });
 document.getElementById('surprise-back-btn').addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     activeChallenge = null;
     document.getElementById('challenge-status').textContent = '';
@@ -1140,6 +1164,7 @@ function finishDemoAd(claim) {
 }
 
 precisionBackBtn.addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     precisionOptions.classList.add('hidden');
     // Precision is picked in More Games, so Back goes one step, to there.
@@ -2284,12 +2309,14 @@ function endQuick(faceLost) {
 
 // ---------- Party tournament ----------
 document.getElementById('party-back-btn').addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     partyOptions.classList.add('hidden');
     modeSelection.classList.remove('hidden');
     modeSelection.querySelector('[data-mode="PARTY"]')?.focus();
 });
 document.getElementById('olympics-back-btn').addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     olympicsOptions.classList.add('hidden');
     modeSelection.classList.remove('hidden');
@@ -2342,6 +2369,7 @@ document.getElementById('scoreboard-btn')?.addEventListener('click', () => {
     document.getElementById('scoreboard-back-btn')?.focus();
 });
 document.getElementById('scoreboard-back-btn')?.addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     scoreboardOptions.classList.add('hidden');
     modeSelection.classList.remove('hidden');
@@ -3411,7 +3439,7 @@ function showMenu() {
 // results, photo and clip are still there when you come back from posting them.
 const AWAY_ENGINE_MS = 30000;
 let hiddenAt = null;
-let interrupted = false; // this round ended because the player left the page
+let interrupted = null; // what cut this round short: 'left' (the player left the page) or 'camera'
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
         // Phones can take the tracker's graphics memory while the page is away: start fresh
@@ -3434,20 +3462,41 @@ document.addEventListener('visibilitychange', () => {
     } else if (party) {
         // Mid-party, the turn starts over but the party and its scores are kept.
         if (videoElement.srcObject || gameState !== 'PARTY' || starting) returnToParty();
-    } else if (keepsScoreWhenLeft()) {
-        interrupted = true;
-        if (gameState === 'BALLOON') endBalloon(true);
-        else if (gameState === 'BEAT') endQuick(true);
-        else if (gameState === 'RUSH') endRush(true);
-        else if (gameState === 'ARCADE') endArcade(true);
-        else endGame('DISQUALIFIED');
-        interrupted = false;
-        gameOverCameraStop.cancel();
-        stopCameraAndDetection();
+    } else if (keepsScoreWhenCut()) {
+        endCutShort('left');
     } else if (videoElement.srcObject || gameState !== 'MENU' || starting) showMenu();
     releaseWarmCamera();
 });
-function keepsScoreWhenLeft() {
+// The camera went away by itself (unplugged, or taken by the phone). Same promise as leaving the
+// page: a solo score so far goes to the results screen, and a party keeps its scores.
+function cameraCutOut() {
+    const starting = loadingMsg.style.display === 'block';
+    if (gameState === 'GAME_OVER' && !starting) {
+        gameOverCameraStop.cancel();
+        stopCameraAndDetection();
+    } else if (party) {
+        const who = partyTurn && party.current() ? `${party.current()}'s turn` : 'this round';
+        returnToParty();
+        partyMessage.textContent = `The camera cut out, so ${who} starts over. The scores so far are safe.`;
+    } else if (keepsScoreWhenCut()) {
+        endCutShort('camera');
+    } else {
+        showMenu();
+        showCameraProblem('Camera disconnected. Check your camera and try again.');
+    }
+}
+function endCutShort(why) {
+    interrupted = why;
+    if (gameState === 'BALLOON') endBalloon(true);
+    else if (gameState === 'BEAT') endQuick(true);
+    else if (gameState === 'RUSH') endRush(true);
+    else if (gameState === 'ARCADE') endArcade(true);
+    else endGame('DISQUALIFIED');
+    interrupted = null;
+    gameOverCameraStop.cancel();
+    stopCameraAndDetection();
+}
+function keepsScoreWhenCut() {
     if (gameState === 'ARCADE') return arcade.round?.score > 0;
     if (['BALLOON', 'BEAT', 'RUSH'].includes(gameState)) return ((gameState === 'BALLOON' ? balloonRound : gameState === 'RUSH' ? rushRound : quickRound)?.score || 0) > 0;
     return ['PLAYING', 'ENDURANCE'].includes(gameState) && TIMED_MODES.includes(currentMode) && Date.now() - startTime >= 1000;
@@ -3655,7 +3704,10 @@ function updateGameLoop() {
 // How the round went. The results page takes its colours, and Buddy his face, from this.
 function setTone(tone) { gameOverScreen.dataset.tone = tone; }
 const WIN_TITLES = ['Perfect!', 'Exactly $10.00!', 'So close!', 'Theme unlocked', 'You made it', 'Balloon champion!', 'Rock star eyes!', 'Rush champion!', ...POINT_MODES.map(mode => POINT_GAMES[mode].titles[0][1])];
-function leftText() { return interrupted ? 'You left the game, so the round stopped here' : 'Your face left the frame'; }
+function leftText() {
+    return interrupted === 'camera' ? 'The camera cut out, so the round stopped here'
+        : interrupted ? 'You left the game, so the round stopped here' : 'Your face left the frame';
+}
 function endGame(reason = 'BLINK') {
     menuBtn.innerText = party ? 'Back to party' : 'Home';
     surpriseRound = null;
@@ -3781,7 +3833,7 @@ function endGame(reason = 'BLINK') {
             // Show how far you got; a run that ended away from the camera isn't saved as a best.
             scoreToSave = 0;
             finalScoreText = `${Math.min(elapsed, ['ENDURANCE', 'SURPRISE'].includes(currentMode) ? 30 : Infinity).toFixed(2)}s`;
-            finalScoreLabel.innerText = interrupted ? "Then you left the game" : "Then your face left the camera";
+            finalScoreLabel.innerText = interrupted === 'camera' ? 'Then the camera cut out' : interrupted ? "Then you left the game" : "Then your face left the camera";
             gameOverTitle.innerText = "Round over";
             setTone('oops');
         } else if (reason === 'DISQUALIFIED') {
@@ -3901,7 +3953,7 @@ function endGame(reason = 'BLINK') {
         // One sound and feeling for the result: a fanfare and confetti for a win or a new best,
         // a buzzer for a loss, the old glitch for a lost face.
         const won = WIN_TITLES.includes(gameOverTitle.innerText) || newBest;
-        if (interrupted || reason === 'WIN_MIDNIGHT') { /* nobody is looking, or the fanfare already played */ }
+        if (interrupted === 'left' || reason === 'WIN_MIDNIGHT') { /* nobody is looking, or the fanfare already played */ }
         else if (won) { if (soundEnabled) audioManager.playWin(); celebrate(); }
         else if (reason === 'DISQUALIFIED' || noResult) { if (soundEnabled) audioManager.playGlitch(); haptics.fire('warn'); }
         else { if (soundEnabled) audioManager.playBuzzer?.(); haptics.fire('fail'); }
