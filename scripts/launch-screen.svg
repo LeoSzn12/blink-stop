@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732" viewBox="0 0 2732 2732">
+  <!-- The iPhone app's launch picture (ios/App/App/Assets.xcassets/Splash.imageset): the same sky
+       and Wink Buddy as the home screen, so opening the app no longer flashes from dark to light.
+       No words: iOS shows it before the game can say anything. Render at 2732 x 2732. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb1ff"/><stop offset=".46" stop-color="#a5dbff"/><stop offset="1" stop-color="#ffe6c9"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffde5c"/><stop offset=".55" stop-color="#ffb24a"/><stop offset="1" stop-color="#ff7f4a"/></linearGradient>
+    <radialGradient id="shine" cx=".28" cy=".16" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#2b1155" flood-opacity=".22"/></filter>
+  </defs>
+  <rect width="2732" height="2732" fill="url(#sky)"/>
+  <g transform="translate(1141 1141) scale(3.75)">
+    <g filter="url(#soft)"><rect x="4" y="4" width="112" height="112" rx="38" fill="url(#skin)"/></g>
+    <rect x="4" y="4" width="112" height="112" rx="38" fill="url(#shine)"/>
+    <circle cx="41" cy="52" r="19.500" fill="#fff" stroke="#2b1155" stroke-width="4"/>
+    <circle cx="44" cy="54" r="9.500" fill="#2b1155"/><circle cx="47.500" cy="50.500" r="2.900" fill="#fff"/>
+    <path d="M73 53q11-13 23 0" fill="none" stroke="#2b1155" stroke-width="5.500" stroke-linecap="round"/>
+    <path d="M49 82q14 13 29 0" fill="none" stroke="#2b1155" stroke-width="5.500" stroke-linecap="round"/>
+  </g>
+</svg>
