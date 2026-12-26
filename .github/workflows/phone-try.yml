@@ -12,10 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { where: phone, what: live }
-          - { where: mac, what: live }
-          - { where: phone, what: update }
-          - { where: mac, what: update }
+          - { where: mac, what: update, old: dec18, sha: dbec1984 }
+          - { where: mac, what: update, old: dec23, sha: 49180eaa }
+          - { where: mac, what: update, old: dec24, sha: 0aadf4ffbe7915813710d26d09f8efa5f2d58443 }
+          - { where: phone, what: update, old: dec18, sha: dbec1984 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -28,7 +28,7 @@ jobs:
       - if: matrix.what == 'update'
         run: |
           npm ci
-          for v in old:0aadf4ffbe7915813710d26d09f8efa5f2d58443 new:21c62c862f21a6e93b5881e0d86b7bb86dc599bd; do
+          for v in old:${{ matrix.sha }} new:21c62c862f21a6e93b5881e0d86b7bb86dc599bd; do
             git worktree add ${v%%:*} ${v##*:}; ln -s "$PWD/node_modules" ${v%%:*}/node_modules; (cd ${v%%:*} && npm run build)
           done
       - run: sudo safaridriver --enable
@@ -36,6 +36,6 @@ jobs:
         run: |
           xcrun simctl list devices available | grep -i iphone | head
           id=$(xcrun simctl list devices available | grep -i iphone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -1
-      - run: node try/phone.mjs ${{ matrix.where }} ${{ matrix.what }}
+      - run: node try/phone.mjs ${{ matrix.where }} ${{ matrix.what }} ${{ matrix.old }}
       - if: always()
         run: for f in first last; do [ -f $f.png ] && sips -Z 900 -s format jpeg $f.png --out $f.jpg >/dev/null && base64 -b 20000 -i $f.jpg | awk -v f=$f.jpg '{print "FILE " f " " NR-1 " " $0}'; done; true
