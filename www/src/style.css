@@ -90,8 +90,8 @@ body.in-game .footer, body.in-game footer { display: none; }
 h1, h2, h3 { font-weight: 800; letter-spacing: -.01em; }
 .label { font-size: .85rem; font-weight: 700; color: var(--ink-soft); }
 .social-note { font-size: .88rem; line-height: 1.45; color: var(--ink-soft); margin: .6rem 0; }
-/* This one sits straight on the sky, not on a glass card. */
-#party-reel-status { color: var(--on-sky); }
+/* These sit straight on the sky, not on a glass card. */
+#party-reel-status, #challenge-status { color: var(--on-sky); }
 .subtitle { color: var(--on-sky); font-weight: 700; text-align: center; }
 
 /* ---------- Buttons ---------- */
@@ -335,6 +335,16 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .skin-btn { display: flex; flex-direction: column; align-items: center; gap: .55rem; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0; font-size: .74rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(24, 12, 48, .8); }
 .skin-btn i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; font-style: normal; font-size: 1.750rem; background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 0 0 1px rgba(255, 255, 255, .35); transition: transform .28s var(--spring), box-shadow .2s, background-color .2s; }
 .skin-btn[aria-checked="true"] i { transform: scale(1.1); background: #fff; box-shadow: 0 0 0 3px rgba(24, 12, 48, .35), 0 0 0 6px #fff; }
+/* Sharpeye's gallery: two halves of one switch. */
+.look-picker { align-self: center; display: flex; gap: .25rem; padding: .25rem; border-radius: 999px; background: var(--smoke); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
+.look-btn { display: flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 1.050rem; border-radius: 999px; font-size: .95rem; font-weight: 800; color: #fff; transition: background-color .2s, color .2s; }
+.look-btn i { font-style: normal; font-size: 1.150rem; }
+.look-btn[aria-checked="true"] { background: #fff; color: var(--ink); }
+/* On a short phone it moves up under the tip, so the panel stays clear of the player's face. */
+@media (max-height: 700px) and (orientation: portrait) {
+    .look-picker { position: absolute; top: calc(7.500rem + var(--safe-top)); left: 50%; transform: translateX(-50%); }
+    .look-btn { padding: 0 .750rem; font-size: .88rem; }
+}
 .pick-play { width: 100%; min-height: 60px; font-size: 1.45rem; font-weight: 900; }
 
 /* 3-2-1, for the button route, turns in a party, and Play again. */

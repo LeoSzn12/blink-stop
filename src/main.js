@@ -17,7 +17,7 @@ import { drawReel } from './reel.mjs';
 import { createBalloonRound, drawBalloons, BALLOON_MISSES, balloonColors, balloonLevel } from './balloons.mjs';
 import { newSeed, encodeRace, createGhost } from './race.mjs';
 import { createRushRound, drawRush, rushTrail, RUSH_LIVES } from './rush.mjs';
-import { createArcade, ARCADE_LIVES } from './arcade.mjs';
+import { createArcade, ARCADE_LIVES, SHARP_LOOKS } from './arcade.mjs';
 import { POINT_GAMES, POINT_MODES, pointTitle } from './pointGames.mjs';
 import { midnightSeason, midnightFirst, midnightLinkOpen, midnightYear, countdownFor, drawMidnight, PARTY_MS } from './midnight.mjs';
 import { createFlashRound, FLASH_TIMEOUT_MS } from './flash.mjs';
@@ -152,6 +152,32 @@ skinBtns.forEach((btn, index) => {
         event.preventDefault();
         const next = skinBtns[(index + step + skinBtns.length) % skinBtns.length];
         applySkin(next.dataset.skin, true);
+        next.focus();
+    });
+});
+
+// Sharpeye's two galleries, picked on the same screen as the face filter and remembered.
+const SHARP_LOOK_KEY = 'blink_sharp_look';
+const sharpLookBox = document.getElementById('sharp-looks');
+const sharpLookBtns = document.querySelectorAll('.look-btn');
+let sharpLook = SHARP_LOOKS[0];
+function applySharpLook(id, remember = false) {
+    sharpLook = SHARP_LOOKS.includes(id) ? id : SHARP_LOOKS[0];
+    sharpLookBtns.forEach(btn => {
+        btn.setAttribute('aria-checked', String(btn.dataset.look === sharpLook));
+        btn.tabIndex = btn.dataset.look === sharpLook ? 0 : -1;
+    });
+    if (remember) { try { store.setItem(SHARP_LOOK_KEY, sharpLook); } catch { /* storage unavailable */ } }
+}
+try { applySharpLook(store.getItem(SHARP_LOOK_KEY)); } catch { applySharpLook(null); }
+sharpLookBtns.forEach((btn, index) => {
+    btn.addEventListener('click', () => applySharpLook(btn.dataset.look, true));
+    btn.addEventListener('keydown', event => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const next = sharpLookBtns[(index + step + sharpLookBtns.length) % sharpLookBtns.length];
+        applySharpLook(next.dataset.look, true);
         next.focus();
     });
 });
@@ -1306,10 +1332,13 @@ const gameOverCameraStop = createGameOverCameraStop(() => { stopCameraAndDetecti
 
 // Leaderboard System
 const SCOREBOARD_SIZE = 10;
+// Where a game's scores are kept. Sharpeye rounds are one minute since December 2026; scores from
+// the longer rounds before that stay on the device under the old name and are not compared.
+const scoreKey = mode => (mode === 'SHARPEYE' ? 'SHARPEYE_60' : mode);
 const Leaderboard = {
     get(mode) {
         try {
-            const data = store.getItem(`blink_lb_${mode}`);
+            const data = store.getItem(`blink_lb_${scoreKey(mode)}`);
             if (!data) return [];
             const parsed = JSON.parse(data);
             if (!Array.isArray(parsed) || !parsed.every(item =>
@@ -1336,7 +1365,7 @@ const Leaderboard = {
 
         const top = scores.slice(0, SCOREBOARD_SIZE);
         try {
-            store.setItem(`blink_lb_${mode}`, JSON.stringify(top));
+            store.setItem(`blink_lb_${scoreKey(mode)}`, JSON.stringify(top));
             return true;
         } catch (err) {
             console.warn('Local score not saved:', err);
@@ -1967,7 +1996,7 @@ function drawRushFrame(now) {
 function showRushEvent(event) {
     if (!event) return;
     if (event.kind === 'NEXT') {
-        if (event.faster) { callout('Faster!', '#ffb199'); if (soundEnabled) audioManager.playLevelUp?.(); haptics.fire('heavy'); }
+        if (event.faster) { callout(`Level ${event.level}: faster!`, '#ffb199'); if (soundEnabled) audioManager.playLevelUp?.(); haptics.fire('heavy'); }
         else if (soundEnabled) audioManager.playTick?.();
     } else if (event.kind === 'WIN') {
         bumpBalloonScore(event.score);
@@ -2027,7 +2056,7 @@ function renderArcadeLives() {
 function startArcade() {
     gameState = 'ARCADE';
     roundSeed = activeChallenge?.race?.seed ?? newSeed();
-    arcade.start(currentMode, roundSeed);
+    arcade.start(currentMode, roundSeed, { look: sharpLook });
     arcadeEnd = null;
     ghost = null;
     tapBlink.reset();
@@ -2384,7 +2413,7 @@ document.getElementById('scoreboard-play-btn')?.addEventListener('click', () => 
 });
 document.getElementById('scoreboard-clear-btn')?.addEventListener('click', () => {
     if (!confirm('Clear every score on this phone? This can\'t be undone.')) return;
-    for (const [mode] of SCOREBOARD_GAMES) { try { store.removeItem(`blink_lb_${mode}`); } catch { /* storage unavailable */ } }
+    for (const [mode] of SCOREBOARD_GAMES) for (const key of new Set([mode, scoreKey(mode)])) { try { store.removeItem(`blink_lb_${key}`); } catch { /* storage unavailable */ } }
     renderScoreboard();
 });
 document.getElementById('party-start-btn').addEventListener('click', () => {
@@ -2887,7 +2916,7 @@ function roundTipFor(mode) {
         case 'SURPRISE': return "Something may startle you. Don't blink!";
         case 'DISTRACT': return "Jokes are coming. Don't blink!";
         case 'BALLOON': return dailyRun ? `Daily #${dailyNumber(dailyDay)}: everyone gets the same balloons today. Blink when one is in the zone.` : 'Blink when a balloon is in the zone and it turns green.';
-        case 'RUSH': return 'Tiny games, a few seconds each. Do what it says with a blink. It speeds up!';
+        case 'RUSH': return 'Tiny games, a few seconds each. Do what it says with a blink. Every level is faster!';
         case 'SHARPEYE': case 'NINJA': return POINT_GAMES[mode].tip;
         case 'MIDNIGHT': return `The last 10 seconds of the year. Don't blink until it's ${midnightYear()}!`;
         case 'FLASH': return 'Wait for green, then blink as fast as you can.';
@@ -2915,7 +2944,7 @@ function showGo() {
 }
 
 // Best score per mode, kept on this device without needing a name.
-function bestKey(mode) { return `blink_best_${mode}`; }
+function bestKey(mode) { return `blink_best_${scoreKey(mode)}`; }
 function recordBest(mode, score) {
     let best = null;
     try { const stored = Number.parseFloat(store.getItem(bestKey(mode))); if (Number.isFinite(stored)) best = stored; } catch { return { best: null, isNew: false }; }
@@ -3035,6 +3064,7 @@ function showSkinPick(mode) {
     gameOverScreen.classList.add('hidden');
     skinPickMode.textContent = MODE_NAMES[mode] || '';
     document.getElementById('skin-pick-tip').textContent = roundTipFor(mode);
+    sharpLookBox?.classList.toggle('hidden', mode !== 'SHARPEYE');
     skinPickScreen.classList.remove('hidden');
     skinPickScreen.classList.add('active');
     // The page itself takes the focus, so no button looks already chosen; Tab goes on from here.
