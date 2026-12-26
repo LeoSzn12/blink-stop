@@ -18,7 +18,7 @@ const FAKE = `(() => { const eye = window.labEye = { open: 1, open2: 1, who: 'mi
   try { navigator.share = async d => { window.shared = d; }; } catch {} window.confirm = () => true; })();`;
 let base, browser;
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' };
-const seed = { blink_line: '0.75', blink_best_BALLOON: '31' };
+const seed = { blink_line: '0.75', blink_best_BALLOON: '31', ...(TAG.includes('lasr') ? { blink_sharp_look: 'LASER' } : {}) };
 async function open(vp = phone, { store = seed, skin = 'CLASSIC', hash = '#debug', reduce = false, date } = {}) {
   const c = await browser.newContext({ ...vp, serviceWorkers: 'block', reducedMotion: reduce ? 'reduce' : 'no-preference' }), page = await c.newPage(), errs = [];
   page.setDefaultTimeout(20000); page.on('pageerror', e => { errs.push(e.message); out('PAGE ERROR', e.message); });
