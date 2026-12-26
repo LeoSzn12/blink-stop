@@ -1,4 +1,7 @@
-"""Generate Blink Stop launch assets from original vector-like shapes. Requires Pillow."""
+"""Generate the first Blink Stop launch assets from vector-like shapes. Requires Pillow.
+
+The iPhone launch picture has been replaced since: it comes from scripts/launch-screen.svg.
+"""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 
