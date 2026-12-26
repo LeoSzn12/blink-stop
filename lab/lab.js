@@ -21,15 +21,16 @@
 
   const eye = window.labEye = { open: 1, who: S.who || 'mia', two: false, yaw: 0, pitch: 0, smile: .5, dx: 0, dy: S.dy || 0, scale: S.scale || 1 };
   if (S.seed) { localStorage.clear(); for (const [k, v] of Object.entries(S.seed)) localStorage.setItem(k, v === 'YESTERDAY' ? JSON.stringify({ lastDay: new Date(Date.now() - 864e5).toISOString().slice(0, 10), streak: 6, longest: 6, bestDay: null, best: 0, plays: 6 }) : v); }
+  window.__poses = new Map();
   if (S.camera !== 'real' && navigator.mediaDevices) {
     let canvas = null;
     const start = () => {
       canvas = document.createElement('canvas'); canvas.width = S.camW || 480; canvas.height = S.camH || 640;
       const ctx = canvas.getContext('2d'), side = document.createElement('canvas'); side.width = canvas.width / 2; side.height = canvas.height; const sctx = side.getContext('2d');
-      const poses = new Map(), ctxHead = S.head && canvas.getContext('2d');
+      const poses = window.__poses, ctxHead = S.head && canvas.getContext('2d');
       const step = (v, by, max) => Math.max(-max, Math.min(max, Math.round(v / by) * by)) + 0;
       const pose = (yaw, pitch, open) => { const k = [yaw, pitch, open].join(); if (!poses.has(k)) poses.set(k, new ImageData(labHead.render(480, 640, { yaw, pitch, open, smile: 0, noise: 5, seed: 7 }), 480, 640)); return poses.get(k); };
-      if (S.head) { canvas.width = 480; canvas.height = 640; const t0 = performance.now(); for (let y = -14; y <= 14; y += 2) for (let t = -12; t <= 12; t += 3) pose(y, t, 1); say('head drawn, ms', Math.round(performance.now() - t0)); }
+      if (S.head) { canvas.width = 480; canvas.height = 640; window.__pose = pose; }
       const paint = () => {
         if (S.head) { ctxHead.putImageData(pose(step(eye.yaw, 2, 14), step(eye.pitch, 3, 12), eye.open > .5 ? 1 : .03), 0, 0); ctxHead.fillStyle = `rgb(${90 + (performance.now() / 33 | 0) % 40},100,120)`; ctxHead.fillRect(0, 0, 12, 12); return; }
         const t = performance.now() / 1000, W = canvas.width, H = canvas.height, o = { t, smile: eye.smile, dx: eye.dx + eye.yaw * 2.4 + Math.sin(t) * 2, dy: eye.dy + Math.sin(t * 1.4) * 1.5 };
@@ -175,6 +176,10 @@
       await until(() => shown('#skin-pick-screen') || shown('#game-hud') || shown('#calibration-screen'), 20000, 'friend start'); if (shown('#skin-pick-screen')) { await sleep(500); await start(); } else await calibrate(); autopop(); for (let i = 1; i <= (S.burst || 6); i++) { await sleep(S.gap || 5000); if (!shown('#game-hud')) break; await shot('play' + i); } popping = false; await over(200000); await sleep(2500); await shot('results'); say('outcome', $('#challenge-outcome').innerText);
     },
     async arcade() { // Sharpeye and Blink Slice
+      if (S.head) { // drawn a few at a time, so the eye tracker can start meanwhile
+        const t1 = performance.now(); for (let y = -14; y <= 14; y += 2) for (let t = -12; t <= 12; t += 3) for (const o of [1, .03]) { const k = [y + 0, t + 0, o].join(); __poses.set(k, new ImageData(labHead.render(480, 640, { yaw: y, pitch: t, open: o, smile: 0, noise: 5, seed: 7 }), 480, 640)); await sleep(5); }
+        say('head drawn, ms', Math.round(performance.now() - t1)); setInterval(() => say('looks so far', window.__lab.sends + ' ' + $('#ready-text').innerText), 15000);
+      }
       await sleep(1200); await begin(`#olympics-options [data-mode="${S.game}"]`, S.skin); const t0 = performance.now(); let n = 0, last = 0, lastShot = 0;
       const hold = () => { if (window.__holdAt === null) window.__holdAt = performance.now(); }, go = () => { if (window.__holdAt !== null) { window.__held += performance.now() - window.__holdAt; window.__holdAt = null; } };
       const picture = async name => { if (n >= (S.burst || 8)) return; n++; hold(); await sleep(120); await shot(name + n); go(); };
@@ -193,7 +198,7 @@
         }
         await sleep(25);
       }
-      say('screen kept on in the round', window.__lab.awake); await over(150000); await sleep(2500); say('result', $('#game-over-title').innerText + ' / ' + $('#final-score-val').innerText + ' / ' + $('#final-score-sub').innerText.replace(/\n/g, ' ')); await shot('results'); if (S.media) await media();
+      say('screen kept on in the round', window.__lab.awake); await over(150000); await sleep(3500); say('result', $('#game-over-title').innerText + ' / ' + $('#final-score-val').innerText + ' / ' + $('#final-score-sub').innerText.replace(/\n/g, ' ')); await shot('results'); if (S.media) await media();
     },
     async midnight() {
       await sleep(2500); say('on home', shown('#midnight-card')); await shot('home'); await begin('[data-mode="MIDNIGHT"]', 'NEWYEAR'); await sleep(2500); await shot('count1'); await sleep(2500); await shot('count2');
