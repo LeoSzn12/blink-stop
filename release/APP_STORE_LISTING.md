@@ -39,9 +39,9 @@ Blink Stop has a whole new look, and a lot more to play.
 
 NEW
 • A bright new look on every screen, with your own face front and center while you play.
-• Sharpeye: turn your head to aim, blink to fire. Knock down tin cans, ducks and bullseyes before the minute runs out.
+• Sharpeye: turn your head to aim, blink to fire. Knock down tin cans, ducks and bullseyes in one minute. Pick the Laser theme and beams shoot from your own eyes.
 • Blink Slice: fruit flies up, one blink slices it. More at once scores more. Bomb in the air? Keep your eyes open.
-• Blink Rush: tiny games, a few seconds each. Beat the keeper, sink the free throw, catch the toast. It gets faster and harder as you go.
+• Blink Rush: tiny games, a few seconds each. Beat the keeper, sink the free throw, catch the toast. Every level is faster and harder.
 • Race a friend: send a link and they get the same round you had, with your score to beat.
 • Daily Balloon Pop: everyone gets the same balloons each day. Play every day to grow your streak.
 • Blink into 2027: a ten-second countdown with your eyes open. On the home screen until January 2.
@@ -67,13 +67,13 @@ BALLOON POP
 Blink when a balloon is in the zone to pop it. You have 3 lives, and it speeds up as you go. Catch the fast golden balloons for bonus points.
 
 SHARPEYE
-Turn your head to aim and blink to fire. Knock down tin cans, tin ducks and bullseyes at the fairground before the minute runs out. A blink that hits nothing costs nothing.
+Turn your head to aim and blink to fire. Knock down tin cans, tin ducks and bullseyes at the fairground in one minute. Or pick the Laser theme, and beams shoot from your own eyes at neon targets.
 
 BLINK SLICE
 Fruit flies up over the line. When the line is green, one blink slices everything above it. When it turns red a bomb is up, so keep your eyes open.
 
 BLINK RUSH
-Tiny games, a few seconds each, all played with a blink. Beat the keeper, sink the free throw, putt, catch the toast, hold a stare. You have 3 lives, and it gets faster and harder.
+Tiny games, a few seconds each, all played with a blink. Beat the keeper, sink the free throw, putt, catch the toast, hold a stare. You have 3 lives, and every level is faster and harder than the last.
 
 PASS THE PHONE
 2 to 8 players take turns on one phone. Pick Balloon Pop, Blink Rush, Don't Blink, Jokes, Blink Slice or Sharpeye. The top two meet in a stare-down final. The champion gets the crown, and last place gets a dare.
@@ -111,7 +111,7 @@ To test: open the app and tap Play next to Balloon Pop, and allow the front came
 
 Home also has Daily balloon (the same balloons for everyone that day), Pass the phone (2 to 8 players on one phone), Blink Rush (tiny games of a few seconds each, three lives), Don't Blink, Scoreboard and More games (Sharpeye, Blink Slice, Precision with its Gas Pump challenge, Flash, Blink Beat, Stare-Down for two people, and Jokes).
 
-Sharpeye is a fairground shooting gallery. Turning the head moves the aim and a blink fires a cork at tin cans, tin ducks and bullseyes. No person or animal is shot at, and there is no blood. Which way the head points is worked out on the device from the same face points as the blinks, and is not kept.
+Sharpeye is a fairground shooting gallery. Turning the head moves the aim and a blink fires a cork at tin cans, tin ducks and bullseyes. A Laser theme, picked before the round, draws neon targets and two light beams instead. No person or animal is shot at, and there is no blood. Which way the head points is worked out on the device from the same face points as the blinks, and is not kept.
 
 Blink Slice has cartoon fruit and a cartoon bomb that ends in a puff of smoke.
 
