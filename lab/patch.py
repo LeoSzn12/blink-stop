@@ -15,7 +15,7 @@ main = mains[0].read_text()
 main = main.replace('await tracker.send(image, refined);', 'window.__labSends = (window.__labSends || 0) + 1; await tracker.send(image, refined);')
 old = 'function clock() { return performance.now() - pausedMs; }'
 if old in main:
-    main = main.replace(old, 'window.__held = 0; window.__holdAt = null; function clock() { return (window.__holdAt ?? performance.now()) - window.__held - pausedMs; }')
+    main = main.replace(old, 'window.__now = () => (window.LAB?.slow ? performance.now() * window.LAB.slow : performance.now()); window.__held = 0; window.__holdAt = null; function clock() { return (window.__holdAt ?? window.__now()) - window.__held - pausedMs; }')
 has = lambda name: name in main
 main += "\nwindow.__lab = { get state() { return gameState; }, get balloon() { return balloonRound; }, "
 if has('let rushRound'): main += "get rush() { return rushRound ? { phase: rushRound.phase, number: rushRound.number, kind: rushRound.game.kind, score: rushRound.score, blinks: rushRound.blinks, t: rushRound.phaseTime(clock()), misses: 3 - rushRound.livesLeft(), over: rushRound.over, good: rushRound.phase === 'PLAY' && rushRound.game.good(rushRound.phaseTime(clock()) / 1000) } : null; }, "

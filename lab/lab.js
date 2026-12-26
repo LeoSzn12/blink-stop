@@ -63,10 +63,10 @@
     await until(() => ready.dataset.state === 'ready', 60000, 'eyes found, says: ' + $('#ready-text').innerText);
     say('eyes found, ms', Math.round(performance.now() - t0)); if (S.shotReady) await shot('ready');
     for (let i = 0; i < 8 && !shown('#game-hud') && ready.dataset.state !== 'go'; i++) { // the simulator is slow, so the game's clock waits between the two blinks
-      const was = ready.dataset.state; await blink(0, () => ready.dataset.state !== was); if (ready.dataset.state === 'one' && window.__holdAt === null) window.__holdAt = performance.now();
+      const was = ready.dataset.state; await blink(0, () => ready.dataset.state !== was); if (ready.dataset.state === 'one' && window.__holdAt === null) window.__holdAt = window.__now();
       await sleep(500);
     }
-    if (window.__holdAt !== null) { window.__held += performance.now() - window.__holdAt; window.__holdAt = null; }
+    if (window.__holdAt !== null) { window.__held += window.__now() - window.__holdAt; window.__holdAt = null; }
     await until(() => shown('#game-hud'), 15000, 'round start after two blinks'); say('started by blinking twice', true);
   }
   async function calibrate() {
@@ -153,8 +153,8 @@
     async homeshot() { await until(() => $('#eye-tracking-status').textContent === '', 60000, 'tracker').catch(() => {}); await sleep(5500); await shot('home'); },
     async rush() {
       await sleep(1200); await begin('[data-mode="RUSH"]', S.skin); let n = 0, seen = ''; const t0 = performance.now();
-      const hold = () => { if (window.__holdAt === null) window.__holdAt = performance.now(); };
-      const go = () => { if (window.__holdAt !== null) { window.__held += performance.now() - window.__holdAt; window.__holdAt = null; } };
+      const hold = () => { if (window.__holdAt === null) window.__holdAt = window.__now(); };
+      const go = () => { if (window.__holdAt !== null) { window.__held += window.__now() - window.__holdAt; window.__holdAt = null; } };
       const goal = S.goal || 10, max = S.burst || 10; let wins = 0;
       while (window.__lab.rush && !window.__lab.rush.over && performance.now() - t0 < (S.patience || 200000)) {
         const r = window.__lab.rush, key = r.number + r.phase;
@@ -181,7 +181,7 @@
         say('head drawn, ms', Math.round(performance.now() - t1)); setInterval(() => say('looks so far', window.__lab.sends + ' ' + $('#ready-text').innerText), 15000);
       }
       await sleep(1200); await begin(`#olympics-options [data-mode="${S.game}"]`, S.skin); const t0 = performance.now(); let n = 0, last = 0, lastShot = 0;
-      const hold = () => { if (window.__holdAt === null) window.__holdAt = performance.now(); }, go = () => { if (window.__holdAt !== null) { window.__held += performance.now() - window.__holdAt; window.__holdAt = null; } };
+      const hold = () => { if (window.__holdAt === null) window.__holdAt = window.__now(); }, go = () => { if (window.__holdAt !== null) { window.__held += window.__now() - window.__holdAt; window.__holdAt = null; } };
       const picture = async name => { if (n >= (S.burst || 8)) return; n++; hold(); await sleep(120); await shot(name + n); go(); };
       while (window.__lab.arcade && shown('#game-hud') && performance.now() - t0 < (S.patience || 200000)) {
         const s = window.__lab.arcade; if (!s) break;
@@ -192,8 +192,8 @@
         } else {
           const target = s.targets.slice().sort((x, y) => y.age - x.age)[0];
           if (target && s.aim) {
-            const gain = S.told ? 2.6 : .9; eye.yaw = Math.max(-14, Math.min(14, eye.yaw + Math.max(-gain, Math.min(gain, (s.aim.x - target.x) * 4)))); eye.pitch = Math.max(-12, Math.min(12, eye.pitch + Math.max(-gain, Math.min(gain, (target.y - s.aim.y) * 4))));
-            if (s.on && target.age > 400) { const k = s.shots; if (performance.now() - lastShot > 4000) await picture('aim'); await blink(0, () => { const q = window.__lab.arcade; return !q || q.shots !== k; }); if (performance.now() - lastShot > 4000) { lastShot = performance.now(); if (S.told) await sleep(S.wait || 45); await picture('hit'); } await sleep(300); }
+            const gain = S.gain || .9; eye.yaw = Math.max(-14, Math.min(14, eye.yaw + Math.max(-gain, Math.min(gain, (s.aim.x - target.x) * 4)))); eye.pitch = Math.max(-12, Math.min(12, eye.pitch + Math.max(-gain, Math.min(gain, (target.y - s.aim.y) * 4))));
+            if (s.on && target.age > 400) { const k = s.shots; if (!S.told && performance.now() - lastShot > 4000) await picture('aim'); await blink(0, () => { const q = window.__lab.arcade; return !q || q.shots !== k; }); if (S.told || performance.now() - lastShot > 4000) { lastShot = performance.now(); if (S.told) await sleep(S.wait || 0); await picture('hit'); } await sleep(300); }
           }
         }
         await sleep(25);
