@@ -12,10 +12,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { where: mac, what: update, old: dec18, sha: dbec1984 }
-          - { where: mac, what: update, old: dec23, sha: 49180eaa }
-          - { where: mac, what: update, old: dec24, sha: 0aadf4ffbe7915813710d26d09f8efa5f2d58443 }
-          - { where: phone, what: update, old: dec18, sha: dbec1984 }
+          - { where: mac, chains: "dec24>fixed new>fixed" }
+          - { where: mac, chains: "dec24>new>fixed" }
+          - { where: mac, chains: "dec18>fixed dec23>fixed" }
+          - { where: mac, chains: "fixed>next dec18>new" }
+          - { where: phone, chains: "dec24>new>fixed" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -25,17 +26,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - if: matrix.what == 'update'
-        run: |
+      - run: |
           npm ci
-          for v in old:${{ matrix.sha }} new:21c62c862f21a6e93b5881e0d86b7bb86dc599bd; do
-            git worktree add ${v%%:*} ${v##*:}; ln -s "$PWD/node_modules" ${v%%:*}/node_modules; (cd ${v%%:*} && npm run build)
+          for v in dec18:dbec1984 dec23:49180eaa dec24:0aadf4ffbe7915813710d26d09f8efa5f2d58443 new:21c62c862f21a6e93b5881e0d86b7bb86dc599bd fixed:3064b99fad4c4d3beeb854dffe3bc7fe5a43f9fc next:3064b99fad4c4d3beeb854dffe3bc7fe5a43f9fc; do
+            d=${v%%:*}; case "${{ matrix.chains }}" in *$d*) ;; *) continue;; esac
+            git worktree add $d ${v##*:} >/dev/null; ln -s "$PWD/node_modules" $d/node_modules
+            if [ $d = next ]; then echo 'export const brandNew = 1;' >> next/src/tracker.mjs; (echo "import { brandNew } from './tracker.mjs';"; cat next/src/main.js; echo "window.brandNew = brandNew;") > m && mv m next/src/main.js; fi
+            (cd $d && npm run build | tail -1)
           done
       - run: sudo safaridriver --enable
       - if: matrix.where == 'phone'
         run: |
-          xcrun simctl list devices available | grep -i iphone | head
-          id=$(xcrun simctl list devices available | grep -i iphone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -1
-      - run: node try/phone.mjs ${{ matrix.where }} ${{ matrix.what }} ${{ matrix.old }}
-      - if: always()
-        run: for f in first last; do [ -f $f.png ] && sips -Z 900 -s format jpeg $f.png --out $f.jpg >/dev/null && base64 -b 20000 -i $f.jpg | awk -v f=$f.jpg '{print "FILE " f " " NR-1 " " $0}'; done; true
+          id=$(xcrun simctl list devices available | grep -i "iphone 1[67] (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -1
+      - run: node try/chain.mjs ${{ matrix.where }} ${{ matrix.chains }}
