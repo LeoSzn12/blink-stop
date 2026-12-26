@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newSeed, encodeRace, parseRace, createGhost, MAX_RACE_TEXT } from '../src/race.mjs';
-import { createRushRound, rushGame, makeGame, rushSpeed, rushTrail, loseLine, drawRush, RUSH_GAMES, RUSH_LIVES, GAMES_PER_LEVEL } from '../src/rush.mjs';
+import { createRushRound, rushGame, makeGame, rushSpeed, rushTrail, loseLine, drawRush, RUSH_GAMES, RUSH_LIVES, GAMES_PER_LEVEL, TOP_SPEED } from '../src/rush.mjs';
 import { midnightSeason, midnightFirst, midnightLinkOpen, countdownFor, drawMidnight, midnightYear } from '../src/midnight.mjs';
 import { challengeUrl, parseChallengeLink, parseChallenge, challengeFrom, challengeOutcome, challengeHeadline, dareMessage, sharePayload, resultDetails } from '../src/share.mjs';
 import { createBalloonRound } from '../src/balloons.mjs';
@@ -117,7 +117,25 @@ test('every game stays winnable at every speed: at least a third of a second to 
         assert.ok(best >= 320, `${kind} level ${level}: ${best} ms`);
     }
     const g = makeGame('TWICE', 0, 0, 30, rushSpeed(30));
-    assert.ok(g.ms / g.count >= 700, 'time enough for each blink');
+    assert.ok(g.ms / g.count >= 600, 'time enough for each blink');
+});
+
+test('every level is faster than the one before, up to the top, and harder with it', () => {
+    let top = 0; while (rushSpeed(top) < TOP_SPEED) top++;
+    assert.ok(top >= 10, `still speeding up at level ${top + 1}`);
+    for (let level = 1; level <= top; level++) assert.ok(rushSpeed(level) > rushSpeed(level - 1));
+    assert.ok(rushSpeed(5) >= 2, 'twice the speed by level 6');
+    // The moment a blink wins gets shorter; nothing gets easier on the way up.
+    const moment = (kind, level) => { const g = makeGame(kind, 0.4, 0.4, level, rushSpeed(level)); let n = 0, best = 0; for (let t = 0; t < g.ms / 1000; t += 0.005) { n = g.good(t) ? n + 1 : 0; best = Math.max(best, n); } return best; };
+    for (const kind of ['POP', 'KICK', 'HOOP', 'PUTT', 'TOAST', 'GREEN']) for (let level = 1; level <= top; level++) assert.ok(moment(kind, level) <= moment(kind, level - 1) + 1, `${kind} level ${level + 1}`);
+    for (const kind of ['POP', 'KICK', 'TOAST']) assert.ok(moment(kind, 5) < moment(kind, 0) * 0.6, `${kind} is much quicker by level 6`);
+    assert.deepEqual([0, 1, 3, 7].map(level => makeGame('TWICE', 0, 0, level, rushSpeed(level)).prompt), ['Blink twice!', 'Blink 3 times!', 'Blink 4 times!', 'Blink 5 times!']);
+});
+
+test('the amber light comes on from level 3, at a time nobody can count on, and is never the go', () => {
+    assert.equal(makeGame('GREEN', 0.5, 0.5, 1, 1.2).amberAt, Infinity);
+    const waits = [0, 0.5, 0.99].map(b => { const g = makeGame('GREEN', 0.5, b, 2, rushSpeed(2)); assert.ok(g.amber(g.greenAt - 0.1) && !g.good(g.greenAt - 0.1) && !g.amber(g.greenAt)); assert.ok(g.amberAt > 0.15); return g.greenAt - g.amberAt; });
+    assert.ok(waits[2] - waits[0] > 0.4);
 });
 
 // Runs a round; play(game, t) says whether to blink now.
@@ -135,7 +153,8 @@ const perfect = (g, t, r) => (g.kind === 'STARE' ? false : g.kind === 'TWICE' ? 
 test('a perfect player wins every game and it speeds up every five', () => {
     const { round, events } = run(42, perfect, { stop: r => r.score >= 40 });
     assert.equal(round.score, 40); assert.equal(round.livesLeft(), RUSH_LIVES);
-    assert.equal(events.filter(e => e.faster).length, 40 / GAMES_PER_LEVEL - 1);
+    assert.deepEqual(events.filter(e => e.faster).map(e => e.level), Array.from({ length: 40 / GAMES_PER_LEVEL - 1 }, (_, i) => i + 2));
+    assert.equal(round.level, 10);
 });
 
 test('never blinking wins only the stares; blinking all the time wins no stare', () => {

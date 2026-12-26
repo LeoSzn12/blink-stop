@@ -388,18 +388,26 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
 
         // ---------- Sharpeye and Blink Slice ----------
         // Plays from the tracked face alone: the head turns toward a target and the eyes blink.
-        async function openMore(mode, skin) {
+        async function openMore(mode, skin, onPick = async () => assert.equal(await visible('#sharp-looks'), false)) {
             await page.goto(`${server.url}#debug`);
             await page.reload();
             await sleep(500);
             await page.locator('[data-mode="OLYMPICS"]').click();
             await sleep(600);
             await page.locator(`[data-mode="${mode}"]`).click();
+            await page.locator('#skin-pick-screen').waitFor({ state: 'visible' });
+            await onPick();
             await pickAndCalibrate(skin, mode.toLowerCase());
         }
-        await step('sharpeye', async () => {
-            await openMore('SHARPEYE', 'PARTY');
+        for (const look of ['carnival', 'laser']) await step(`sharpeye-${look}`, async () => {
+            await openMore('SHARPEYE', 'PARTY', async () => {
+                // The first time it is the carnival; the laser is one tap away and then remembered.
+                assert.equal(await page.locator('.look-btn[aria-checked="true"]').innerText().then(t => /carnival/i.test(t)), true);
+                if (look === 'laser') { await page.locator('.look-btn[data-look="LASER"]').click(); assert.equal(await page.locator('.look-btn[data-look="LASER"]').getAttribute('aria-checked'), 'true'); assert.equal(await page.evaluate(() => localStorage.getItem('blink_sharp_look')), 'LASER'); }
+                await shot(`sharpeye-${look}-0-pick`);
+            });
             await set({ testYaw: 0, testPitch: 0 });
+            assert.match(await page.locator('#target-display').innerText(), /(60|59|58)s/);
             let yaw = 0, pitch = 0, best = 0, pictured = false;
             for (const end = Date.now() + 30000; Date.now() < end && best < 12;) {
                 const now = await page.evaluate(() => window.blinkGameState?.());
@@ -409,18 +417,18 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
                 if (target && now.aim) {
                     yaw = Math.max(-15, Math.min(15, yaw + (now.aim.x - target.x) * 9)); pitch = Math.max(-13, Math.min(13, pitch + (target.y - now.aim.y) * 9));
                     await set({ testYaw: yaw, testPitch: pitch });
-                    if (now.on && target.age > 300) { if (!pictured && best > 3) { pictured = true; await shot('sharpeye-1-play'); } await blink(170); }
+                    if (now.on && target.age > 300) { if (!pictured && best > 3) { pictured = true; await shot(`sharpeye-${look}-1-play`); } await blink(170); }
                 }
                 await sleep(60);
             }
             assert.ok(best >= 12, `aiming by head and firing by blink scored only ${best}`);
             await set({ testYaw: 0, testPitch: 0 });
-            await gameOver(60000); // the clock runs out by itself
+            await gameOver(70000); // the minute runs out by itself
             await sleep(900);
-            await shot('sharpeye-2-result');
+            await shot(`sharpeye-${look}-2-result`);
             assert.match(await page.locator('#final-score-sub').innerText(), /hits? · \d+ dead center/);
             assert.match(await page.locator('#dare-friend-btn').innerText(), /Race a friend/);
-            notes.push(`Sharpeye: ${await page.locator('#final-score-val').innerText()} points`);
+            notes.push(`Sharpeye (${look}): ${await page.locator('#final-score-val').innerText()} points`);
         });
         await step('blink-slice', async () => {
             await openMore('NINJA', 'CLASSIC');

@@ -72,7 +72,7 @@ function harness(storage = { getItem: () => null, setItem() {} }, clipboard, { w
     Image: class { set src(value) { this._src = value; queueMicrotask(() => this.onload?.()); } get src() { return this._src; } },
     requestAnimationFrame: fn => { const n = ++id; raf.set(n, fn); return n; }, cancelAnimationFrame: n => raf.delete(n), confirm: () => true, ...extra };
   if (blockStorage) Object.defineProperty(context, 'localStorage', { get() { throw new Error('SecurityError'); } });
-  vm.runInNewContext(source + '\n globalThis.debug = { startGame, showMenu, startCalibration, endGame, startDemoAd, finishDemoAd, updateDemoAd, calibration, inference, Leaderboard, getState: () => gameState, balloonRound: () => balloonRound, startDaily: () => { dailyRun = true; dailyDay = dateKey(); startGame("BALLOON"); } };', context);
+  vm.runInNewContext(source + '\n globalThis.debug = { startGame, showMenu, startCalibration, endGame, startDemoAd, finishDemoAd, updateDemoAd, calibration, inference, Leaderboard, getState: () => gameState, sharpLook: () => sharpLook, balloonRound: () => balloonRound, startDaily: () => { dailyRun = true; dailyDay = dateKey(); startGame("BALLOON"); } };', context);
   return { debug: context.debug, el, freezePicture: on => { frozenPicture = on; }, muteEngine: on => { engineMuted = on; }, setEye: value => { eyeValue = value; }, setBlinking: value => { blinking = value; }, threshold: () => threshold, click: key => listeners.get(`${key}:click`)(), touch: key => listeners.get(`${key}:pointerdown`)(), jpegCount: () => jpegCount, tracks, meshes, document, visibility: () => documentEvents.get('visibilitychange')(), deferPermission() { let resolve; permission = new Promise(r => { resolve = r; }); return () => resolve(stream()); }, setClock: n => { clock = n; }, deliver: () => pending.shift()(), lateCallback: () => lastDelivered(), pendingSend: () => pending.length, tickInference() { for (const fn of intervals.values()) fn(); }, async settle() { for (let i = 0; i < 60; i++) await Promise.resolve(); }, async timers() { for (const [n,fn] of [...timers]) { timers.delete(n); fn(); } await this.settle(); }, raf() { for (const [n,fn] of [...raf]) { raf.delete(n); fn(); } }, pendingRaf: () => raf.size };
 }
 
@@ -1030,4 +1030,16 @@ test('a tracker that keeps failing explains itself, and never wipes finished res
   done.debug.endGame('BLINK');
   await fail(done);
   assert.equal(done.debug.getState(), 'GAME_OVER');
+});
+
+test('Sharpeye keeps one-minute scores apart from the longer rounds before them, and remembers its theme', () => {
+  const kept = new Map([['blink_lb_SHARPEYE', '[{"name":"AP","score":240}]'], ['blink_best_SHARPEYE', '240'], ['blink_sharp_look', 'LASER']]);
+  const h = harness({ getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: key => kept.delete(key) });
+  assert.equal(h.debug.Leaderboard.get('SHARPEYE').length, 0, 'the minute starts with an empty board');
+  assert.equal(h.debug.Leaderboard.save('SHARPEYE', 70, 'AP'), true);
+  assert.equal(h.debug.Leaderboard.get('SHARPEYE')[0].score, 70);
+  assert.equal(kept.get('blink_lb_SHARPEYE'), '[{"name":"AP","score":240}]', 'the old scores are still on the device');
+  assert.equal(h.debug.Leaderboard.save('RUSH', 12, 'AP'), true);
+  assert.ok(kept.has('blink_lb_RUSH'), 'every other game keeps its place');
+  assert.equal(h.debug.sharpLook(), 'LASER');
 });
