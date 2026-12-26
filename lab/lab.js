@@ -192,8 +192,8 @@
         } else {
           const target = s.targets.slice().sort((x, y) => y.age - x.age)[0];
           if (target && s.aim) {
-            const gain = .9; eye.yaw = Math.max(-14, Math.min(14, eye.yaw + Math.max(-gain, Math.min(gain, (s.aim.x - target.x) * 4)))); eye.pitch = Math.max(-12, Math.min(12, eye.pitch + Math.max(-gain, Math.min(gain, (target.y - s.aim.y) * 4))));
-            if (s.on && target.age > 400) { const k = s.shots; if (performance.now() - lastShot > 4000) await picture('aim'); await blink(0, () => { const q = window.__lab.arcade; return !q || q.shots !== k; }); if (performance.now() - lastShot > 4000) { lastShot = performance.now(); await picture('hit'); } await sleep(300); }
+            const gain = S.told ? 2.6 : .9; eye.yaw = Math.max(-14, Math.min(14, eye.yaw + Math.max(-gain, Math.min(gain, (s.aim.x - target.x) * 4)))); eye.pitch = Math.max(-12, Math.min(12, eye.pitch + Math.max(-gain, Math.min(gain, (target.y - s.aim.y) * 4))));
+            if (s.on && target.age > 400) { const k = s.shots; if (performance.now() - lastShot > 4000) await picture('aim'); await blink(0, () => { const q = window.__lab.arcade; return !q || q.shots !== k; }); if (performance.now() - lastShot > 4000) { lastShot = performance.now(); if (S.told) await sleep(S.wait || 45); await picture('hit'); } await sleep(300); }
           }
         }
         await sleep(25);
