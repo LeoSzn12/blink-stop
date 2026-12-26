@@ -271,7 +271,7 @@ await check('break', 'Tapping much too fast', async start => {
     const log = async () => { const taps = await v.page.evaluate(() => window.taps.splice(0)); return taps.map(t => `${t.on} +${t.at - taps[0].at} ms`).join(', '); };
     await v.page.touchscreen.tap(x, y); await sleep(150); await v.page.touchscreen.tap(x, y); await sleep(800); const twice = await where(), one = await log(); expect(twice === 'More games', `a double tap on More games ends on ${twice} (${one})`);
     await v.page.locator('#olympics-back-btn').click(); await sleep(600); await log(); for (let i = 0; i < 6; i++) { await v.page.touchscreen.tap(x, y); await sleep(120); } await sleep(800); const many = await where(), six = await log();
-    if (many !== 'home') await v.page.goto(base + '#debug'); await sleep(600); await v.snap('after-fast-taps'); await begin(v, 'BALLOON'); for (let i = 0; i < 3; i++) await v.page.locator('#home-btn').click({ timeout: 1500 }).catch(() => {}); await sleep(1000); expect(await v.visible('#menu-screen'), 'Home three times fast does not end on home'); await begin(v, 'BALLOON');
+    if (many !== 'home') await v.page.reload(); await sleep(600); await v.snap('after-fast-taps'); await begin(v, 'BALLOON'); for (let i = 0; i < 3; i++) await v.page.locator('#home-btn').click({ timeout: 1500 }).catch(() => {}); await sleep(1000); expect(await v.visible('#menu-screen'), 'Home three times fast does not end on home'); await begin(v, 'BALLOON');
     return `a double tap opens More games once; six taps in a row end on ${many} (${six}); Home three times fast ends on home and a round still starts`;
 });
 await check('break', 'A very small phone (320 wide)', async start => {
