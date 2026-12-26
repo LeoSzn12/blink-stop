@@ -61,7 +61,11 @@
     const t0 = performance.now();
     await until(() => ready.dataset.state === 'ready', 60000, 'eyes found, says: ' + $('#ready-text').innerText);
     say('eyes found, ms', Math.round(performance.now() - t0)); if (S.shotReady) await shot('ready');
-    for (let i = 0; i < 6 && !shown('#game-hud'); i++) { const was = ready.dataset.state; await blink(0, () => ready.dataset.state !== was || shown('#game-hud')); await sleep(180); }
+    for (let i = 0; i < 8 && !shown('#game-hud') && ready.dataset.state !== 'go'; i++) { // the simulator is slow, so the game's clock waits between the two blinks
+      const was = ready.dataset.state; await blink(0, () => ready.dataset.state !== was); if (ready.dataset.state === 'one' && window.__holdAt === null) window.__holdAt = performance.now();
+      await sleep(500);
+    }
+    if (window.__holdAt !== null) { window.__held += performance.now() - window.__holdAt; window.__holdAt = null; }
     await until(() => shown('#game-hud'), 15000, 'round start after two blinks'); say('started by blinking twice', true);
   }
   async function calibrate() {
