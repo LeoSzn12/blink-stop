@@ -1,0 +1,41 @@
+name: Phone try
+on:
+  push:
+    branches: [claude/iphone-loading-try]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { where: phone, what: live }
+          - { where: mac, what: live }
+          - { where: phone, what: update }
+          - { where: mac, what: update }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - if: matrix.what == 'update'
+        run: |
+          npm ci
+          for v in old:0aadf4ffbe7915813710d26d09f8efa5f2d58443 new:21c62c862f21a6e93b5881e0d86b7bb86dc599bd; do
+            git worktree add ${v%%:*} ${v##*:}; ln -s "$PWD/node_modules" ${v%%:*}/node_modules; (cd ${v%%:*} && npm run build)
+          done
+      - run: sudo safaridriver --enable
+      - if: matrix.where == 'phone'
+        run: |
+          xcrun simctl list devices available | grep -i iphone | head
+          id=$(xcrun simctl list devices available | grep -i iphone | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -1
+      - run: node try/phone.mjs ${{ matrix.where }} ${{ matrix.what }}
+      - if: always()
+        run: for f in first last; do [ -f $f.png ] && sips -Z 900 -s format jpeg $f.png --out $f.jpg >/dev/null && base64 -b 20000 -i $f.jpg | awk -v f=$f.jpg '{print "FILE " f " " NR-1 " " $0}'; done; true
