@@ -12,9 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { where: mac, chains: "now-mine" }
-          - { where: mac, chains: "dec24-now-mine" }
-          - { where: mac, chains: "dec18-mine" }
+          - { where: mac, chains: "live" }
+          - { where: mac, chains: "now-live" }
+          - { where: mac, chains: "dec24-now-live" }
+          - { where: mac, chains: "pr28-live" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -26,7 +27,7 @@ jobs:
           cache: npm
       - run: |
           npm ci
-          for v in dec18:dbec1984 dec24:0aadf4ffbe7915813710d26d09f8efa5f2d58443 now:2dc6ae615c152961b21278a1fefc5ee37b63bbda mine:3e46b3b8ec290464aee9a9e3ee2ec3eaaf8940ee; do
+          for v in pr28:21c62c862f21a6e93b5881e0d86b7bb86dc599bd dec18:dbec1984 dec24:0aadf4ffbe7915813710d26d09f8efa5f2d58443 now:2dc6ae615c152961b21278a1fefc5ee37b63bbda mine:3e46b3b8ec290464aee9a9e3ee2ec3eaaf8940ee; do
             d=${v%%:*}; case "${{ matrix.chains }}" in *$d*) ;; *) continue;; esac
             git worktree add $d ${v##*:} >/dev/null; ln -s "$PWD/node_modules" $d/node_modules
             if [ $d = next ]; then echo 'export const brandNew = 1;' >> next/src/tracker.mjs; (echo "import { brandNew } from './tracker.mjs';"; cat next/src/main.js; echo "window.brandNew = brandNew;") > m && mv m next/src/main.js; fi
