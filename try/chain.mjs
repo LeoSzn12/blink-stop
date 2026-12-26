@@ -39,7 +39,7 @@ const url = 'http://localhost:8123/';
 const speeds = { quick: () => 0, weak: () => (Math.random() < .3 ? 5500 : 300) };
 let bad = 0;
 for (const chain of chains) for (const speed of Object.keys(speeds)) {
-    const [first, ...rest] = chain.split('>'), b = await browser();
+    const [first, ...rest] = chain.split('-'), b = await browser();
     try {
         dir = first; slow = () => 0; await b.go(url);
         for (let i = 0; i < 40; i++) { const s = await b.later(CALM); if (s.caches?.length > 1 && s.controlled) break; await sleep(1000); }

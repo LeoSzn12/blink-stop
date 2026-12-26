@@ -12,11 +12,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { where: mac, chains: "dec24>fixed new>fixed" }
-          - { where: mac, chains: "dec24>new>fixed" }
-          - { where: mac, chains: "dec18>fixed dec23>fixed" }
-          - { where: mac, chains: "fixed>next dec18>new" }
-          - { where: phone, chains: "dec24>new>fixed" }
+          - { where: mac, chains: "dec24-fixed new-fixed" }
+          - { where: mac, chains: "dec24-new-fixed" }
+          - { where: mac, chains: "dec18-fixed dec23-fixed" }
+          - { where: mac, chains: "fixed-next dec18-new" }
+          - { where: phone, chains: "dec24-new-fixed" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
