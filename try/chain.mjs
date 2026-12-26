@@ -31,7 +31,7 @@ const say = (label, s) => console.log(s.ready && !s.note ? 'STARTED' : 'NOT STAR
     createServer(async (req, res) => {
         const name = new URL(req.url, 'http://x').pathname.slice(1) || 'index.html', from = dir;
         const ms = slow(name); if (ms > 0) await sleep(ms); if (ms < 0 && !broke) { broke = true; req.socket.destroy(); return; }
-        try { const body = await readFile(path.join(from, 'www', name)); asked.push(`${from}:${name}`); res.writeHead(200, { ...headers, 'Content-Type': types[name.split('.').at(-1)] || 'application/octet-stream', 'Cache-Control': name.startsWith('vendor/face_mesh/') ? 'public, max-age=604800' : 'public, max-age=0, must-revalidate' }); res.end(body); }
+        try { let body; if (from === 'live') { const r = await fetch(`https://www.playblinkstop.com/${name}`); if (!r.ok) throw r.status; body = Buffer.from(await r.arrayBuffer()); } else body = await readFile(path.join(from, 'www', name)); asked.push(`${from}:${name}`); res.writeHead(200, { ...headers, 'Content-Type': types[name.split('.').at(-1)] || 'application/octet-stream', 'Cache-Control': name.startsWith('vendor/face_mesh/') ? 'public, max-age=604800' : 'public, max-age=0, must-revalidate' }); res.end(body); }
         catch { res.writeHead(404); res.end(); }
     }).listen(8123, '127.0.0.1');
 
