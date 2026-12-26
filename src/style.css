@@ -90,6 +90,8 @@ body.in-game .footer, body.in-game footer { display: none; }
 h1, h2, h3 { font-weight: 800; letter-spacing: -.01em; }
 .label { font-size: .85rem; font-weight: 700; color: var(--ink-soft); }
 .social-note { font-size: .88rem; line-height: 1.45; color: var(--ink-soft); margin: .6rem 0; }
+/* This one sits straight on the sky, not on a glass card. */
+#party-reel-status { color: var(--on-sky); }
 .subtitle { color: var(--on-sky); font-weight: 700; text-align: center; }
 
 /* ---------- Buttons ---------- */
