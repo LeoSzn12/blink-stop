@@ -21,7 +21,7 @@
 
   const eye = window.labEye = { open: 1, who: S.who || 'mia', two: false, yaw: 0, pitch: 0, smile: .5, dx: 0, dy: S.dy || 0, scale: S.scale || 1 };
   if (S.seed) { localStorage.clear(); for (const [k, v] of Object.entries(S.seed)) localStorage.setItem(k, v === 'YESTERDAY' ? JSON.stringify({ lastDay: new Date(Date.now() - 864e5).toISOString().slice(0, 10), streak: 6, longest: 6, bestDay: null, best: 0, plays: 6 }) : v); }
-  window.__poses = new Map();
+  window.__poses = new Map(); window.__card = data => { const c = document.createElement('canvas'); c.width = 480; c.height = 640; c.getContext('2d').putImageData(new ImageData(data, 480, 640), 0, 0); return c; };
   if (S.camera !== 'real' && navigator.mediaDevices) {
     let canvas = null;
     const start = () => {
@@ -29,10 +29,10 @@
       const ctx = canvas.getContext('2d'), side = document.createElement('canvas'); side.width = canvas.width / 2; side.height = canvas.height; const sctx = side.getContext('2d');
       const poses = window.__poses, ctxHead = S.head && canvas.getContext('2d');
       const step = (v, by, max) => Math.max(-max, Math.min(max, Math.round(v / by) * by)) + 0;
-      const pose = (yaw, pitch, open) => { const k = [yaw, pitch, open].join(); if (!poses.has(k)) poses.set(k, new ImageData(labHead.render(480, 640, { yaw, pitch, open, smile: 0, noise: 5, seed: 7 }), 480, 640)); return poses.get(k); };
+      const pose = (yaw, pitch, open) => { const k = [yaw, pitch, open].join(); if (!poses.has(k)) poses.set(k, __card(labHead.render(480, 640, { yaw, pitch, open, smile: 0, noise: 5, seed: 7 }))); return poses.get(k); };
       if (S.head) { canvas.width = 480; canvas.height = 640; window.__pose = pose; }
       const paint = () => {
-        if (S.head) { ctxHead.putImageData(pose(step(eye.yaw, 2, 14), step(eye.pitch, 3, 12), eye.open > .5 ? 1 : .03), 0, 0); ctxHead.fillStyle = `rgb(${90 + (performance.now() / 33 | 0) % 40},100,120)`; ctxHead.fillRect(0, 0, 12, 12); return; }
+        if (S.head) { ctxHead.drawImage(pose(step(eye.yaw, 2, 14), step(eye.pitch, 3, 12), eye.open > .5 ? 1 : .03), 0, 0); ctxHead.fillStyle = `rgb(${90 + (performance.now() / 33 | 0) % 40},100,120)`; ctxHead.fillRect(0, 0, 12, 12); return; }
         const t = performance.now() / 1000, W = canvas.width, H = canvas.height, o = { t, smile: eye.smile, dx: eye.dx + eye.yaw * 2.4 + Math.sin(t) * 2, dy: eye.dy + Math.sin(t * 1.4) * 1.5 };
         if (eye.two) { labFace.drawFace(ctx, W, H, { ...o, who: eye.who, scale: .6, dx: (S.close ? -76 : -115) / .6, open: eye.open }); labFace.drawFace(sctx, W / 2, H, { ...o, who: eye.other || 'sam', scale: 1.2, dx: S.close ? -74 : 0, open: eye.open2 ?? 1 }); ctx.drawImage(side, W / 2, 0); }
         else labFace.drawFace(ctx, W, H, { ...o, who: eye.who, open: eye.open, scale: eye.scale });
@@ -177,7 +177,7 @@
     },
     async arcade() { // Sharpeye and Blink Slice
       if (S.head) { // drawn a few at a time, so the eye tracker can start meanwhile
-        const t1 = performance.now(); for (let y = -14; y <= 14; y += 2) for (let t = -12; t <= 12; t += 3) for (const o of [1, .03]) { const k = [y + 0, t + 0, o].join(); __poses.set(k, new ImageData(labHead.render(480, 640, { yaw: y, pitch: t, open: o, smile: 0, noise: 5, seed: 7 }), 480, 640)); await sleep(5); }
+        const t1 = performance.now(); for (let y = -14; y <= 14; y += 2) for (let t = -12; t <= 12; t += 3) for (const o of [1, .03]) { const k = [y + 0, t + 0, o].join(); __poses.set(k, __card(labHead.render(480, 640, { yaw: y, pitch: t, open: o, smile: 0, noise: 5, seed: 7 }))); await sleep(5); }
         say('head drawn, ms', Math.round(performance.now() - t1)); setInterval(() => say('looks so far', window.__lab.sends + ' ' + $('#ready-text').innerText), 15000);
       }
       await sleep(1200); await begin(`#olympics-options [data-mode="${S.game}"]`, S.skin); const t0 = performance.now(); let n = 0, last = 0, lastShot = 0;
