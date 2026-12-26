@@ -1,0 +1,1 @@
+[{"device": ["iPhone 17 Pro", "iPhone 16 Pro"], "appearance": "light", "runs": [{"name": "seed", "web": "old"}, {"name": "upgraded", "web": "new"}, {"name": "kill", "run": "party", "kill": true, "limit": 400}, {"name": "resume"}]}]

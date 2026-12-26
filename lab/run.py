@@ -37,6 +37,9 @@ for group in PLAN:
         (public / 'lab').mkdir(exist_ok=True)
         (public / 'lab/ack.txt').write_text('0'); (public / 'lab/scenario.js').write_text('window.LAB=' + json.dumps(s))
         p = subprocess.Popen(['xcrun', 'simctl', 'launch', '--console-pty', '--terminate-running-process', dev, BID], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+        if s.get('film'): # what the first moments look like
+            t0 = time.time()
+            for n in range(s['film']): picture(dev, f"{s['name']}-film{n}-{int((time.time() - t0) * 1000)}ms", 300)
         q = queue.Queue(); threading.Thread(target=lambda f=p.stdout: ([q.put(l) for l in f], q.put(None)), daemon=True).start()
         end = time.time() + s.get('limit', 200)
         while time.time() < end:

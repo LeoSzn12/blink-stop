@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - if: matrix.plan == 'checks-d'
+      - if: matrix.plan == 'x-update'
         run: (cd old && npm ci && npm run build) && python3 lab/patch.py old/www
       - run: npm ci && npm run build && python3 lab/patch.py www && npx cap sync ios
       - run: xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
