@@ -50,6 +50,7 @@
     await click(sel);
     await until(() => shown('#skin-pick-screen'), 40000, 'look picker');
     if (skin) { await click(`#skin-pick-screen [data-skin="${skin}"]`); await sleep(700); }
+    if (S.look && shown(`[data-look="${S.look}"]`)) { await click(`[data-look="${S.look}"]`); await sleep(500); }
     if (S.shotPick) await shot('pick');
     await start();
   }
