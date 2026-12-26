@@ -6,7 +6,7 @@ import path from 'node:path';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const [where, what] = process.argv.slice(2); // phone|mac, live|update
 const PORT = 4455;
-spawn('safaridriver', ['-p', String(PORT)], { stdio: 'inherit' }); await sleep(2500);
+spawn('safaridriver', ['-p', String(PORT)], { stdio: 'inherit' }); for (let i = 0; i < 60; i++) { await sleep(1000); if (await fetch(`http://127.0.0.1:${PORT}/status`).then(() => true, () => false)) break; }
 const wd = async (method, p, body) => { const r = await fetch(`http://127.0.0.1:${PORT}${p}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const v = (await r.json()).value; if (v?.error) throw new Error(`${v.error}: ${v.message}`); return v; };
 async function browser() {
     const caps = where === 'phone' ? { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } : { browserName: 'safari' };

@@ -1,0 +1,18 @@
+name: Phone look
+on:
+  push:
+    branches: [claude/iphone-loading-try]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - run: |
+          xcrun simctl list runtimes | grep iOS; xcrun simctl list devices available | grep -i "iphone" | head -20
+          id=$(xcrun simctl list devices available | grep -i "iphone 1[67] (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -1
+          xcrun simctl openurl $id https://www.playblinkstop.com/ || (sleep 20; xcrun simctl openurl $id https://www.playblinkstop.com/)
+          for n in 1 2 3; do sleep 25; xcrun simctl io $id screenshot s$n.png; done
+          xcrun simctl terminate $id com.apple.mobilesafari; xcrun simctl openurl $id https://www.playblinkstop.com/; sleep 20; xcrun simctl io $id screenshot s4.png
+          for n in 1 2 3 4; do sips -Z 900 -s format jpeg s$n.png --out s$n.jpg >/dev/null; base64 -b 20000 -i s$n.jpg | awk -v f=s$n.jpg '{print "FILE " f " " NR-1 " " $0}'; done
