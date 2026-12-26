@@ -54,6 +54,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         await page.locator('[data-mode="SURPRISE"]').click();
         assert.equal(await page.locator('#surprise-sound').isChecked(), false);
         assert.equal(await page.evaluate(() => document.querySelector('.input_video').srcObject), null);
+        await page.waitForTimeout(500); // Back ignores the second half of a double tap (TAP_GUARD_MS)
         await page.locator('#surprise-back-btn').click();
         assert.equal(await page.locator('.mode-selection').isVisible(), true);
         await page.locator('[data-mode="SURPRISE"]').click();
