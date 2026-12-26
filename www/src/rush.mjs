@@ -19,7 +19,8 @@ export const RUSH_GAMES = {
 const KINDS = Object.keys(RUSH_GAMES);
 export const GAMES_PER_LEVEL = 4;
 export const TOP_SPEED = 2.6;
-export const LIFE_BACK_EVERY = 10; // wins in a row that give a life back
+export const LIFE_BACK_EVERY = 10; // wins in a row that give a life back...
+export const LIFE_BACK_LEVELS = 8;  // ...on the first eight levels; after that you live on what you have
 const SHOW_MS = 1150, SHOW_MIN_MS = 600, RESULT_MS = 750, RESULT_MIN_MS = 520;
 const SETTLE_MS = 350;   // a blink left over from reading the prompt never counts
 const LAG_MS = 130;      // the camera sees a blink a moment after you do it: judge that moment too
@@ -27,8 +28,9 @@ const LEAD_MS = 70;      // and a hair early is a good blink, not a miss
 const COOLDOWN_MS = 180;
 
 // Quick steps up to double speed, then smaller ones: it never stops getting faster on the way to
-// the top (level 14 on screen). Two games are at their limit sooner, because past it nobody could
-// blink in time; makeGame keeps every game at a third of a second or more to blink in.
+// the top (level 14 on screen). The hoop and the putt hold back a little, because nobody could blink
+// in time otherwise: every game leaves a third of a second to blink in through level 9, and never
+// less than a quarter.
 export function rushSpeed(level) { const l = Math.max(0, level); return Math.min(TOP_SPEED, 1 + Math.min(l, 5) * 0.2 + Math.max(0, l - 5) * 0.075); }
 
 // Game number n of a run: the same for everyone with the same seed, whatever their score.
@@ -56,6 +58,7 @@ const triangle = x => { const p = ((x % 2) + 2) % 2; return p < 1 ? p : 2 - p; }
 // now?), and onEarly ('MISS' the shot is taken, or 'FREE' one early blink is forgiven).
 export function makeGame(kind, a, b, level, speed) {
     const g = { kind, level, speed, a, b, count: 1, onEarly: 'MISS', ...RUSH_GAMES[kind] };
+    const late = Math.min(0.5, Math.max(0, level - 8) * 0.1); // the last squeeze, from level 10
     if (kind === 'POP') {
         const rise = 0.3 * speed; // field heights per second
         const trim = Math.min(0.05, level * 0.008); // the zone narrows
@@ -74,13 +77,13 @@ export function makeGame(kind, a, b, level, speed) {
         g.ms = 4600 / Math.sqrt(speed);
     } else if (kind === 'HOOP') {
         g.center = 0.55 + a * 0.3; g.half = Math.max(0.13, 0.16 - level * 0.006);
-        const pace = 0.62 * Math.min(2, speed);
+        const pace = 0.62 * Math.min(2 + late, speed);
         g.at = t => triangle(t * pace);
         g.good = t => Math.abs(g.at(t) - g.center) <= g.half;
         g.ms = 4900 / Math.sqrt(speed);
     } else if (kind === 'PUTT') {
         g.hole = (a < 0.5 ? -1 : 1) * (0.15 + b * 0.4); g.half = 0.2; // radians from straight ahead
-        const swing = 1.45 * Math.min(1.7, speed);
+        const swing = 1.45 * Math.min(1.7 + late, speed);
         g.at = t => -Math.sign(g.hole) * 0.85 * Math.cos(swing * t);
         g.good = t => Math.abs(g.at(t) - g.hole) <= g.half;
         g.ms = 4900 / Math.sqrt(speed);
@@ -92,9 +95,9 @@ export function makeGame(kind, a, b, level, speed) {
         g.ms = burn * 1000 + LAG_MS;
         g.onEarly = 'FREE';
     } else if (kind === 'GREEN') {
-        g.greenAt = 1 + a * 1.5; g.window = 1.25 / Math.sqrt(speed);
+        g.greenAt = (1.1 + a * 1.5) / Math.sqrt(speed); g.window = 1.25 / Math.sqrt(speed);
         // From level 3 the amber light comes on first, and it is not green.
-        g.amberAt = level < 2 ? Infinity : g.greenAt - (0.3 + b * 0.5);
+        g.amberAt = level < 2 ? Infinity : g.greenAt - (0.3 + b * 0.5) / Math.sqrt(speed);
         g.amber = t => t >= g.amberAt && t < g.greenAt;
         g.at = t => (t >= g.greenAt ? 1 : 0);
         g.good = t => t >= g.greenAt;
@@ -107,7 +110,7 @@ export function makeGame(kind, a, b, level, speed) {
         g.ms = (g.count * 850 + 900) / Math.sqrt(speed);
     } else {
         g.at = t => t; g.good = () => false;
-        g.ms = Math.min(4600, 2600 + level * 300); // the one that gets longer
+        g.ms = Math.min(3500, 2600 + level * 180); // a little longer, never so long that the run stands still
     }
     return g;
 }
@@ -123,7 +126,7 @@ export function createRushRound({ seed = 1 } = {}) {
         let lifeBack = false;
         if (won) {
             score++; streak++;
-            if (streak % LIFE_BACK_EVERY === 0 && misses > 0) { misses--; lifeBack = true; }
+            if (streak % LIFE_BACK_EVERY === 0 && misses > 0 && game.level < LIFE_BACK_LEVELS) { misses--; lifeBack = true; }
         } else {
             misses++; streak = 0;
             if (misses >= RUSH_LIVES) over = true;
