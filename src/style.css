@@ -340,6 +340,11 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .look-btn { display: flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 1.050rem; border-radius: 999px; font-size: .95rem; font-weight: 800; color: #fff; transition: background-color .2s, color .2s; }
 .look-btn i { font-style: normal; font-size: 1.150rem; }
 .look-btn[aria-checked="true"] { background: #fff; color: var(--ink); }
+/* On a short phone it moves up under the tip, so the panel stays clear of the player's face. */
+@media (max-height: 700px) and (orientation: portrait) {
+    .look-picker { position: absolute; top: calc(7.500rem + var(--safe-top)); left: 50%; transform: translateX(-50%); }
+    .look-btn { padding: 0 .750rem; font-size: .88rem; }
+}
 .pick-play { width: 100%; min-height: 60px; font-size: 1.45rem; font-weight: 900; }
 
 /* 3-2-1, for the button route, turns in a party, and Play again. */

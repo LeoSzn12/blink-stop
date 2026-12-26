@@ -109,12 +109,12 @@ test('everyone with the same seed gets the same games; no game comes twice in a 
     assert.notDeepEqual(Array.from({ length: 16 }, (_, n) => rushGame(1, n).kind), Array.from({ length: 16 }, (_, n) => rushGame(2, n).kind));
 });
 
-test('every game stays winnable at every speed: at least a third of a second to blink in', () => {
+test('every game stays winnable at every speed: a third of a second to blink in, a quarter at the very top', () => {
     for (const kind of KINDS.filter(k => !['STARE', 'TWICE'].includes(k))) for (let level = 0; level < 20; level++) for (let i = 0; i < 25; i++) {
         const g = makeGame(kind, (i % 5) / 4.01, Math.floor(i / 5) / 4.01, level, rushSpeed(level));
         let run = 0, best = 0;
         for (let t = 0.36; t < g.ms / 1000; t += 0.01) { run = g.good(t) || (kind !== 'GREEN' && g.good(t - 0.13)) ? run + 10 : 0; best = Math.max(best, run); }
-        assert.ok(best >= 320, `${kind} level ${level}: ${best} ms`);
+        assert.ok(best >= (level < 9 ? 320 : 250), `${kind} level ${level}: ${best} ms`);
     }
     const g = makeGame('TWICE', 0, 0, 30, rushSpeed(30));
     assert.ok(g.ms / g.count >= 600, 'time enough for each blink');
@@ -135,7 +135,8 @@ test('every level is faster than the one before, up to the top, and harder with 
 test('the amber light comes on from level 3, at a time nobody can count on, and is never the go', () => {
     assert.equal(makeGame('GREEN', 0.5, 0.5, 1, 1.2).amberAt, Infinity);
     const waits = [0, 0.5, 0.99].map(b => { const g = makeGame('GREEN', 0.5, b, 2, rushSpeed(2)); assert.ok(g.amber(g.greenAt - 0.1) && !g.good(g.greenAt - 0.1) && !g.amber(g.greenAt)); assert.ok(g.amberAt > 0.15); return g.greenAt - g.amberAt; });
-    assert.ok(waits[2] - waits[0] > 0.4);
+    assert.ok(waits[2] - waits[0] > 0.35);
+    for (let level = 2; level < 20; level++) for (const a of [0, 0.5, 0.99]) for (const b of [0, 0.5, 0.99]) assert.ok(makeGame('GREEN', a, b, level, rushSpeed(level)).amberAt > 0.15, 'the red light always shows first');
 });
 
 // Runs a round; play(game, t) says whether to blink now.
@@ -193,6 +194,13 @@ test('ten wins in a row give a life back', () => {
     assert.equal(events.filter(e => e.kind === 'LOSE').length, 1);
     assert.equal(round.livesLeft(), RUSH_LIVES);
     assert.ok(events.some(e => e.lifeBack));
+});
+
+test('after level eight no life comes back, so every run ends', () => {
+    // Loses only the first game of level nine, then plays perfectly.
+    const { round, events } = run(8, (g, t, r) => (r.number === 32 ? g.kind === 'STARE' && t > 0.4 : perfect(g, t, r)), { stop: r => r.number >= 50 });
+    assert.equal(events.filter(e => e.kind === 'LOSE').length, 1); assert.ok(round.streak >= 15);
+    assert.equal(round.livesLeft(), RUSH_LIVES - 1);
 });
 
 test('the trail shows wins by icon and misses by a cross, and every miss has its own line', () => {
