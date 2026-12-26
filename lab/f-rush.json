@@ -1,0 +1,1 @@
+[{"device": ["iPhone 17 Pro", "iPhone 16 Pro"], "appearance": "light", "runs": [{"width": 0, "seed": {"blink_line": "0.750", "blink_lb_BALLOON": "[{\"name\": \"Mia\", \"score\": 31}]", "blink_best_BALLOON": "31"}, "scale": 0.74, "dy": 26, "media": false, "limit": 700, "name": "f-rush", "run": "rush", "who": "mia", "skin": "PARTY", "goal": 40, "burst": 6, "patience": 420000}]}]
