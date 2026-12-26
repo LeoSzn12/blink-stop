@@ -32,6 +32,7 @@ test('offline reload loads versioned scripts, styles, policies, and the inferenc
         await page.locator('[data-mode="OLYMPICS"]').click();
         await page.waitForTimeout(500);
         await page.locator('[data-mode="PRECISION"]').click();
+        await page.waitForTimeout(500); // Back ignores the second half of a double tap (TAP_GUARD_MS)
         await page.locator('#precision-back-btn').click();
         assert.equal(await page.locator('#olympics-options').isVisible(), true);
         await page.waitForFunction(() => typeof FaceMesh === 'function'); // main.js adds the tracker's script itself

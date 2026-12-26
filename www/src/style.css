@@ -297,6 +297,10 @@ body:not(.using-touch) .party-game-choice label:has(input:focus-visible) { outli
 #loading-msg { position: fixed; inset: 0; z-index: 900; width: auto; padding: 46vh 2rem 0; text-align: center; font-size: 1.35rem; font-weight: 800; line-height: 1.35; color: var(--on-sky); background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 60%, var(--sky-3)); pointer-events: none; }
 #loading-msg::before { content: ''; position: absolute; left: 50%; top: calc(46vh - 6.500rem); width: 5.200rem; height: 5.200rem; margin-left: -2.600rem; border-radius: 26px; background: url(../icons/icon-192.png) center / cover; box-shadow: var(--shadow); animation: hop 1.100s ease-in-out infinite; }
 @keyframes hop { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 45% { transform: translateY(-1.100rem) scale(.98, 1.03); } }
+#menu-screen > .loading-download { position: fixed; left: 50%; top: calc(46vh + 2.700rem); transform: translateX(-50%); z-index: 901; width: min(16rem, calc(100% - 4rem)); pointer-events: none; }
+.loading-bar { height: .750rem; border-radius: 1rem; overflow: hidden; background: rgba(255, 255, 255, .55); box-shadow: inset 0 1px 3px rgba(43, 16, 85, .18); }
+#loading-bar-fill { display: block; width: 0; height: 100%; border-radius: 1rem; background: linear-gradient(90deg, #ff9a7a, #ff6b6b); transition: width .3s ease-out; }
+.loading-note { margin: .450rem 0 0; text-align: center; font-size: .95rem; line-height: 1.3; font-weight: 700; color: var(--on-sky); }
 #menu-screen > .loading-cancel { position: fixed; left: 50%; top: calc(46vh + 5.500rem); transform: translateX(-50%); z-index: 901; width: auto; }
 
 /* Get ready: your face in the middle, the choices at the bottom, like a camera app. */
