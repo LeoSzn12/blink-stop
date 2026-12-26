@@ -2,5 +2,8 @@
   "appId": "com.blinkstop.app",
   "appName": "Blink Stop",
   "webDir": "www",
-  "bundledWebRuntime": false
+  "bundledWebRuntime": false,
+  "ios": {
+    "backgroundColor": "#a5dbff"
+  }
 }
