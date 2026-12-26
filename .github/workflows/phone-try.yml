@@ -12,8 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { where: mac, chains: "fixed-note dec24-note" }
-          - { where: mac, chains: "dec24-new-note" }
+          - { where: mac, chains: "live" }
+          - { where: mac, chains: "fixed-live" }
+          - { where: mac, chains: "dec24-new-live" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -36,7 +37,7 @@ jobs:
         run: |
           id=$(xcrun simctl list devices available | grep -i "iphone 1[67] (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -1
       - run: |
-          for i in $(seq 1 60); do curl -s https://www.playblinkstop.com/ | grep -oE 'v/[0-9a-f]{12}/src/main.js' && break; sleep 5; done
+          for i in $(seq 1 60); do curl -s https://www.playblinkstop.com/ | grep -v 25ce7516a76e | grep -oE 'v/[0-9a-f]{12}/src/main.js' && break; sleep 5; done
       - if: matrix.chains == 'live'
         run: node try/phone.mjs mac live
       - if: matrix.chains != 'live'
