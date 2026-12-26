@@ -17,6 +17,8 @@ import { drawReel } from './reel.mjs';
 import { createBalloonRound, drawBalloons, BALLOON_MISSES, balloonColors, balloonLevel } from './balloons.mjs';
 import { newSeed, encodeRace, createGhost } from './race.mjs';
 import { createRushRound, drawRush, rushTrail, RUSH_LIVES } from './rush.mjs';
+import { createArcade, ARCADE_LIVES } from './arcade.mjs';
+import { POINT_GAMES, POINT_MODES, pointTitle } from './pointGames.mjs';
 import { midnightSeason, midnightFirst, midnightLinkOpen, midnightYear, countdownFor, drawMidnight, PARTY_MS } from './midnight.mjs';
 import { createFlashRound, FLASH_TIMEOUT_MS } from './flash.mjs';
 import { createBeatRound, BEAT_LIVES, drawBeat } from './beat.mjs';
@@ -25,7 +27,7 @@ import { pumpDollars, pumpMiss, formatDollars, PUMP_TARGET } from './pump.mjs';
 import { createHaptics, confetti, drawCallout, countUp, prefersReducedMotion } from './feedback.mjs';
 import { setupAppBanner } from './appBanner.mjs';
 import { createDebugTrace, wantsDebugTrace } from './debugTrace.mjs';
-import { createTracker, createFreezeCheck, withTimeout } from './tracker.mjs';
+import { createTracker, createFreezeCheck, withTimeout, countDownload } from './tracker.mjs';
 import { createWakeLock } from './wakeLock.mjs';
 import { safeStorage } from './localData.mjs';
 
@@ -69,15 +71,35 @@ const restartBtn = document.getElementById('restart-btn');
 const menuBtn = document.getElementById('menu-btn');
 const loadingMsg = document.getElementById('loading-msg');
 const loadingCancelBtn = document.getElementById('loading-cancel-btn');
+const loadingDownload = document.getElementById('loading-download');
+const loadingBar = document.getElementById('loading-bar');
+const loadingBarFill = document.getElementById('loading-bar-fill');
+const loadingNote = document.getElementById('loading-note');
+// How much of the eye tracker's first download has arrived (0 to 1); null when nothing is counted.
+let trackerArrived = null, waitingForTracker = false;
+function drawDownload() {
+    const shown = waitingForTracker && trackerArrived !== null;
+    loadingDownload?.classList.toggle('hidden', !shown);
+    if (!shown || !loadingDownload) return;
+    const percent = Math.floor(trackerArrived * 100);
+    loadingBarFill.style.width = `${percent}%`;
+    loadingBar.setAttribute('aria-valuenow', String(percent));
+    const note = percent >= 100 ? 'Almost ready…' : `${percent}%, first time only`;
+    if (loadingNote.textContent !== note) loadingNote.textContent = note;
+}
 // The full-screen "starting" cover, always with a way out of it.
-function showLoading(text) {
+function showLoading(text, { tracker: forTracker = false } = {}) {
     loadingMsg.innerText = text;
     loadingMsg.style.display = 'block';
     loadingCancelBtn?.classList.remove('hidden');
+    waitingForTracker = forTracker;
+    drawDownload();
 }
 function hideLoading() {
     loadingMsg.style.display = 'none';
     loadingCancelBtn?.classList.add('hidden');
+    waitingForTracker = false;
+    drawDownload();
 }
 const cameraError = document.getElementById('camera-error');
 const cameraProblem = document.getElementById('camera-problem');
@@ -168,8 +190,8 @@ let quickRound = null, quickFrameId = null, quickEnd = null;
 // skin on your face, so you choose your look right before playing. Retry skips it.
 const skinPickScreen = document.getElementById('skin-pick-screen');
 const skinPickMode = document.getElementById('skin-pick-mode');
-const SKIN_PICK_MODES = ['CLASSIC', 'PRECISION', 'PUMP', 'ENDURANCE', 'DAILY', 'VERSUS', 'DISTRACT', 'BALLOON', 'FLASH', 'BEAT', 'SURPRISE', 'RUSH', 'MIDNIGHT'];
-const MODE_NAMES = { CLASSIC: "Don't Blink", PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', VERSUS: 'Stare-Down', DISTRACT: 'Jokes', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat', SURPRISE: 'Surprise', RUSH: 'Blink Rush', MIDNIGHT: 'Midnight' };
+const SKIN_PICK_MODES = ['CLASSIC', 'PRECISION', 'PUMP', 'ENDURANCE', 'DAILY', 'VERSUS', 'DISTRACT', 'BALLOON', 'FLASH', 'BEAT', 'SURPRISE', 'RUSH', 'MIDNIGHT', ...POINT_MODES];
+const MODE_NAMES = { CLASSIC: "Don't Blink", PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', VERSUS: 'Stare-Down', DISTRACT: 'Jokes', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat', SURPRISE: 'Surprise', RUSH: 'Blink Rush', MIDNIGHT: 'Midnight', ...Object.fromEntries(POINT_MODES.map(mode => [mode, POINT_GAMES[mode].name])) };
 let pickSkinNext = false;
 let shareLine = 'Think you can beat me?'; // invite text that travels with a shared photo
 let shareUrl = PUBLIC_PLAY_URL; // challenge link that travels with a shared photo or clip
@@ -192,7 +214,7 @@ const challengeHudLabel = document.getElementById('challenge-hud-label');
 // ---------- Blink clip ----------
 // While a solo round runs, the last few seconds of the camera view are kept as small
 // frames in memory. After a blink they become a short video, made on this phone.
-const CLIP_MODES = ['CLASSIC', 'PRECISION', 'PUMP', 'ENDURANCE', 'DAILY', 'SURPRISE', 'DISTRACT', 'FLASH', 'BALLOON', 'VERSUS', 'RUSH', 'MIDNIGHT'];
+const CLIP_MODES = ['CLASSIC', 'PRECISION', 'PUMP', 'ENDURANCE', 'DAILY', 'SURPRISE', 'DISTRACT', 'FLASH', 'BALLOON', 'VERSUS', 'RUSH', 'MIDNIGHT', ...POINT_MODES];
 const clipBtn = document.getElementById('clip-btn');
 const clipPreview = document.getElementById('clip-preview');
 const clipCanMake = clipSupported(window);
@@ -203,7 +225,7 @@ let clipCaption = null, clipSkin = 'CLASSIC', clipToken = 0, clipFinishTimer = n
 function updateClipButton() {
     clipBtn.classList.toggle('hidden', !clipCanMake || (!clipMaking && !clipBlob));
     clipBtn.disabled = !clipBlob;
-    clipBtn.innerText = clipBlob ? 'SHARE CLIP' : 'MAKING YOUR CLIP...';
+    clipBtn.innerText = clipBlob ? 'Share clip' : 'Making your clip…';
     updateQuickShare();
 }
 
@@ -226,7 +248,7 @@ function updateQuickShare() {
     const icon = tableChallenge(currentSkin) ? '🦃 ' : '';
     quickShare.classList.toggle('hidden', !clipBlob && !clipMaking && !hasPhoto);
     quickShareBtn.disabled = !clipBlob && clipMaking;
-    quickShareBtn.innerText = clipBlob ? `${icon}SHARE YOUR CLIP` : clipMaking ? 'MAKING YOUR CLIP...' : `${icon}SHARE YOUR PHOTO`;
+    quickShareBtn.innerText = clipBlob ? `${icon}Share your clip` : clipMaking ? 'Making your clip…' : `${icon}Share your photo`;
     quickShareNote.innerText = quickShareHint();
 }
 
@@ -242,9 +264,9 @@ function clearClip() {
     updateClipButton();
 }
 
-const CLIP_STATES = ['PLAYING', 'ENDURANCE', 'FLASH', 'BALLOON', 'VERSUS', 'RUSH'];
+const CLIP_STATES = ['PLAYING', 'ENDURANCE', 'FLASH', 'BALLOON', 'VERSUS', 'RUSH', 'ARCADE'];
 // Games drawn over the camera: their clips show the game too, as the player saw it.
-const LAYER_MODES = ['BALLOON', 'RUSH', 'MIDNIGHT'];
+const LAYER_MODES = ['BALLOON', 'RUSH', 'MIDNIGHT', ...POINT_MODES];
 function captureClipFrame(now) {
     if (!clipCanMake || !CLIP_MODES.includes(currentMode)) return;
     if (!CLIP_STATES.includes(gameState) && !clip.waiting) return;
@@ -283,22 +305,24 @@ function startClip(reason, elapsed, score) {
     const balloonOver = reason === 'BALLOON_OVER' && currentMode === 'BALLOON' && balloonEnd && !balloonEnd.faceLost;
     const rushOver = reason === 'RUSH_OVER' && rushEnd && !rushEnd.faceLost;
     const newYearSeen = reason === 'WIN_MIDNIGHT';
-    const noClock = flashHit || balloonOver || rushOver || currentMode === 'MIDNIGHT';
-    if ((reason !== 'BLINK' && !flashHit && !balloonOver && !rushOver && !newYearSeen) || !clipCanMake || !CLIP_MODES.includes(currentMode) || !clip.mark(lastFrameAt, noClock ? NaN : elapsed)) {
+    const arcadeOver = reason === 'ARCADE_OVER' && arcadeEnd && !arcadeEnd.faceLost;
+    const noClock = flashHit || balloonOver || rushOver || arcadeOver || currentMode === 'MIDNIGHT';
+    if ((reason !== 'BLINK' && !flashHit && !balloonOver && !rushOver && !arcadeOver && !newYearSeen) || !clipCanMake || !CLIP_MODES.includes(currentMode) || !clip.mark(lastFrameAt, noClock ? NaN : elapsed)) {
         clip.reset();
         return;
     }
     const caption = selfieCaption({ reason, mode: currentMode, elapsed, target: precisionTarget, score });
     if (currentMode === 'PUMP') caption.timeLabel = seconds => formatDollars(pumpDollars(seconds));
-    beginClip(balloonOver ? { ...caption, stamp: 'GAME OVER', before: 'POP THEM ALL...' }
-        : rushOver ? { ...caption, stamp: 'GAME OVER', before: 'BLINK RUSH...' }
-            : currentMode === 'MIDNIGHT' ? { ...caption, stamp: newYearSeen ? `${midnightYear()}!` : 'BLINK!', before: "DON'T BLINK INTO THE NEW YEAR..." } : caption);
+    beginClip(balloonOver ? { ...caption, stamp: 'Game over', before: 'Pop them all…' }
+        : arcadeOver ? { ...caption, stamp: 'Game over', before: POINT_GAMES[currentMode].before }
+        : rushOver ? { ...caption, stamp: 'Game over', before: 'Blink Rush…' }
+            : currentMode === 'MIDNIGHT' ? { ...caption, stamp: newYearSeen ? `${midnightYear()}!` : 'Blink!', before: "Don't blink into the New Year…" } : caption);
 }
 
 // The stare-down final (and any stare-down) gets a clip of the blink that decided it.
 function startVersusClip(caption, elapsed) {
     if (!clipCanMake || !clip.mark(lastFrameAt, elapsed)) { clip.reset(); return; }
-    beginClip({ ...caption, before: 'FIRST TO BLINK LOSES...' });
+    beginClip({ ...caption, before: 'First to blink loses…' });
 }
 
 function beginClip(caption) {
@@ -381,9 +405,9 @@ clipBtn.addEventListener('click', async () => {
         clipBtn.disabled = true;
         try {
             await shareClipFile();
-            clipBtn.innerText = 'SHARE CLIP';
+            clipBtn.innerText = 'Share clip';
         } catch (error) {
-            clipBtn.innerText = 'SHARE CANCELLED — TRY AGAIN';
+            clipBtn.innerText = 'Share cancelled. Try again';
         } finally {
             clipBtn.disabled = false;
         }
@@ -541,7 +565,7 @@ function popFx(color) {
     haptics.fire('pop');
     const flash = document.createElement('div');
     flash.className = 'pop-flash';
-    flash.style.setProperty('--pop-color', color || '#39ff14');
+    flash.style.setProperty('--pop-color', color || '#5df2a8');
     document.body.appendChild(flash);
     setTimeout(() => flash.remove(), 300);
     if (prefersReducedMotion()) return;
@@ -678,8 +702,8 @@ function showChallengeBanner(challenge, skin) {
     if (skin) applySkin(skin);
     const { title, line } = challengeHeadline(challenge, skin || currentSkin);
     const today = challenge.day === dateKey();
-    document.getElementById('challenge-banner-kicker').textContent = challenge.race?.pops.length ? (today ? "RACE ON TODAY'S DAILY" : 'A FRIEND WANTS TO RACE') : "YOU'VE BEEN CHALLENGED";
-    document.getElementById('challenge-banner-play').textContent = challenge.race?.pops.length ? 'START THE RACE' : 'TAKE THE CHALLENGE';
+    document.getElementById('challenge-banner-kicker').textContent = challenge.race?.pops.length ? (today ? "Race on today's daily" : 'A friend wants to race') : "You've been challenged";
+    document.getElementById('challenge-banner-play').textContent = challenge.race?.pops.length ? 'Start the race' : 'Take the challenge';
     document.getElementById('challenge-banner-title').textContent = `${SKINS[currentSkin].icon} ${title}`;
     document.getElementById('challenge-banner-line').textContent = line;
     challengeBanner.classList.remove('hidden');
@@ -732,12 +756,15 @@ function warmEyeTracking() {
         setEyeTrackingStatus(NO_GRAPHICS_MESSAGE);
         return (eyeTrackingWarm = Promise.resolve(false));
     }
-    // MediaPipe gives no download progress, so show how long it has been and what it is.
+    // A first visit downloads the tracker, so count it as it arrives. Later visits (and the app)
+    // already have it on the device: nothing to count, and their loading is left alone.
+    const onDevice = isNativeApp() || !!navigator.serviceWorker?.controller;
+    const stopCounting = onDevice ? () => {} : countDownload(window, arrived => { trackerArrived = arrived; drawDownload(); });
     const warmStart = performance.now();
     const warmText = () => {
         const s = Math.round((performance.now() - warmStart) / 1000);
         return s < 3 ? 'Getting eye tracking ready...'
-            : `Downloading the eye tracker, one time only... ${s}s${s >= 12 ? ' (Wi-Fi helps)' : ''}`;
+            : `Downloading the eye tracker, one time only... ${trackerArrived ? `${Math.floor(trackerArrived * 100)}%` : `${s}s`}${s >= 12 ? ' (Wi-Fi helps)' : ''}`;
     };
     setEyeTrackingStatus(warmText());
     eyeTrackingFailed = false;
@@ -769,7 +796,7 @@ function warmEyeTracking() {
             eyeTrackingWarm = null; // the next Play tries again
             return false;
         })
-        .finally(() => clearInterval(warmTicker));
+        .finally(() => { clearInterval(warmTicker); stopCounting(); trackerArrived = null; drawDownload(); });
     return eyeTrackingWarm;
 }
 
@@ -802,6 +829,10 @@ window.addEventListener('load', () => {
     Promise.race([warmEyeTracking(), new Promise(resolve => setTimeout(resolve, 20000))]).finally(registerServiceWorker);
 });
 
+// Focus rings are for keyboards: a tap hides them, the next key press brings them back.
+document.addEventListener('pointerdown', () => document.body.classList.add('using-touch'), true);
+document.addEventListener('keydown', () => document.body.classList.remove('using-touch'), true);
+
 // Initialize Audio on user interaction
 document.addEventListener('click', () => {
     audioManager.resume();
@@ -831,7 +862,8 @@ function hideCameraProblem() {
 }
 
 // A quick double tap must not open a menu and then start whatever sits under the
-// finger in it (Blink Olympics then Stare-down). Back buttons clear the guard.
+// finger in it (Blink Olympics then Stare-down), nor press that menu's Back button and close it
+// again. A real Back clears the guard, so the next pick works at once.
 const TAP_GUARD_MS = 450;
 let lastMenuTapAt = -Infinity;
 function tapTooSoon() { return performance.now() - lastMenuTapAt < TAP_GUARD_MS; }
@@ -888,13 +920,13 @@ let detectionInterval = null;
 
 async function askForCamera(session) {
     // Still waiting after a moment means the permission question is up: say what to tap.
-    const nudge = setTimeout(() => { if (session === cameraSession) showLoading('TAP ALLOW SO THE GAME CAN SEE YOUR BLINKS'); }, 1200);
+    const nudge = setTimeout(() => { if (session === cameraSession) showLoading('Tap Allow so the game can see your blinks'); }, 1200);
     try {
         if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('No camera access in this browser'), { name: 'NoCameraApiError' });
         const stream = await navigator.mediaDevices.getUserMedia({
             video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' }
         });
-        if (session === cameraSession) showLoading('STARTING THE CAMERA...');
+        if (session === cameraSession) showLoading('Starting the camera…');
         return stream;
     } finally { clearTimeout(nudge); }
 }
@@ -913,8 +945,7 @@ async function startCameraLoop(session) {
         videoElement.srcObject = stream;
         stream.getTracks().forEach(track => track.addEventListener('ended', () => {
             if (session !== cameraSession || videoElement.srcObject !== stream) return;
-            if (party) returnToParty(); else showMenu();
-            showCameraProblem('Camera disconnected. Check your camera and try again.');
+            cameraCutOut();
         }));
 
         // Wait for video to actually play
@@ -931,7 +962,7 @@ async function startCameraLoop(session) {
         // 2. If eye tracking is still downloading, finish that first (one download, and
         // calibration time only starts once it can actually see eyes).
         if (!eyeTrackingReady && (eyeTrackingWarm || eyeTrackingFailed || typeof FaceMesh !== 'function')) {
-            showLoading('LOADING EYE TRACKING...');
+            showLoading('Loading eye tracking…', { tracker: true });
             const ready = await warmEyeTracking();
             if (session !== cameraSession || document.hidden) return false;
             if (!ready) throw Object.assign(new Error('Eye tracker unavailable'), { name: 'TrackerDownloadError' });
@@ -1004,7 +1035,7 @@ function stopDetectionLoop() {
 }
 
 
-const IN_ROUND_STATES = ['PLAYING', 'ENDURANCE', 'VERSUS', 'BALLOON', 'FLASH', 'BEAT', 'RUSH'];
+const IN_ROUND_STATES = ['PLAYING', 'ENDURANCE', 'VERSUS', 'BALLOON', 'FLASH', 'BEAT', 'RUSH', 'ARCADE'];
 
 // Initialize
 modeBtns.forEach(btn => {
@@ -1040,7 +1071,7 @@ modeBtns.forEach(btn => {
             dailyRun = true;
             dailyDay = dateKey();
             startGame('BALLOON');
-        } else if (mode === 'BALLOON' || mode === 'FLASH' || mode === 'BEAT' || mode === 'RUSH' || mode === 'MIDNIGHT') {
+        } else if (mode === 'BALLOON' || mode === 'FLASH' || mode === 'BEAT' || mode === 'RUSH' || mode === 'MIDNIGHT' || POINT_GAMES[mode]) {
             startGame(mode);
         } else if (mode === 'OLYMPICS') {
             showMoreGames();
@@ -1074,6 +1105,7 @@ cameraRetryBtn.addEventListener('click', () => {
     startGame(retryMode);
 });
 document.getElementById('surprise-back-btn').addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     activeChallenge = null;
     document.getElementById('challenge-status').textContent = '';
@@ -1132,6 +1164,7 @@ function finishDemoAd(claim) {
 }
 
 precisionBackBtn.addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     precisionOptions.classList.add('hidden');
     // Precision is picked in More Games, so Back goes one step, to there.
@@ -1338,12 +1371,12 @@ saveScoreBtn.addEventListener('click', () => {
 
     // Save to local leaderboard; do not claim success if storage is corrupt or unavailable.
     if (!Leaderboard.save(currentMode, lastScore, name)) {
-        saveScoreBtn.innerText = 'NOT SAVED — LOCAL STORAGE UNAVAILABLE';
+        saveScoreBtn.innerText = 'Not saved: this browser blocks storage';
         return;
     }
     Leaderboard.render(currentMode);
 
-    saveScoreBtn.innerText = "SAVED (LOCAL)";
+    saveScoreBtn.innerText = "Saved";
 
     saveScoreBtn.disabled = true;
     playerNameInput.disabled = true;
@@ -1352,7 +1385,7 @@ saveScoreBtn.addEventListener('click', () => {
 // Dare a friend: one tap from the results to the phone's share sheet, with a link that opens
 // on this very run. The other ways to share (clip, photo, card) stay under Share.
 const dareBtn = document.getElementById('dare-friend-btn');
-function dareLabel() { return activeChallenge ? '⚔️ SEND IT BACK' : lastResult && RACE_MODES.includes(lastResult.mode) ? '⚔️ RACE A FRIEND' : '⚔️ DARE A FRIEND'; }
+function dareLabel() { return activeChallenge ? 'Send it back' : lastResult && RACE_MODES.includes(lastResult.mode) ? 'Race a friend' : 'Dare a friend'; }
 function updateDareButton() {
     if (!dareBtn) return;
     // The Daily has its own share button with the same link.
@@ -1375,8 +1408,8 @@ dareBtn?.addEventListener('click', async () => {
     try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(`${dare.text}\n${dare.url}`);
-        dareBtn.innerText = 'COPIED! PASTE IT IN A CHAT';
-    } catch { dareBtn.innerText = 'COULD NOT COPY. TRY AGAIN'; }
+        dareBtn.innerText = 'Copied! Paste it in a chat';
+    } catch { dareBtn.innerText = 'Could not copy. Try again'; }
     setTimeout(updateDareButton, 2500);
 });
 
@@ -1400,7 +1433,7 @@ shareSheet.addEventListener('keydown', event => {
 document.getElementById('share-open-btn').addEventListener('click', () => {
     flushPhoto();
     shareSheet.classList.remove('hidden');
-    document.getElementById('share-close-btn').focus?.();
+    document.getElementById('share-close-btn').focus?.({ preventScroll: true }); // open at the top, on the clip and photo
 });
 document.getElementById('share-close-btn').addEventListener('click', closeShareSheet);
 shareSheet.addEventListener('click', event => { if (event.target === shareSheet) closeShareSheet(); });
@@ -1430,10 +1463,10 @@ shareBtn.addEventListener('click', async () => {
             if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
             await navigator.clipboard.writeText(shareClipboardText(lastResult));
             const originalText = shareBtn.innerText;
-            shareBtn.innerText = "COPIED!";
+            shareBtn.innerText = "Copied!";
             setTimeout(() => shareBtn.innerText = originalText, 2000);
         } catch (err) {
-            shareBtn.innerText = 'CLIPBOARD UNAVAILABLE — COPY SCORE MANUALLY';
+            shareBtn.innerText = 'Clipboard unavailable. Copy your score manually';
         }
     }
 });
@@ -1481,9 +1514,9 @@ selfieBtn.addEventListener('click', async () => {
         selfieBtn.disabled = true;
         try {
             await sharePhotoFile();
-            selfieBtn.innerText = 'SHARE PHOTO';
+            selfieBtn.innerText = 'Share photo';
         } catch (error) {
-            selfieBtn.innerText = 'SHARE CANCELLED — TRY AGAIN';
+            selfieBtn.innerText = 'Share cancelled. Try again';
         } finally {
             selfieBtn.disabled = false;
         }
@@ -1584,6 +1617,7 @@ function stopBalloons() {
 function hideJoke() {
     stopBalloons();
     stopRush();
+    stopArcade();
     stopQuick();
     jokeCard.classList.add('hidden');
     jokeCard.textContent = '';
@@ -1646,7 +1680,17 @@ const dailyCard = document.getElementById('daily-card');
 const dailyBox = document.getElementById('daily-box');
 const dailyLine = document.getElementById('daily-line');
 const dailyShareBtn = document.getElementById('daily-share-btn');
+// The hero card's small chip: your best so far, once there is one.
+const heroBest = document.getElementById('hero-best');
+function renderHeroBest() {
+    if (!heroBest) return;
+    let best = NaN;
+    try { best = Number.parseInt(store.getItem(bestKey('BALLOON')), 10); } catch { /* storage unavailable */ }
+    heroBest.classList.toggle('hidden', !(best > 0));
+    if (best > 0) heroBest.textContent = `Best ${best}`;
+}
 function renderDailyCard() {
+    renderHeroBest();
     if (dailyCard) dailyCard.textContent = dailyCardText(readDaily(store), dateKey());
 }
 // The New Year countdown sits on the home screen only around the holiday, and first on
@@ -1657,7 +1701,7 @@ function renderMidnightCard() {
     const linked = midnightCard.classList.contains('daily-linked');
     midnightCard.classList.toggle('hidden', !midnightSeason() && !linked);
     const title = document.getElementById('midnight-title');
-    if (title) title.textContent = `BLINK INTO ${midnightYear()}`;
+    if (title) title.textContent = `Blink into ${midnightYear()}`;
     if (midnightFirst()) modeSelection.prepend?.(midnightCard);
 }
 function showDailyResult(score) {
@@ -1667,8 +1711,8 @@ function showDailyResult(score) {
     const streakText = outcome.streak >= 2 ? `🔥 ${outcome.streak}-day streak` : 'Day 1 of your streak';
     dailyLine.textContent = `Daily #${dailyNumber(dailyDay)} · ${streakText} · Best today ${outcome.best}`;
     dailyBox.classList.remove('hidden');
-    dailyShareBtn.innerText = "SHARE TODAY'S SCORE";
-    gameOverTitle.innerText = outcome.isNewBest ? 'NEW DAILY BEST!' : `DAILY #${dailyNumber(dailyDay)}`;
+    dailyShareBtn.innerText = "Share today's score";
+    gameOverTitle.innerText = outcome.isNewBest ? 'New daily best!' : `Daily #${dailyNumber(dailyDay)}`;
 }
 dailyShareBtn?.addEventListener('click', async () => {
     if (!dailyShare) return;
@@ -1688,9 +1732,9 @@ dailyShareBtn?.addEventListener('click', async () => {
     try {
         if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
         await navigator.clipboard.writeText(text);
-        dailyShareBtn.innerText = 'COPIED! PASTE IT IN YOUR CHAT';
+        dailyShareBtn.innerText = 'Copied! Paste it in your chat';
     } catch {
-        dailyShareBtn.innerText = 'COULD NOT COPY. TRY AGAIN';
+        dailyShareBtn.innerText = 'Could not copy. Try again';
     }
 });
 
@@ -1708,7 +1752,7 @@ function startBalloonRound() {
     startTime = Date.now();
     balloonLayer.classList.remove('hidden');
     sizeBalloonLayer();
-    hudLabel.innerText = 'POPPED';
+    hudLabel.innerText = 'Popped';
     scoreDisplay.innerText = '0';
     gameHud.classList.remove('hidden');
     gameHud.classList.add('active', 'balloon-mode', 'tap-mode');
@@ -1729,7 +1773,7 @@ function startGhost() {
     ghostSide = 'EVEN';
     ghostDone = false;
     if (!ghost) return;
-    challengeHudLabel.innerText = 'FRIEND';
+    challengeHudLabel.innerText = 'Friend';
     challengeHudValue.innerText = '0';
 }
 // The friend's score climbs beside yours, at the moments they really scored.
@@ -1743,14 +1787,14 @@ function updateGhost(now, score) {
         challengeHud.classList.toggle('behind', side === 'BEHIND');
         // Only a real change of lead is news, not the first balloon.
         if (ghostSide !== 'EVEN' && score > 1) {
-            if (side === 'AHEAD') callout('YOU TOOK THE LEAD!', '#39ff14');
+            if (side === 'AHEAD') callout('You took the lead!', '#5df2a8');
             else faceStatusText.innerText = 'Your friend just passed you!';
         }
         ghostSide = side;
     }
     if (ghost.done && !ghostDone) {
         ghostDone = true;
-        challengeHudLabel.innerText = 'FRIEND GOT';
+        challengeHudLabel.innerText = 'Friend got';
         if (score < theirs) faceStatusText.innerText = `Your friend stopped at ${theirs}. Catch them!`;
     }
 }
@@ -1789,7 +1833,7 @@ function renderTurnClock(left) {
     const value = targetDisplay.querySelector('.digital-text-sm');
     if (value.innerText !== text) value.innerText = text;
     const label = targetDisplay.querySelector('.label');
-    if (label && label.innerText !== 'TIME LEFT') label.innerText = 'TIME LEFT';
+    if (label && label.innerText !== 'Time left') label.innerText = 'Time left';
 }
 
 // A pop is the moment the eyes close; holding them shut does not pop again.
@@ -1805,31 +1849,31 @@ function handleBalloonEye(eye, now) {
             if (result?.hit) {
                 bumpBalloonScore(result.score);
                 runPops.push({ t: balloonRound.elapsed(now) * 1000, points: result.points });
-                faceStatusText.innerText = result.kind === 'GOLD' ? `GOLD! +${result.points} · ${result.score} popped` : `POP! ${result.score} popped`;
+                faceStatusText.innerText = result.kind === 'GOLD' ? `Gold! +${result.points} · ${result.score} popped` : `Pop! ${result.score} popped`;
                 const colors = balloonColors(currentSkin);
                 popFx(result.kind === 'GOLD' ? '#ffd23f' : result.kind === 'LIFE' ? '#ff4f7b' : colors[result.balloon.color % colors.length]);
                 if (result.harder) {
                     // Every 50: the zone shrinks. Make it a moment, so it feels like a new level.
                     if (result.lifeBack) renderBalloonLives();
-                    callout(`HARDER! 🔥 ${result.score}`, '#ff6b35');
+                    callout(`Harder! 🔥 ${result.score}`, '#ffb199');
                     faceStatusText.innerText = `${result.score}! The zone just got smaller. Keep going!`;
                     if (soundEnabled) audioManager.playLevelUp?.();
                     haptics.fire('win');
                 } else if (result.kind === 'GOLD') {
                     if (result.lifeBack) renderBalloonLives();
-                    callout(`+${result.points} GOLD! ✨`, '#ffd23f');
+                    callout(`+${result.points} gold! ✨`, '#ffd23f');
                     if (soundEnabled) audioManager.playGold?.();
                 } else if (result.lifeBack) {
                     renderBalloonLives();
-                    callout(result.kind === 'LIFE' ? `+1 LIFE ${SKINS[currentSkin]?.icon || '❤️'}` : '+1 LIFE 🎈', '#ff4fa3');
+                    callout(result.kind === 'LIFE' ? `+1 life ${SKINS[currentSkin]?.icon || '❤️'}` : '+1 life 🎈', '#ff9ec4');
                     if (soundEnabled) audioManager.playLevelUp?.();
                 } else if (result.kind === 'LIFE') {
-                    callout(`+${result.points} BONUS`, '#ff4fa3');
+                    callout(`+${result.points} bonus`, '#ff9ec4');
                     if (soundEnabled) audioManager.playLevelUp?.();
                 } else if (result.levelUp) {
-                    callout(`LEVEL ${balloonLevel(result.score)}!`, '#39ff14');
+                    callout(`Level ${balloonLevel(result.score)}!`, '#5df2a8');
                     if (soundEnabled) audioManager.playLevelUp?.();
-                } else if (result.streak >= 3 && result.streak % 3 === 0) callout(`${result.streak} IN A ROW!`, '#fff200');
+                } else if (result.streak >= 3 && result.streak % 3 === 0) callout(`${result.streak} in a row!`, '#ffe066');
             } else if (result?.kind === 'FREE') {
                 faceStatusText.innerText = 'Wait for the zone. That one was free!';
             } else if (result) {
@@ -1878,7 +1922,7 @@ function startRushRound() {
     startTime = Date.now();
     balloonLayer.classList.remove('hidden');
     sizeBalloonLayer();
-    hudLabel.innerText = 'WON';
+    hudLabel.innerText = 'Won';
     scoreDisplay.innerText = '0';
     gameHud.classList.remove('hidden');
     gameHud.classList.add('active', 'balloon-mode', 'tap-mode');
@@ -1910,6 +1954,7 @@ function updateRushLoop() {
 if (debugTrace) window.blinkGameState = () => {
     const now = clock();
     if (balloonRound) return { kind: 'BALLOON', phase: 'PLAY', t: 1, good: balloonRound.balloons.some(b => !b.poppedAt && b.y > balloonRound.zone.top + 0.05 && b.y < balloonRound.zone.bottom - 0.05), score: balloonRound.score };
+    if (arcade.active) return arcade.debug(now);
     if (!rushRound) return null;
     const t = rushRound.phaseTime(now) / 1000, game = rushRound.game;
     return { number: rushRound.number, phase: rushRound.phase, kind: game.kind, t, good: rushRound.phase === 'PLAY' && game.good(t), why: rushRound.result?.why, trail: rushTrail(rushRound.log) };
@@ -1922,15 +1967,15 @@ function drawRushFrame(now) {
 function showRushEvent(event) {
     if (!event) return;
     if (event.kind === 'NEXT') {
-        if (event.faster) { callout('FASTER!', '#ff6b35'); if (soundEnabled) audioManager.playLevelUp?.(); haptics.fire('heavy'); }
+        if (event.faster) { callout('Faster!', '#ffb199'); if (soundEnabled) audioManager.playLevelUp?.(); haptics.fire('heavy'); }
         else if (soundEnabled) audioManager.playTick?.();
     } else if (event.kind === 'WIN') {
         bumpBalloonScore(event.score);
         // The pitch climbs with a streak, so a good run sounds like one.
         if (soundEnabled) { audioManager.playPop?.(1 + Math.min(event.streak, 10) * 0.06); if (event.lifeBack) audioManager.playLevelUp?.(); }
         haptics.fire('pop');
-        if (event.lifeBack) { renderRushLives(); callout('+1 LIFE ❤️', '#ff4fa3'); }
-        else if (event.streak >= 5 && event.streak % 5 === 0) callout(`${event.streak} IN A ROW!`, '#fff200');
+        if (event.lifeBack) { renderRushLives(); callout('+1 life ❤️', '#ff9ec4'); }
+        else if (event.streak >= 5 && event.streak % 5 === 0) callout(`${event.streak} in a row!`, '#ffe066');
     } else if (event.kind === 'LOSE') {
         renderRushLives();
         if (soundEnabled) audioManager.playBeep?.(196);
@@ -1938,7 +1983,7 @@ function showRushEvent(event) {
     } else if (event.kind === 'COUNT') {
         if (soundEnabled) audioManager.playBeep?.(520 + event.blinks * 120);
         haptics.fire('tick');
-    } else if (event.kind === 'FREE') callout('NOT YET!', '#ffd23f');
+    } else if (event.kind === 'FREE') callout('Not yet!', '#ffd23f');
 }
 function handleRushEye(eye, now) {
     if (!rushRound) return;
@@ -1961,12 +2006,93 @@ function endRush(faceLost, timeUp = false) {
     endGame('RUSH_OVER');
 }
 
+// ---------- Sharpeye and Blink Slice (arcade.mjs runs them, pointGames.mjs has their words) ----------
+let arcadeFrameId = null, arcadeEnd = null;
+const arcade = createArcade({ audio: audioManager, soundOn: () => soundEnabled, haptics, callout, onScore: bumpBalloonScore, onLives: renderArcadeLives });
+function stopArcade() {
+    cancelAnimationFrame(arcadeFrameId);
+    if (arcade.active) tapAwayReset();
+    arcade.stop();
+}
+function renderArcadeLives() {
+    const left = arcade.round.livesLeft();
+    livesDisplay.replaceChildren?.(...Array.from({ length: ARCADE_LIVES }, (_, i) => {
+        const icon = document.createElement('span');
+        icon.textContent = '❤️';
+        icon.className = i < left ? 'life' : 'life lost';
+        return icon;
+    }));
+    livesDisplay.setAttribute('aria-label', `${left} ${left === 1 ? 'life' : 'lives'} left`);
+}
+function startArcade() {
+    gameState = 'ARCADE';
+    roundSeed = activeChallenge?.race?.seed ?? newSeed();
+    arcade.start(currentMode, roundSeed);
+    arcadeEnd = null;
+    ghost = null;
+    tapBlink.reset();
+    tapAwayReset();
+    startTime = Date.now();
+    balloonLayer.classList.remove('hidden');
+    sizeBalloonLayer();
+    hudLabel.innerText = 'Points';
+    scoreDisplay.innerText = '0';
+    gameHud.classList.remove('hidden');
+    gameHud.classList.add('active', 'balloon-mode', 'tap-mode');
+    // Sharpeye runs on a clock, Blink Slice on lives.
+    livesDisplay.classList.toggle('hidden', currentMode === 'SHARPEYE');
+    if (currentMode !== 'SHARPEYE') renderArcadeLives();
+    renderTurnClock(arcade.timeLeft() ?? (party && partyTurn ? PARTY_TURN_S : null));
+    faceStatus.classList.remove('hidden', 'not-detected');
+    faceStatus.classList.add('quiet');
+    container.classList.add('clear-view');
+    updateArcadeLoop();
+}
+function updateArcadeLoop() {
+    if (gameState !== 'ARCADE' || !arcade.active) return;
+    const away = tapAwayCheck();
+    if (away === 'OVER') return endArcade(true);
+    if (away === 'PAUSED') { arcade.faceLost(); arcadeFrameId = requestAnimationFrame(updateArcadeLoop); return; }
+    const now = clock(), options = { reducedMotion: prefersReducedMotion() };
+    sizeBalloonLayer();
+    const done = arcade.frame(balloonCtx, balloonLayer.width, balloonLayer.height, now, options);
+    drawCallout(balloonCtx, gameCallout, balloonLayer.width, balloonLayer.height, now, options);
+    if (done) return endArcade(false);
+    const turn = party && partyTurn ? PARTY_TURN_S - arcade.round.elapsed(now) : null, left = arcade.timeLeft();
+    if (turn !== null || left !== null) renderTurnClock(Math.min(turn ?? Infinity, left ?? Infinity));
+    if (turn !== null && turn <= 0) return endArcade(false);
+    arcadeFrameId = requestAnimationFrame(updateArcadeLoop);
+}
+function handleArcadeEye(eye, landmarks, now) {
+    if (!arcade.active) return;
+    if (eye && Number.isFinite(eye.minEar) && eye.minEar > 0 && eye.minEar <= 1) {
+        const wasAway = tapAwayAt !== null;
+        now = tapFaceSeen(now);
+        if (wasAway) arcade.faceBack();
+        faceStatus.classList.remove('not-detected');
+        currentEAR = eye.ear;
+        minEARValue = eye.minEar;
+        if (currentMode === 'SHARPEYE') arcade.look(landmarks, eye, now, videoElement.videoWidth, videoElement.videoHeight);
+        else if (tapBlink.observe(eye, getBlinkThreshold())) arcade.blink(now);
+    } else {
+        resetBlinkState();
+        tapBlink.reset();
+        faceStatus.classList.add('not-detected');
+        faceStatusText.innerText = 'Face not detected – move closer & improve lighting';
+    }
+}
+function endArcade(faceLost) {
+    if (gameState !== 'ARCADE' || !arcade.active) return;
+    arcadeEnd = { ...arcade.result(), faceLost };
+    endGame('ARCADE_OVER');
+}
+
 // ---------- Blink into the New Year ----------
 let countdown = null, newYearAt = null; // newYearAt: when the count reached zero
 function startMidnight() {
     countdown = countdownFor();
     newYearAt = null;
-    hudLabel.innerText = `${midnightYear()} IN`;
+    hudLabel.innerText = `${midnightYear()} in`;
     container.classList.add('clear-view');
     balloonLayer.classList.remove('hidden');
     sizeBalloonLayer();
@@ -2036,7 +2162,7 @@ function renderQuickLives() {
     const icons = [];
     for (let i = 0; i < BEAT_LIVES; i++) {
         const icon = document.createElement('span');
-        icon.textContent = '🎵';
+        icon.textContent = '❤️';
         icon.className = i < left ? 'life' : 'life lost';
         icons.push(icon);
     }
@@ -2057,7 +2183,7 @@ function startQuickRound(mode) {
     gameHud.classList.add('active', 'tap-mode');
     faceStatus.classList.remove('hidden', 'not-detected');
     if (mode === 'FLASH') {
-        hudLabel.innerText = 'TRY';
+        hudLabel.innerText = 'Try';
         scoreDisplay.innerText = `1/${quickRound.tries}`;
         quickText.textContent = 'Wait for green…';
         faceStatusText.innerText = 'Blink the moment it turns green';
@@ -2065,11 +2191,11 @@ function startQuickRound(mode) {
     } else {
         // Blink Beat draws its lane and notes on the same camera overlay as Balloon Pop.
         beatBarsPlayed = 0;
-        hudLabel.innerText = 'HITS';
+        hudLabel.innerText = 'Hits';
         scoreDisplay.innerText = '0';
         balloonLayer.classList.remove('hidden');
         sizeBalloonLayer();
-        faceStatusText.innerText = 'Listen to the beat. Blink as each note hits the line';
+        faceStatusText.innerText = 'Blink as each note reaches the ring';
         livesDisplay.classList.remove('hidden');
         renderQuickLives();
     }
@@ -2094,7 +2220,7 @@ function showFlashEvent(event) {
     if (event.kind === 'GO') {
         quickStage.classList.remove('early');
         quickStage.classList.add('go');
-        quickText.textContent = 'BLINK!';
+        quickText.textContent = 'Blink!';
         if (soundEnabled) audioManager.playBeep?.(880);
     } else if (event.kind === 'READY') {
         quickStage.classList.remove('go', 'early');
@@ -2153,7 +2279,7 @@ function handleQuickEye(eye, now) {
                     if (result.lifeBack) renderQuickLives();
                     faceStatusText.innerText = result.lifeBack ? `${result.combo} in a row! Life back` : result.combo >= 3 ? `${result.combo} in a row!` : result.kind === 'PERFECT' ? 'Perfect!' : 'Good!';
                 } else if (result.kind === 'STRAY') {
-                    faceStatusText.innerText = 'Wait for a note to reach the line';
+                    faceStatusText.innerText = 'Wait for a note to reach the ring';
                 }
             }
             if (quickRound.over) return endQuick(false);
@@ -2183,12 +2309,14 @@ function endQuick(faceLost) {
 
 // ---------- Party tournament ----------
 document.getElementById('party-back-btn').addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     partyOptions.classList.add('hidden');
     modeSelection.classList.remove('hidden');
     modeSelection.querySelector('[data-mode="PARTY"]')?.focus();
 });
 document.getElementById('olympics-back-btn').addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     olympicsOptions.classList.add('hidden');
     modeSelection.classList.remove('hidden');
@@ -2196,22 +2324,27 @@ document.getElementById('olympics-back-btn').addEventListener('click', () => {
 });
 
 // Family scoreboard: everyone's best scores on this phone, per game. Saved on the device only.
-const SCOREBOARD_GAMES = [['BALLOON', '🎈 Balloon Pop'], ['RUSH', '🚀 Blink Rush'], ['CLASSIC', "👁️ Don't Blink"], ['PRECISION', '🎯 Precision'], ['PUMP', '⛽ Gas Pump'],
-    ['FLASH', '⚡ Flash'], ['BEAT', '🎵 Blink Beat'], ['DISTRACT', '😂 Jokes']];
+const SCOREBOARD_GAMES = [['BALLOON', 'Balloon Pop', 'blue', 'balloon'], ['RUSH', 'Blink Rush', 'coral', 'rocket'], ['CLASSIC', "Don't Blink", 'violet', 'eye'], ['PRECISION', 'Precision', 'coral', 'target'],
+    ['PUMP', 'Gas Pump', 'mint', 'pump'], ['FLASH', 'Flash', 'sun', 'bolt'], ['BEAT', 'Blink Beat', 'violet', 'note'], ['DISTRACT', 'Jokes', 'mint', 'laugh'],
+    ...POINT_MODES.map(mode => [mode, POINT_GAMES[mode].name, POINT_GAMES[mode].tint, POINT_GAMES[mode].picture])];
 const scoreboardOptions = document.getElementById('scoreboard-options');
 function renderScoreboard() {
     const list = document.getElementById('scoreboard-list');
     if (!list) return;
     list.innerHTML = '';
     let any = false;
-    for (const [mode, title] of SCOREBOARD_GAMES) {
+    for (const [mode, title, tint, picture] of SCOREBOARD_GAMES) {
         const scores = Leaderboard.get(mode);
         if (!scores || !scores.length) continue;
         any = true;
         const section = document.createElement('section');
         section.className = 'scoreboard-game';
         const heading = document.createElement('h3');
-        heading.textContent = title;
+        const icon = document.createElement('span');
+        icon.className = `mode-icon tint-${tint}`;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = `<svg><use href="#i-${picture}"/></svg>`;
+        heading.append(icon, title);
         const ol = document.createElement('ul');
         scores.slice(0, 5).forEach((entry, index) => appendScore(ol, entry, index, mode, document));
         section.append(heading, ol);
@@ -2236,6 +2369,7 @@ document.getElementById('scoreboard-btn')?.addEventListener('click', () => {
     document.getElementById('scoreboard-back-btn')?.focus();
 });
 document.getElementById('scoreboard-back-btn')?.addEventListener('click', () => {
+    if (tapTooSoon()) return;
     clearTapGuard();
     scoreboardOptions.classList.add('hidden');
     modeSelection.classList.remove('hidden');
@@ -2377,7 +2511,9 @@ function renderStandings() {
         const name = document.createElement('span');
         const score = document.createElement('span');
         name.textContent = `${index + 1}. ${entry.name}`;
-        score.textContent = party.game === 'BALLOON' ? `${Math.round(entry.score)} popped` : party.game === 'RUSH' ? `${Math.round(entry.score)} won` : `${entry.score.toFixed(2)}s`;
+        // The crown goes to whoever leads, and in the end to the champion.
+        if (party.champion() ? entry.name === party.champion() : index === 0) li.classList.add('crowned');
+        score.textContent = party.game === 'BALLOON' ? `${Math.round(entry.score)} popped` : party.game === 'RUSH' ? `${Math.round(entry.score)} won` : POINT_GAMES[party.game] ? formatScore(party.game, Math.round(entry.score)) : `${entry.score.toFixed(2)}s`;
         li.append(name, score);
         partyStandings.appendChild(li);
     });
@@ -2386,6 +2522,7 @@ function renderStandings() {
 const championCrown = document.getElementById('champion-crown');
 function showPartyScreen(stage) {
     partyStage = stage;
+    partyScreen.dataset.stage = stage;
     // Every landing on the party screen is a settled point: keep it, in case the page reloads.
     savePartySnapshot(store, party);
     hidePartyResume();
@@ -2402,27 +2539,28 @@ function showPartyScreen(stage) {
     partyReelStatus.textContent = '';
     renderStandings();
     if (stage === 'NEXT_TURN') {
-        partyTitle.textContent = 'PASS THE PHONE';
-        partyMessage.textContent = party.game === 'BALLOON'
-            ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Pop as many balloons as you can in ${PARTY_TURN_S} seconds. 3 lives.`
-            : party.game === 'RUSH' ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Win as many tiny games as you can in ${PARTY_TURN_S} seconds. 3 lives.`
-            : party.game === 'DISTRACT' ? `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Everyone else, read the jokes out loud!`
-                : `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}, you're up. Eyes open, no do-overs.`;
-        partyGoBtn.textContent = `START ${party.current().toUpperCase()}'S TURN`;
+        partyTitle.textContent = `${party.current()}, you're up!`;
+        const turn = `Turn ${party.turnNumber()} of ${party.players.length}: ${party.current()}.`;
+        partyMessage.textContent = party.game === 'BALLOON' ? `${turn} Pop all you can in ${PARTY_TURN_S} seconds. 3 lives.`
+            : party.game === 'RUSH' ? `${turn} Win all the tiny games you can in ${PARTY_TURN_S} seconds. 3 lives.`
+            : POINT_GAMES[party.game] ? `${turn} ${POINT_GAMES[party.game].turn}`
+            : party.game === 'DISTRACT' ? `${turn} Everyone else, read the jokes out loud!`
+                : `${turn} Eyes open, one try.`;
+        partyGoBtn.textContent = `Start ${party.current()}'s turn`;
     } else if (stage === 'FINAL') {
         const [left, right] = party.finalists();
-        partyTitle.textContent = 'THE FINAL';
-        partyMessage.textContent = `${left} vs ${right}, head-to-head. Sit side by side with a light in front of you: ${left} on the left, ${right} on the right. First to blink loses.`;
-        partyGoBtn.textContent = 'START THE FINAL';
+        partyTitle.textContent = `The final: ${left} vs ${right}`;
+        partyMessage.textContent = `${left} sits on the left, ${right} on the right, with a light in front of you. First to blink loses.`;
+        partyGoBtn.textContent = 'Start the final';
         partySkipBtn.classList.remove('hidden');
     } else {
         const champion = party.champion();
-        partyTitle.textContent = `${champion.toUpperCase()} WINS!`;
+        partyTitle.textContent = `${champion} wins!`;
         championCrown?.classList.remove('hidden');
         if (soundEnabled) audioManager.playWin();
         celebrate();
-        partyMessage.textContent = party.finalPlayed() ? `${champion} won the final.` : party.game === 'BALLOON' ? `${champion} popped the most.` : party.game === 'RUSH' ? `${champion} won the most tiny games.` : `${champion} had the longest stare.`;
-        partyGoBtn.textContent = 'NEW PARTY';
+        partyMessage.textContent = party.finalPlayed() ? `${champion} won the final.` : party.game === 'BALLOON' ? `${champion} popped the most.` : party.game === 'RUSH' ? `${champion} won the most tiny games.` : POINT_GAMES[party.game] ? `${champion} ${POINT_GAMES[party.game].wonBy}.` : `${champion} had the longest stare.`;
+        partyGoBtn.textContent = 'New party';
         const last = party.lastPlace();
         if (last && last !== champion) showDare(partyDareBox, partyDare, last);
         if (partyReel.length) {
@@ -2477,7 +2615,7 @@ function startVersusCalibration() {
     eyeLightClosedAt = -Infinity;
     setEyeLight('off', '👁️ Looking for your eyes');
     resetLightTip();
-    calibrationStatus.innerText = 'FINDING BOTH FACES';
+    calibrationStatus.innerText = 'Finding both faces';
     roundTip.textContent = roundTipFor('VERSUS');
     countdownEl.textContent = '';
     calibrationHint.innerText = versusNames
@@ -2526,9 +2664,9 @@ function updateVersusLoop() {
             return;
         }
         const stale = versusLastFrame === null || now - versusLastFrame >= 1000;
-        const message = stale ? (elapsed >= 4000 ? 'WAITING FOR EYE TRACKING' : 'FINDING BOTH FACES')
-            : versusEvent?.status === 'NEED_TWO' ? `${versusEvent.faces === 1 ? 'ONE FACE FOUND' : 'NO FACES FOUND'}: BOTH OF YOU IN VIEW`
-            : versusEvent?.status === 'EYES' ? 'LOOK FORWARD, EYES OPEN NORMALLY' : 'BOTH FACES FOUND: HOLD STEADY';
+        const message = stale ? (elapsed >= 4000 ? 'Waiting for eye tracking' : 'Finding both faces')
+            : versusEvent?.status === 'NEED_TWO' ? `${versusEvent.faces === 1 ? 'One face found' : 'No faces found'}: both of you in view`
+            : versusEvent?.status === 'EYES' ? 'Look forward, eyes open normally' : 'Both faces found: hold steady';
         if (calibrationStatus.innerText !== message) calibrationStatus.innerText = message;
         calibrationFrameId = requestAnimationFrame(updateVersusLoop);
     } else if (gameState === 'VERSUS') {
@@ -2549,7 +2687,7 @@ function updateVersusLoop() {
 function endVersus(outcome) {
     if (gameState !== 'VERSUS') return;
     gameState = 'GAME_OVER';
-    menuBtn.innerText = party ? '⌂ BACK TO PARTY' : '⌂ HOME';
+    menuBtn.innerText = party ? 'Back to party' : 'Home';
     document.getElementById('best-score').classList.add('hidden');
     cancelAnimationFrame(animationFrameId);
     gameOverCameraStop.schedule();
@@ -2574,9 +2712,9 @@ function endVersus(outcome) {
     let headline, detail;
     if (outcome?.result === 'WIN') {
         const winner = versusName(outcome.winner), loser = versusName(outcome.loser);
-        headline = `${winner.toUpperCase()} WINS!`;
+        headline = `${winner} wins!`;
         detail = `${loser} blinked first after ${time}`;
-        gameOverTitle.style.color = 'var(--neon-cyan)';
+        setTone('win');
         if (soundEnabled) audioManager.playWin();
         celebrate();
         showDare(dareBox, dareText, loser);
@@ -2585,37 +2723,31 @@ function endVersus(outcome) {
             gameOverScreen.classList.add('party-turn'); // The final is decided: no rematch button.
         }
     } else if (outcome?.result === 'TIE') {
-        headline = 'DEAD HEAT!';
+        headline = 'Dead heat!';
         detail = `You both blinked at ${time}`;
-        gameOverTitle.style.color = 'var(--neon-pink)';
+        setTone('oops');
         showDare(dareBox, dareText, `${versusName('LEFT')} and ${versusName('RIGHT')}`);
     } else {
-        headline = 'FACE LEFT THE FRAME';
+        headline = 'Face left the frame';
         detail = 'Both faces need to stay in view. Rematch?';
-        gameOverTitle.style.color = 'var(--neon-red)';
+        setTone('oops');
     }
     gameOverTitle.innerText = headline;
-    finalScoreLabel.innerText = 'THE STARE-DOWN LASTED';
+    finalScoreLabel.innerText = 'The stare-down lasted';
     finalScoreVal.innerText = outcome?.result === 'VOID' ? '--' : time;
     finalScoreSub.innerText = detail;
     finalScoreSub.classList.remove('hidden');
-    restartBtn.innerText = 'REMATCH';
+    restartBtn.innerText = 'Rematch';
     shareUrl = PUBLIC_PLAY_URL;
     shareLine = outcome?.result === 'WIN' ? `${versusName(outcome.winner)} won our Blink Stop stare-down 👀 Who's next?` : 'Blink Stop stare-down 👀 Who can beat us?';
     if (outcome?.result === 'WIN' || outcome?.result === 'TIE') startVersusClip({ headline, detail }, outcome?.elapsed ?? 0);
     else clip.reset();
     if (party && versusNames) {
-        partyNextBtn.textContent = party.champion() ? 'CROWN THE CHAMPION' : 'BACK TO THE PARTY';
+        partyNextBtn.textContent = party.champion() ? 'Crown the champion' : 'Back to the party';
         partyNextBtn.classList.remove('hidden');
     } else partyNextBtn.classList.add('hidden');
     const frame = freezeFrame(), reelName = party && versusNames && outcome?.result === 'WIN' ? versusName(outcome.winner) : null;
     photoLater(() => { const photo = makeSelfie({ headline, detail }, frame); if (reelName) addToReel(photo, reelName); });
-    try {
-        canvasCtx.save();
-        canvasCtx.fillStyle = "rgba(255, 0, 0, 0.4)";
-        canvasCtx.fillRect(0, 0, canvasElement.width, canvasElement.height);
-        canvasCtx.restore();
-    } catch (e) { /* display only */ }
     gameOverScreen.classList.remove('hidden');
     gameOverScreen.classList.add('active');
 }
@@ -2646,7 +2778,7 @@ function startGame(mode) {
     dareBox.classList.add('hidden');
     partyNextBtn.classList.add('hidden');
     gameOverScreen.classList.remove('versus-result', 'party-turn');
-    restartBtn.innerText = 'PLAY AGAIN';
+    restartBtn.innerText = 'Play again';
     partyScreen.classList.add('hidden');
     partyScreen.classList.remove('active');
     if (!party || mode !== party.game) partyTurn = false;
@@ -2664,37 +2796,36 @@ function startGame(mode) {
     retryMode = party ? null : mode;
     currentMode = mode;
     // Nothing from the last round's look carries over (label glow, meter colour).
-    hudLabel.style.color = '';
-    hudLabel.style.textShadow = '';
+    gameHud.classList.remove('no-face');
     const meterFill = document.getElementById('eye-meter-fill');
-    if (meterFill) { meterFill.style.background = ''; meterFill.style.boxShadow = ''; meterFill.style.width = '100%'; }
+    if (meterFill) { meterFill.dataset.level = 'high'; meterFill.style.width = '100%'; }
     shownMeter = ''; shownStage = 'calm';
-    showLoading('STARTING THE CAMERA...');
+    showLoading('Starting the camera…');
 
     // A friend's number to beat stays on screen during their challenge.
     const toBeat = activeChallenge && activeChallenge.mode === mode ? activeChallenge : null;
     challengeHud.classList.toggle('hidden', !toBeat);
     challengeHud.classList.remove('ahead', 'behind');
-    challengeHudLabel.innerText = 'TO BEAT';
-    if (toBeat) challengeHudValue.innerText = mode === 'PRECISION' ? `${toBeat.score.toFixed(3)}s off` : formatScore(mode, toBeat.score).replace(/ (popped|won)$/, '');
+    challengeHudLabel.innerText = 'To beat';
+    if (toBeat) challengeHudValue.innerText = POINT_GAMES[mode] ? String(toBeat.score) : mode === 'PRECISION' ? `${toBeat.score.toFixed(3)}s off` : formatScore(mode, toBeat.score).replace(/ (popped|won)$/, '');
     clearClip();
 
     // UI Setup based on mode
     if (mode === 'PRECISION') {
-        hudLabel.innerText = "TIME";
+        hudLabel.innerText = "Time";
         targetDisplay.classList.remove('hidden');
-        targetDisplay.querySelector('.label').innerText = 'TARGET';
+        targetDisplay.querySelector('.label').innerText = 'Target';
         targetDisplay.querySelector('.digital-text-sm').innerText = `${precisionTarget.toFixed(2)}s`;
         worldRecordDisplay.classList.add('hidden');
     } else if (mode === 'PUMP') {
-        hudLabel.innerText = "⛽ PUMP";
+        hudLabel.innerText = "Pump";
         targetDisplay.classList.remove('hidden');
-        targetDisplay.querySelector('.label').innerText = 'TARGET';
+        targetDisplay.querySelector('.label').innerText = 'Target';
         targetDisplay.querySelector('.digital-text-sm').innerText = formatDollars(PUMP_TARGET);
         worldRecordDisplay.classList.add('hidden');
         scoreDisplay.innerText = formatDollars(0);
     } else if (mode === 'CLASSIC') {
-        hudLabel.innerText = "TIME";
+        hudLabel.innerText = "Time";
         targetDisplay.classList.add('hidden');
 
         // Show WR in Classic
@@ -2705,19 +2836,20 @@ function startGame(mode) {
         let best = null, readable = true;
         try { best = Number.parseFloat(store.getItem(bestKey('CLASSIC'))); } catch { readable = false; }
         wrValue.innerText = !readable ? 'Unavailable' : Number.isFinite(best) ? `${best.toFixed(2)}s` : 'None yet';
+        worldRecordDisplay.classList.toggle('hidden', !Number.isFinite(best));
     } else {
         // Endurance, Daily, Surprise, Distraction and Head-to-head
-        hudLabel.innerText = mode === 'VERSUS' ? 'STARE-DOWN' : mode === 'MIDNIGHT' ? `${midnightYear()} IN` : "TIME";
+        hudLabel.innerText = mode === 'VERSUS' ? 'Stare-down' : mode === 'MIDNIGHT' ? `${midnightYear()} in` : 'Time';
         targetDisplay.classList.add('hidden');
         worldRecordDisplay.classList.add('hidden');
     }
 
-    if (mode === 'DAILY') loadingMsg.innerText = "LOADING TODAY'S TWIST...";
+    if (mode === 'DAILY') loadingMsg.innerText = "Loading today's twist…";
 
     startCameraLoop(session)
         .then(started => {
             if (!started || session !== cameraSession) return;
-            loadingMsg.innerText = 'CAMERA READY...';
+            loadingMsg.innerText = 'Camera ready…';
             if (pickSkin) { showSkinPick(mode); return; }
             setTimeout(() => {
                 if (session === cameraSession && !document.hidden) (mode === 'VERSUS' ? startVersusCalibration : startCalibration)();
@@ -2756,9 +2888,10 @@ function roundTipFor(mode) {
         case 'DISTRACT': return "Jokes are coming. Don't blink!";
         case 'BALLOON': return dailyRun ? `Daily #${dailyNumber(dailyDay)}: everyone gets the same balloons today. Blink when one is in the zone.` : 'Blink when a balloon is in the zone and it turns green.';
         case 'RUSH': return 'Tiny games, a few seconds each. Do what it says with a blink. It speeds up!';
+        case 'SHARPEYE': case 'NINJA': return POINT_GAMES[mode].tip;
         case 'MIDNIGHT': return `The last 10 seconds of the year. Don't blink until it's ${midnightYear()}!`;
         case 'FLASH': return 'Wait for green, then blink as fast as you can.';
-        case 'BEAT': return 'Notes slide down to the line with the beat. Blink as each one hits it.';
+        case 'BEAT': return 'Notes slide in with the beat. Blink as each one reaches the ring.';
         case 'VERSUS': return 'First to blink loses.';
         default: return 'Keep your eyes open as long as you can.';
     }
@@ -2793,6 +2926,107 @@ function recordBest(mode, score) {
     return { best: better ? score : best, isNew: better && best !== null, first: best === null };
 }
 
+// ---------- Get ready ----------
+// While you pick a look, the game already finds your eyes and learns how open they are. Once
+// it has them, blinking twice starts the round: no button to find, no wait, and you know the
+// game sees your blinks before it counts. One blink on its own does nothing (everyone blinks
+// without meaning to), and touching the screen pauses it, so choosing a look never starts a
+// round. The Play button does the same job by hand.
+const DOUBLE_BLINK_MS = 1300;
+const READY_TOUCH_MS = 1500;     // hands off the screen this long before blinks count
+const READY_GO_MS = 450;         // a beat between the second blink and Go
+const readyPrompt = document.getElementById('ready-prompt');
+const readyText = document.getElementById('ready-text');
+const readyTap = createTapBlink(), readyTest = createBlinkTest();
+let readyFrameId = null, readyArmed = false, readyOpenedAt = 0, readyTouchedAt = -Infinity;
+let readyFirstBlinkAt = null, readyGoAt = null, readySeenAt = -Infinity, readyShown = '';
+function setReady(state, text) {
+    if (!readyPrompt || readyShown === state + text) return;
+    readyShown = state + text;
+    readyPrompt.dataset.state = state;
+    if (readyText) readyText.textContent = text;
+}
+function resetReady() {
+    calibration.reset();
+    faceBaseline.reset();
+    setFaceBaseline(null);
+    readyTap.reset();
+    readyTest.reset();
+    readyArmed = false;
+    readyOpenedAt = clock();
+    readyTouchedAt = -Infinity;
+    readyFirstBlinkAt = null;
+    readyGoAt = null;
+    readySeenAt = -Infinity;
+    readyShown = '';
+}
+function openReady(mode) {
+    cancelAnimationFrame(readyFrameId);
+    resetReady();
+    resetLightTip();
+    // Stare-Down needs two faces, so it starts from the button.
+    readyPrompt?.classList.toggle('hidden', mode === 'VERSUS');
+    if (mode === 'VERSUS') return;
+    setReady('finding', 'Finding your eyes…');
+    updateReady();
+}
+// Every tracked frame while the ready screen is up.
+function observeReadyEye(eye, now) {
+    if (currentMode === 'VERSUS' || readyGoAt !== null) return;
+    const open = eye && Number.isFinite(eye.minEar) && eye.minEar > 0 ? eye.minEar : null;
+    if (open !== null) readySeenAt = now;
+    calibration.observe(open ?? NaN, now);
+    if (open === null) { readyTap.reset(); readyFirstBlinkAt = null; return; }
+    if (open >= 0.14 && open <= 0.6) faceBaseline.observe(eye);
+    if (!readyArmed) {
+        if (calibration.ready(now) && measureBaseline()) { readyArmed = true; readyTap.reset(); }
+        return;
+    }
+    const blinked = readyTap.observe(eye, getBlinkThreshold());
+    if (readyPrompt) readyPrompt.classList.toggle('eyes-shut', readyTap.closed);
+    // A first-time player's blink also teaches the game where their blink line sits.
+    if (learnedLine === null && readyTest.observe(open, baselineEAR)) learnBlinkLine(readyTest.low);
+    if (!blinked || now - readyTouchedAt < READY_TOUCH_MS) return;
+    if (readyFirstBlinkAt !== null && now - readyFirstBlinkAt <= DOUBLE_BLINK_MS) {
+        readyGoAt = now;
+        haptics.fire('pop');
+        if (soundEnabled) audioManager.playPop?.();
+    } else {
+        readyFirstBlinkAt = now;
+        haptics.fire('tick');
+        if (soundEnabled) audioManager.playTick?.();
+    }
+}
+function updateReady() {
+    if (gameState !== 'SKIN_PICK') return;
+    const now = clock();
+    if (readyGoAt !== null) {
+        setReady('go', 'Got it!');
+        if (now - readyGoAt >= READY_GO_MS) { startFromReady(); return; }
+    } else if (now - readySeenAt > 1000) {
+        const waited = now - readyOpenedAt;
+        updateLightTip(now);
+        setReady('finding', waited < 4000 ? 'Finding your eyes…' : darkChecks >= 2 ? 'Too dark. Turn on a light' : "Can't see your eyes. Face a light");
+    } else if (!readyArmed) setReady('finding', 'Hold still…');
+    else {
+        if (readyFirstBlinkAt !== null && now - readyFirstBlinkAt > DOUBLE_BLINK_MS) readyFirstBlinkAt = null;
+        setReady(readyFirstBlinkAt === null ? 'ready' : 'one', readyFirstBlinkAt === null ? 'Blink twice to start' : 'Once more!');
+    }
+    readyFrameId = requestAnimationFrame(updateReady);
+}
+function closeReady() {
+    cancelAnimationFrame(readyFrameId);
+    skinPickScreen.classList.add('hidden');
+    skinPickScreen.classList.remove('active');
+}
+// Two blinks: the eyes are found and measured already, so the round starts here and now.
+function startFromReady() {
+    closeReady();
+    blinkTestStart = null;
+    finishCalibration();
+}
+skinPickScreen.addEventListener('pointerdown', () => { readyTouchedAt = clock(); readyFirstBlinkAt = null; });
+
 function showSkinPick(mode) {
     gameState = 'SKIN_PICK';
     hideLoading();
@@ -2803,8 +3037,10 @@ function showSkinPick(mode) {
     document.getElementById('skin-pick-tip').textContent = roundTipFor(mode);
     skinPickScreen.classList.remove('hidden');
     skinPickScreen.classList.add('active');
-    document.getElementById('skin-pick-play').focus();
+    // The page itself takes the focus, so no button looks already chosen; Tab goes on from here.
+    skinPickScreen.focus();
     updateHomeFab();
+    openReady(mode);
 }
 // Back goes one step: to Precision's target times, otherwise to the game list.
 document.getElementById('skin-pick-back').addEventListener('click', () => {
@@ -2819,8 +3055,7 @@ document.getElementById('skin-pick-back').addEventListener('click', () => {
 });
 document.getElementById('skin-pick-play').addEventListener('click', () => {
     if (gameState !== 'SKIN_PICK') return;
-    skinPickScreen.classList.add('hidden');
-    skinPickScreen.classList.remove('active');
+    closeReady();
     (currentMode === 'VERSUS' ? startVersusCalibration : startCalibration)();
 });
 
@@ -2843,7 +3078,7 @@ function startCalibration() {
     blinkTestDoneAt = null;
     eyeLightClosedAt = -Infinity;
     setEyeLight('off', '👁️ Looking for your eyes');
-    calibrationStatus.innerText = 'FINDING YOUR EYES';
+    calibrationStatus.innerText = 'Finding your eyes';
     calibrationHint.innerText = calibrationHintText;
     resetLightTip();
     calibrationLoader.style.width = '0%';
@@ -2905,13 +3140,13 @@ function updateCalibrationLoop() {
                     { restart: stalled });
                 return;
             }
-            let message = 'FINDING YOUR EYES';
+            let message = 'Finding your eyes';
             if (calibrationLastFrame !== null && now - calibrationLastFrame < 1000) {
-                message = calibrationLastEye === null ? 'FACE NOT FOUND — TRY MORE LIGHT'
+                message = calibrationLastEye === null ? 'Face not found. Try more light'
                     : calibrationLastEye >= .14 && calibrationLastEye <= .6 && progress > 0
-                        ? 'EYES FOUND — HOLD STEADY' : 'LOOK FORWARD, EYES OPEN NORMALLY';
-            } else if (loading && elapsed >= 2000) message = eyeTrackingReady ? 'LOADING EYE TRACKING...' : `DOWNLOADING EYE TRACKER (ONE TIME) ${Math.round(elapsed / 1000)}s`;
-            else if (elapsed >= 4000) message = 'WAITING FOR EYE TRACKING';
+                        ? 'Eyes found. Hold steady' : 'Look forward, eyes open normally';
+            } else if (loading && elapsed >= 2000) message = eyeTrackingReady ? 'Loading eye tracking…' : `Downloading eye tracker (one time) ${Math.round(elapsed / 1000)}s`;
+            else if (elapsed >= 4000) message = 'Waiting for eye tracking';
             if (calibrationStatus.innerText !== message) calibrationStatus.innerText = message;
             const hint = loading && elapsed >= 6000 ? 'Slow connection? This only happens the first time. Hang on a moment.' : calibrationHintText;
             if (calibrationHint.innerText !== hint) calibrationHint.innerText = hint;
@@ -2968,12 +3203,19 @@ function updateLightTip(now) {
     lightTip.classList.toggle('hidden', darkChecks < 2);
 }
 
+// One seen blink sets the player's own blink line, kept on this phone.
+function learnBlinkLine(low) {
+    const line = blinkLineFor(baselineEAR, low);
+    learnedLine = line / baselineEAR;
+    try { store.setItem(LINE_KEY, learnedLine.toFixed(3)); } catch { /* storage unavailable */ }
+    setBlinkThreshold(Math.min(line, 0.35));
+}
 function startBlinkTest(now) {
     blinkTestStart = now;
     blinkTest.reset();
     countdownEl.textContent = '';
     calibrationLoader.style.width = '100%';
-    calibrationStatus.innerText = 'NOW BLINK ONCE';
+    calibrationStatus.innerText = 'Now blink once';
     calibrationHint.innerText = 'Just a normal blink, so the game learns your eyes.';
     setEyeLight('open', '👁️ Watching for your blink');
     calibrationFrameId = requestAnimationFrame(updateCalibrationLoop);
@@ -2984,12 +3226,9 @@ function updateBlinkTest(now) {
     if (blinkTestDoneAt === null) {
         if (fresh && eye !== null && eye < getBlinkThreshold()) eyeLightClosedAt = now;
         if (fresh && eye !== null && blinkTest.observe(eye, baselineEAR)) {
-            const line = blinkLineFor(baselineEAR, blinkTest.low);
-            learnedLine = line / baselineEAR;
-            try { store.setItem(LINE_KEY, learnedLine.toFixed(3)); } catch { /* storage unavailable */ }
-            setBlinkThreshold(Math.min(line, 0.35));
+            learnBlinkLine(blinkTest.low);
             blinkTestDoneAt = now;
-            calibrationStatus.innerText = 'GOT IT ✓';
+            calibrationStatus.innerText = 'Got it ✓';
             calibrationHint.innerText = 'Your blinks come through clearly.';
             setEyeLight('seen', '✅ Blink seen');
             if (soundEnabled) audioManager.playTick?.();
@@ -3043,7 +3282,7 @@ function finishCalibration() {
     calibrationScreen.classList.remove('active');
     // Flash and Blink Beat use green to mean "blink now", so no green GO there.
     // Blink Rush opens with its first game's name in the same spot.
-    if (!['FLASH', 'BEAT', 'RUSH'].includes(currentMode)) showGo();
+    if (!['FLASH', 'BEAT', 'RUSH', 'SHARPEYE'].includes(currentMode)) showGo();
 
     // Start Audio Drone
     startGameAudio();
@@ -3059,6 +3298,8 @@ function finishCalibration() {
         startBalloonRound();
     } else if (currentMode === 'RUSH') {
         startRushRound();
+    } else if (POINT_GAMES[currentMode]) {
+        startArcade();
     } else if (currentMode === 'FLASH' || currentMode === 'BEAT') {
         startQuickRound(currentMode);
     } else if (currentMode === 'ENDURANCE') {
@@ -3074,7 +3315,7 @@ function finishCalibration() {
 
         // Ensure World Record is visible if in Classic Mode
         if (currentMode === 'CLASSIC') {
-            worldRecordDisplay.classList.remove('hidden');
+            worldRecordDisplay.classList.toggle('hidden', wrValue.innerText === 'None yet');
         }
 
         updateGameLoop();
@@ -3152,7 +3393,7 @@ function showMenu() {
     dareBox.classList.add('hidden');
     partyNextBtn.classList.add('hidden');
     gameOverScreen.classList.remove('versus-result', 'party-turn');
-    restartBtn.innerText = 'PLAY AGAIN';
+    restartBtn.innerText = 'Play again';
     gameOverCameraStop.cancel();
     gameState = 'MENU';
     cancelAnimationFrame(animationFrameId);
@@ -3198,7 +3439,7 @@ function showMenu() {
 // results, photo and clip are still there when you come back from posting them.
 const AWAY_ENGINE_MS = 30000;
 let hiddenAt = null;
-let interrupted = false; // this round ended because the player left the page
+let interrupted = null; // what cut this round short: 'left' (the player left the page) or 'camera'
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
         // Phones can take the tracker's graphics memory while the page is away: start fresh
@@ -3221,19 +3462,42 @@ document.addEventListener('visibilitychange', () => {
     } else if (party) {
         // Mid-party, the turn starts over but the party and its scores are kept.
         if (videoElement.srcObject || gameState !== 'PARTY' || starting) returnToParty();
-    } else if (keepsScoreWhenLeft()) {
-        interrupted = true;
-        if (gameState === 'BALLOON') endBalloon(true);
-        else if (gameState === 'BEAT') endQuick(true);
-        else if (gameState === 'RUSH') endRush(true);
-        else endGame('DISQUALIFIED');
-        interrupted = false;
-        gameOverCameraStop.cancel();
-        stopCameraAndDetection();
+    } else if (keepsScoreWhenCut()) {
+        endCutShort('left');
     } else if (videoElement.srcObject || gameState !== 'MENU' || starting) showMenu();
     releaseWarmCamera();
 });
-function keepsScoreWhenLeft() {
+// The camera went away by itself (unplugged, or taken by the phone). Same promise as leaving the
+// page: a solo score so far goes to the results screen, and a party keeps its scores.
+function cameraCutOut() {
+    const starting = loadingMsg.style.display === 'block';
+    if (gameState === 'GAME_OVER' && !starting) {
+        gameOverCameraStop.cancel();
+        stopCameraAndDetection();
+    } else if (party) {
+        const who = partyTurn && party.current() ? `${party.current()}'s turn` : 'this round';
+        returnToParty();
+        partyMessage.textContent = `The camera cut out, so ${who} starts over. The scores so far are safe.`;
+    } else if (keepsScoreWhenCut()) {
+        endCutShort('camera');
+    } else {
+        showMenu();
+        showCameraProblem('Camera disconnected. Check your camera and try again.');
+    }
+}
+function endCutShort(why) {
+    interrupted = why;
+    if (gameState === 'BALLOON') endBalloon(true);
+    else if (gameState === 'BEAT') endQuick(true);
+    else if (gameState === 'RUSH') endRush(true);
+    else if (gameState === 'ARCADE') endArcade(true);
+    else endGame('DISQUALIFIED');
+    interrupted = null;
+    gameOverCameraStop.cancel();
+    stopCameraAndDetection();
+}
+function keepsScoreWhenCut() {
+    if (gameState === 'ARCADE') return arcade.round?.score > 0;
     if (['BALLOON', 'BEAT', 'RUSH'].includes(gameState)) return ((gameState === 'BALLOON' ? balloonRound : gameState === 'RUSH' ? rushRound : quickRound)?.score || 0) > 0;
     return ['PLAYING', 'ENDURANCE'].includes(gameState) && TIMED_MODES.includes(currentMode) && Date.now() - startTime >= 1000;
 }
@@ -3264,6 +3528,11 @@ function onResults(results, session) {
         canvasCtx.restore();
         return;
     }
+    if (gameState === 'ARCADE') {
+        handleArcadeEye(eye, landmarks, now);
+        canvasCtx.restore();
+        return;
+    }
     if (gameState === 'RUSH') {
         handleRushEye(eye, now);
         canvasCtx.restore();
@@ -3277,6 +3546,11 @@ function onResults(results, session) {
     }
     if (gameState === 'FLASH' || gameState === 'BEAT') {
         handleQuickEye(eye, now);
+        canvasCtx.restore();
+        return;
+    }
+    if (gameState === 'SKIN_PICK') {
+        observeReadyEye(eye, now);
         canvasCtx.restore();
         return;
     }
@@ -3299,12 +3573,13 @@ function onResults(results, session) {
         // Update face tracking status
         if (gameState === 'PLAYING' || gameState === 'ENDURANCE') {
             faceStatus.classList.remove('hidden', 'not-detected');
-            faceStatusText.innerText = currentMode === 'MIDNIGHT' ? "Don't blink!" : gameState === 'PLAYING' && currentMode === 'PRECISION' && (Date.now() - startTime) / 1000 >= PRECISION_CLOCK_SHOWN_S ? 'Clock hidden. Count it in your head' : party && partyTurn ? `${party.current()}'s turn. Don't blink!` : 'Tracking eyes...';
+            const line = currentMode === 'MIDNIGHT' ? "Don't blink!" : gameState === 'PLAYING' && currentMode === 'PRECISION' && (Date.now() - startTime) / 1000 >= PRECISION_CLOCK_SHOWN_S ? 'Clock hidden. Count it in your head' : party && partyTurn ? `${party.current()}'s turn. Don't blink!` : '';
+            faceStatus.classList.toggle('quiet', !line); // the face is on screen: no need to say it is seen
+            if (line) faceStatusText.innerText = line;
         }
 
         // Visual Debug: Show if face is detected
-        hudLabel.style.color = "var(--neon-cyan)";
-        hudLabel.style.textShadow = "0 0 10px var(--neon-cyan)";
+        gameHud.classList.toggle('no-face', false);
 
         const { blinking, ear, minEar } = eye;
         currentEAR = ear;
@@ -3325,8 +3600,7 @@ function onResults(results, session) {
         }
 
         // Visual Debug: Dim label when no face
-        hudLabel.style.color = "#555";
-        hudLabel.style.textShadow = "none";
+        gameHud.classList.toggle('no-face', true);
 
         // Timed rounds: the frame loop's "come back" countdown decides (glanceAwayOver).
     }
@@ -3363,8 +3637,7 @@ function updateEyeMeter() {
     const level = openness > 55 ? 'high' : openness > 25 ? 'mid' : 'low';
     if (level === shownMeter) return;
     shownMeter = level;
-    meterFill.style.background = level === 'high' ? 'var(--neon-cyan)' : level === 'mid' ? '#ff0' : 'var(--neon-red)';
-    meterFill.style.boxShadow = level === 'high' ? '0 0 10px var(--neon-cyan)' : level === 'mid' ? '0 0 15px #ff0' : '0 0 20px var(--neon-red)';
+    meterFill.dataset.level = level;
     container.classList.toggle('tension-active', level === 'low');
 }
 
@@ -3428,24 +3701,29 @@ function updateGameLoop() {
 }
 
 // Results that get the fanfare and confetti (plus any new personal best).
-const WIN_TITLES = ['PERFECT!', 'EXACTLY $10.00!', 'SO CLOSE!', 'THEME UNLOCKED', 'YOU MADE IT', 'BALLOON CHAMPION!', 'ROCK STAR EYES!', 'RUSH CHAMPION!'];
-function leftText() { return interrupted ? 'You left the game, so the round stopped here' : 'Your face left the frame'; }
+// How the round went. The results page takes its colours, and Buddy his face, from this.
+function setTone(tone) { gameOverScreen.dataset.tone = tone; }
+const WIN_TITLES = ['Perfect!', 'Exactly $10.00!', 'So close!', 'Theme unlocked', 'You made it', 'Balloon champion!', 'Rock star eyes!', 'Rush champion!', ...POINT_MODES.map(mode => POINT_GAMES[mode].titles[0][1])];
+function leftText() {
+    return interrupted === 'camera' ? 'The camera cut out, so the round stopped here'
+        : interrupted ? 'You left the game, so the round stopped here' : 'Your face left the frame';
+}
 function endGame(reason = 'BLINK') {
-    menuBtn.innerText = party ? '⌂ BACK TO PARTY' : '⌂ HOME';
+    menuBtn.innerText = party ? 'Back to party' : 'Home';
     surpriseRound = null;
     surpriseOverlay.classList.add('hidden');
     hideJoke();
     gameOverScreen.classList.remove('versus-result', 'party-turn');
     dareBox.classList.add('hidden');
     partyNextBtn.classList.add('hidden');
-    restartBtn.innerText = 'PLAY AGAIN';
+    restartBtn.innerText = 'Play again';
     if (reason === 'MENU_EXIT') {
         showMenu();
         return;
     }
     clearSelfie();
     gameState = 'GAME_OVER';
-    gameOverTitle.style.color = 'var(--neon-red)'; // each result below sets its own colour
+    setTone('oops'); // each result below sets its own colour
     resetGlance();
     faceLoss.reset();
     resetBlinkState();
@@ -3479,62 +3757,70 @@ function endGame(reason = 'BLINK') {
 
         if (reason === 'QUICK_OVER' && quickEnd) {
             scoreToSave = quickEnd.score;
-            gameOverTitle.style.color = 'var(--neon-cyan)';
+            setTone('win');
             finalScoreSub.classList.remove('hidden');
             if (quickEnd.mode === 'FLASH' && quickEnd.score >= FLASH_TIMEOUT_MS) {
                 // Every try timed out: there is no reaction time to save as a best.
                 noResult = true;
                 finalScoreText = '--';
-                finalScoreLabel.innerText = 'NO BLINK IN TIME';
-                gameOverTitle.innerText = 'TOO SLOW';
-                gameOverTitle.style.color = 'var(--neon-pink)';
+                finalScoreLabel.innerText = 'No blink in time';
+                gameOverTitle.innerText = 'Too slow';
+                setTone('oops');
                 finalScoreSub.innerText = quickEnd.faceLost ? leftText() : 'Blink as soon as the screen turns green';
             } else if (quickEnd.mode === 'FLASH') {
                 finalScoreText = formatScore('FLASH', quickEnd.score);
-                finalScoreLabel.innerText = 'FASTEST BLINK';
+                finalScoreLabel.innerText = 'Fastest blink';
                 // Times include the camera's own delay (about a tenth of a second).
-                gameOverTitle.innerText = quickEnd.score < 380 ? 'LIGHTNING EYES!' : quickEnd.score < 520 ? 'QUICK!' : 'NICE TRY';
+                gameOverTitle.innerText = quickEnd.score < 380 ? 'Lightning eyes!' : quickEnd.score < 520 ? 'Quick!' : 'Nice try';
                 finalScoreSub.innerText = quickEnd.faceLost ? leftText() : `Your tries: ${quickEnd.times.map(ms => `${ms} ms`).join(' · ')}`;
             } else {
                 finalScoreText = String(quickEnd.score);
-                finalScoreLabel.innerText = quickEnd.score === 1 ? 'NOTE HIT' : 'NOTES HIT';
-                gameOverTitle.innerText = quickEnd.score >= 40 ? 'ROCK STAR EYES!' : quickEnd.score >= 15 ? 'NICE BEAT!' : 'GAME OVER';
+                finalScoreLabel.innerText = quickEnd.score === 1 ? 'Note hit' : 'Notes hit';
+                gameOverTitle.innerText = quickEnd.score >= 40 ? 'Rock star eyes!' : quickEnd.score >= 15 ? 'Nice beat!' : 'Good try!';
                 finalScoreSub.innerText = quickEnd.faceLost ? leftText() : `Best streak: ${quickEnd.bestCombo} · Perfect: ${quickEnd.perfect}`;
             }
         } else if (reason === 'RUSH_OVER' && rushEnd) {
             scoreToSave = rushEnd.score;
             finalScoreText = String(rushEnd.score);
-            finalScoreLabel.innerText = rushEnd.score === 1 ? 'TINY GAME WON' : 'TINY GAMES WON';
-            gameOverTitle.innerText = rushEnd.score >= 15 ? 'RUSH CHAMPION!' : rushEnd.score >= 6 ? 'NICE RUSH!' : 'GAME OVER';
-            gameOverTitle.style.color = 'var(--neon-cyan)';
+            finalScoreLabel.innerText = rushEnd.score === 1 ? 'Tiny game won' : 'Tiny games won';
+            gameOverTitle.innerText = rushEnd.score >= 15 ? 'Rush champion!' : rushEnd.score >= 6 ? 'Nice rush!' : 'Good try!';
+            setTone('win');
             finalScoreSub.innerText = `${rushEnd.timeUp ? "Time's up!\n" : rushEnd.faceLost ? `${leftText()}\n` : ''}${rushEnd.trail}`;
+            finalScoreSub.classList.remove('hidden');
+        } else if (reason === 'ARCADE_OVER' && arcadeEnd) {
+            scoreToSave = arcadeEnd.score;
+            finalScoreText = String(arcadeEnd.score);
+            finalScoreLabel.innerText = arcadeEnd.score === 1 ? 'Point' : 'Points';
+            gameOverTitle.innerText = pointTitle(arcadeEnd.mode, arcadeEnd.score);
+            setTone('win');
+            finalScoreSub.innerText = `${arcadeEnd.faceLost ? `${leftText()}\n` : ''}${arcadeEnd.line}`;
             finalScoreSub.classList.remove('hidden');
         } else if (reason === 'WIN_MIDNIGHT') {
             scoreToSave = 10;
             finalScoreText = String(midnightYear());
-            finalScoreLabel.innerText = 'EYES OPEN, STRAIGHT INTO';
-            gameOverTitle.innerText = 'HAPPY NEW YEAR!';
-            gameOverTitle.style.color = 'var(--neon-cyan)';
+            finalScoreLabel.innerText = 'Eyes open, straight into';
+            gameOverTitle.innerText = 'Happy New Year!';
+            setTone('win');
         } else if (reason === 'BALLOON_OVER' && balloonEnd) {
             scoreToSave = balloonEnd.score;
             finalScoreText = String(balloonEnd.score);
-            finalScoreLabel.innerText = balloonEnd.score === 1 ? 'BALLOON POPPED' : 'BALLOONS POPPED';
-            gameOverTitle.innerText = balloonEnd.score >= 15 ? 'BALLOON CHAMPION!' : balloonEnd.score >= 5 ? 'NICE POPPING!' : 'GAME OVER';
-            gameOverTitle.style.color = 'var(--neon-cyan)';
+            finalScoreLabel.innerText = balloonEnd.score === 1 ? 'Balloon popped' : 'Balloons popped';
+            gameOverTitle.innerText = balloonEnd.score >= 15 ? 'Balloon champion!' : balloonEnd.score >= 5 ? 'Nice popping!' : 'Good try!';
+            setTone('win');
             finalScoreSub.innerText = balloonEnd.timeUp ? "Time's up!" : balloonEnd.faceLost ? leftText() : 'Out of lives';
             finalScoreSub.classList.remove('hidden');
         } else if (reason === 'WIN_SURPRISE') {
             scoreToSave = 30;
             finalScoreText = '30.00s';
-            finalScoreLabel.innerText = 'SURPRISE SURVIVOR';
-            gameOverTitle.innerText = 'YOU MADE IT';
-            gameOverTitle.style.color = 'var(--neon-cyan)';
+            finalScoreLabel.innerText = 'Surprise survivor';
+            gameOverTitle.innerText = 'You made it';
+            setTone('win');
         } else if (reason === 'WIN_ENDURANCE') {
             scoreToSave = 30;
             finalScoreText = "30.00s";
-            finalScoreLabel.innerText = "EYES OF STEEL";
-            gameOverTitle.innerText = "THEME UNLOCKED";
-            gameOverTitle.style.color = "var(--neon-pink)";
+            finalScoreLabel.innerText = "Eyes of steel";
+            gameOverTitle.innerText = "Theme unlocked";
+            setTone('win');
 
             // Unlock Theme
             document.body.classList.add('theme-purple');
@@ -3547,22 +3833,22 @@ function endGame(reason = 'BLINK') {
             // Show how far you got; a run that ended away from the camera isn't saved as a best.
             scoreToSave = 0;
             finalScoreText = `${Math.min(elapsed, ['ENDURANCE', 'SURPRISE'].includes(currentMode) ? 30 : Infinity).toFixed(2)}s`;
-            finalScoreLabel.innerText = interrupted ? "THEN YOU LEFT THE GAME" : "THEN YOUR FACE LEFT THE CAMERA";
-            gameOverTitle.innerText = "ROUND OVER";
-            gameOverTitle.style.color = "var(--neon-red)";
+            finalScoreLabel.innerText = interrupted === 'camera' ? 'Then the camera cut out' : interrupted ? "Then you left the game" : "Then your face left the camera";
+            gameOverTitle.innerText = "Round over";
+            setTone('oops');
         } else if (reason === 'DISQUALIFIED') {
             scoreToSave = 0;
-            finalScoreText = "OUT";
-            finalScoreLabel.innerText = "YOUR FACE LEFT THE CAMERA";
-            gameOverTitle.innerText = "ROUND OVER";
-            gameOverTitle.style.color = "var(--neon-red)";
+            finalScoreText = "Out";
+            finalScoreLabel.innerText = "Your face left the camera";
+            gameOverTitle.innerText = "Round over";
+            setTone('oops');
         } else if (currentMode === 'CLASSIC') {
             scoreToSave = elapsed;
             finalScoreText = `${elapsed.toFixed(2)}s`;
-            finalScoreLabel.innerText = "YOU SURVIVED";
-            gameOverTitle.innerText = "BLINK DETECTED";
+            finalScoreLabel.innerText = "You survived";
+            gameOverTitle.innerText = "You blinked!";
 
-            gameOverTitle.style.color = "var(--neon-red)";
+            setTone('oops');
             // The automatic best-score line below replaces the old saved-score line.
             gameOverWorldRecord.classList.add('hidden');
 
@@ -3573,54 +3859,54 @@ function endGame(reason = 'BLINK') {
             // NEW: Show Actual Time as Primary Score
             // The score is how far off you were; the blink time is the detail.
             finalScoreText = `${diff.toFixed(2)}s`;
-            finalScoreLabel.innerText = "OFF THE TARGET BY";
+            finalScoreLabel.innerText = "Off the target by";
             finalScoreSub.classList.remove('hidden');
             finalScoreSub.innerText = `You blinked at ${elapsed.toFixed(2)}s · target ${precisionTarget.toFixed(0)}s`;
 
             if (diff < 0.1) {
-                gameOverTitle.innerText = "PERFECT!";
-                gameOverTitle.style.color = "var(--neon-cyan)";
+                gameOverTitle.innerText = "Perfect!";
+                setTone('win');
             } else {
-                gameOverTitle.innerText = elapsed < precisionTarget ? "TOO EARLY" : "TOO LATE";
-                gameOverTitle.style.color = "var(--neon-red)";
+                gameOverTitle.innerText = elapsed < precisionTarget ? "Too early" : "Too late";
+                setTone('oops');
             }
         } else if (currentMode === 'PUMP') {
             const pumped = pumpDollars(elapsed);
             const miss = pumpMiss(elapsed);
             scoreToSave = miss;
             finalScoreText = `${formatDollars(miss)}`;
-            finalScoreLabel.innerText = "OFF $10.00 BY";
+            finalScoreLabel.innerText = "Off $10.00 by";
             finalScoreSub.classList.remove('hidden');
             finalScoreSub.innerText = `You stopped the pump at ${formatDollars(pumped)}`;
             if (miss === 0) {
-                gameOverTitle.innerText = "EXACTLY $10.00!";
-                gameOverTitle.style.color = "var(--neon-cyan)";
+                gameOverTitle.innerText = "Exactly $10.00!";
+                setTone('win');
             } else if (miss <= 0.1) {
-                gameOverTitle.innerText = "SO CLOSE!";
-                gameOverTitle.style.color = "var(--neon-cyan)";
+                gameOverTitle.innerText = "So close!";
+                setTone('win');
             } else {
-                gameOverTitle.innerText = pumped < PUMP_TARGET ? "STOPPED SHORT" : "OVERFILLED";
-                gameOverTitle.style.color = "var(--neon-red)";
+                gameOverTitle.innerText = pumped < PUMP_TARGET ? "Stopped short" : "Overfilled";
+                setTone('oops');
             }
         } else if (currentMode === 'MIDNIGHT') {
             const left = Math.max(0, countdown.seconds - elapsed);
             scoreToSave = Math.max(0, 10 - left);
             finalScoreText = `${left.toFixed(1)}s`;
-            finalScoreLabel.innerText = 'BLINKED WITH THIS MUCH TO GO';
-            gameOverTitle.innerText = `YOU MISSED ${midnightYear()}!`;
-            gameOverTitle.style.color = 'var(--neon-pink)';
+            finalScoreLabel.innerText = 'Blinked with this much to go';
+            gameOverTitle.innerText = `You missed ${midnightYear()}!`;
+            setTone('oops');
         } else if (currentMode === 'ENDURANCE') {
             scoreToSave = elapsed;
             finalScoreText = `${elapsed.toFixed(2)}s`;
-            finalScoreLabel.innerText = "YOUR EYES GAVE UP AT";
-            gameOverTitle.innerText = "BLINK DETECTED";
-            gameOverTitle.style.color = "var(--neon-red)";
+            finalScoreLabel.innerText = "Your eyes gave up at";
+            gameOverTitle.innerText = "You blinked!";
+            setTone('oops');
         } else if (currentMode === 'DAILY' || currentMode === 'SURPRISE' || currentMode === 'DISTRACT') {
             scoreToSave = elapsed;
             finalScoreText = `${elapsed.toFixed(2)}s`;
-            finalScoreLabel.innerText = currentMode === 'SURPRISE' ? 'SURPRISE SURVIVAL' : currentMode === 'DISTRACT' ? 'JOKES SURVIVED FOR' : 'DAILY SURVIVAL';
-            gameOverTitle.innerText = "BLINK DETECTED";
-            gameOverTitle.style.color = "var(--neon-pink)";
+            finalScoreLabel.innerText = currentMode === 'SURPRISE' ? 'Surprise survival' : currentMode === 'DISTRACT' ? 'Jokes survived for' : 'Daily survival';
+            gameOverTitle.innerText = "You blinked!";
+            setTone('oops');
         }
 
         lastScore = reason === 'DISQUALIFIED' || noResult ? null : scoreToSave;
@@ -3630,7 +3916,7 @@ function endGame(reason = 'BLINK') {
         if (lastResult && currentMode === 'BALLOON') {
             lastResult.race = encodeRace(roundSeed, runPops);
             if (dailyRun) lastResult.day = dailyDay;
-        } else if (lastResult && currentMode === 'RUSH') lastResult.race = encodeRace(roundSeed);
+        } else if (lastResult && (currentMode === 'RUSH' || POINT_GAMES[currentMode])) lastResult.race = encodeRace(roundSeed);
         updateDareButton();
         // The party result is recorded first, before the photo, clip and effects below, so a
         // failure in any of those can never skip it and make a player retake the turn.
@@ -3642,7 +3928,7 @@ function endGame(reason = 'BLINK') {
             savePartySnapshot(store, party);
             partyTurn = false;
             gameOverScreen.classList.add('party-turn');
-            partyNextBtn.textContent = party.turnsDone() ? 'SEE WHO MADE THE FINAL' : `NEXT UP: ${party.current().toUpperCase()}`;
+            partyNextBtn.textContent = party.turnsDone() ? 'See who made the final' : `Next up: ${party.current()}`;
             partyNextBtn.classList.remove('hidden');
         }
         if (dailyRun && currentMode === 'BALLOON' && reason === 'BALLOON_OVER' && balloonEnd) {
@@ -3655,7 +3941,7 @@ function endGame(reason = 'BLINK') {
             const bestKeyMode = currentMode === 'PRECISION' ? `PRECISION_${precisionTarget}` : currentMode;
             const { best, isNew, first } = recordBest(bestKeyMode, lastScore);
             newBest = isNew;
-            bestScoreEl.innerText = isNew ? 'NEW BEST!' : first ? 'First score saved. Can you beat it?'
+            bestScoreEl.innerText = isNew ? 'New best!' : first ? 'First score saved. Can you beat it?'
                 : best === lastScore ? 'That ties your best!' : best !== null ? `Your best: ${formatScore(currentMode, best)}` : '';
             bestScoreEl.classList.toggle('new-best', isNew);
             bestScoreEl.classList.toggle('hidden', !bestScoreEl.innerText);
@@ -3663,11 +3949,11 @@ function endGame(reason = 'BLINK') {
         try { social.render(lastResult, activeChallenge, currentSkin); } catch (err) { console.warn('Share card skipped:', err); }
         finalScoreVal.innerText = finalScoreText;
         // Whole-number scores count up on the results screen.
-        if (lastResult && ['BALLOON', 'BEAT', 'RUSH'].includes(currentMode) && Number.isInteger(lastScore)) countUp(finalScoreVal, lastScore);
+        if (lastResult && ['BALLOON', 'BEAT', 'RUSH', ...POINT_MODES].includes(currentMode) && Number.isInteger(lastScore)) countUp(finalScoreVal, lastScore);
         // One sound and feeling for the result: a fanfare and confetti for a win or a new best,
         // a buzzer for a loss, the old glitch for a lost face.
         const won = WIN_TITLES.includes(gameOverTitle.innerText) || newBest;
-        if (interrupted || reason === 'WIN_MIDNIGHT') { /* nobody is looking, or the fanfare already played */ }
+        if (interrupted === 'left' || reason === 'WIN_MIDNIGHT') { /* nobody is looking, or the fanfare already played */ }
         else if (won) { if (soundEnabled) audioManager.playWin(); celebrate(); }
         else if (reason === 'DISQUALIFIED' || noResult) { if (soundEnabled) audioManager.playGlitch(); haptics.fire('warn'); }
         else { if (soundEnabled) audioManager.playBuzzer?.(); haptics.fire('fail'); }
@@ -3694,21 +3980,13 @@ function endGame(reason = 'BLINK') {
         if (partyName) {
             namePrefill = partyName.toUpperCase().slice(0, 10);
         }
-        // Red flash on the frozen camera view behind Game Over.
-        try {
-            canvasCtx.save();
-            canvasCtx.fillStyle = "rgba(255, 0, 0, 0.4)";
-            canvasCtx.fillRect(0, 0, canvasElement.width, canvasElement.height);
-            canvasCtx.restore();
-        } catch (e) { /* display only */ }
-
         playerNameInput.value = namePrefill;
         playerNameInput.disabled = false;
         saveScoreBtn.disabled = lastScore === null;
         shareBtn.disabled = lastScore === null;
         demoBonusBtn.disabled = lastScore === null;
-        selfieBtn.innerText = 'SHARE PHOTO';
-        saveScoreBtn.innerText = "SAVE";
+        selfieBtn.innerText = 'Share photo';
+        saveScoreBtn.innerText = "Save";
 
         Leaderboard.render(currentMode);
 

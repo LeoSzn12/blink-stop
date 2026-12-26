@@ -1,6 +1,7 @@
 // Blink into the New Year: a ten-second countdown with your eyes open. Blink and you missed it.
 // Pure logic and drawing. In the last moments of December 31 the countdown is the real one.
 import { newYear } from './skins.mjs';
+import { bigText, isWide } from './look.mjs';
 
 export const COUNTDOWN_S = 10;
 export const PARTY_MS = 1500; // fireworks before the results, long enough for the clip
@@ -31,31 +32,26 @@ export function countdownFor(date = new Date()) {
 export function midnightYear(date = new Date()) { return newYear(date); }
 
 const seeded = n => { const x = Math.sin(n * 91.7 + 47.3) * 24634.6345; return x - Math.floor(x); };
-const SPARKS = ['#ffd76a', '#7ab8ff', '#ff5fd2', '#ffffff', '#3dff8a'];
+const SPARKS = ['#ffe066', '#7ab8ff', '#ff8fdc', '#ffffff', '#5df2a8'];
 
 export function drawMidnight(ctx, { left, year, partyFor = null }, width, height, { reducedMotion = false } = {}) {
     ctx.clearRect(0, 0, width, height);
     const unit = Math.min(width, height);
     ctx.save();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const big = (text, y, size, color) => {
-        ctx.font = `900 ${Math.round(size)}px system-ui, sans-serif`;
-        ctx.lineWidth = Math.max(4, size * 0.08); ctx.strokeStyle = 'rgba(0, 0, 0, .8)'; ctx.lineJoin = 'round';
-        ctx.strokeText(text, width / 2, y, width * 0.94);
-        ctx.fillStyle = color; ctx.fillText(text, width / 2, y, width * 0.94);
-    };
+    // Under the chin, or beside the face on a computer.
+    const wide = isWide(width, height), lift = wide ? 0.27 : 0;
+    const big = (text, y, size, color) => { ctx.save(); ctx.translate(width * (wide ? 0.82 : 0.5), y - height * lift); bigText(ctx, text, Math.round(size), color, width * (wide ? 0.32 : 0.94)); ctx.restore(); };
     if (partyFor === null) {
         const shown = Math.max(1, Math.ceil(left));
         const beat = 1 - (Math.ceil(left) - left); // 1 as a number appears, falling to 0
         const grow = reducedMotion ? 1 : 1 + 0.25 * Math.max(0, beat - 0.75) * 4;
-        big(String(shown), height * 0.7, unit * 0.42 * grow, shown <= 3 ? '#ffd76a' : '#ffffff');
-        big("DON'T BLINK", height * 0.86, unit * 0.075, '#ffffff');
+        big(String(shown), height * 0.79, unit * 0.36 * grow, shown <= 3 ? '#ffe066' : '#ffffff'); // under the chin
     } else {
         const t = partyFor / 1000;
         for (let b = 0; b < 6; b++) {
             const age = reducedMotion ? 0.5 : t - b * 0.2;
             if (age < 0 || age > 1.2) continue;
-            const x = (0.12 + seeded(b) * 0.76) * width, y = (0.14 + seeded(b + 20) * 0.4) * height;
+            const x = (0.12 + seeded(b) * 0.76) * width, y = (0.12 + seeded(b + 20) * 0.22) * height;
             ctx.globalAlpha = Math.max(0, 1 - age / 1.2);
             ctx.fillStyle = SPARKS[b % SPARKS.length];
             const spread = unit * 0.3 * (1 - (1 - Math.min(1, age)) ** 3);
@@ -65,8 +61,8 @@ export function drawMidnight(ctx, { left, year, partyFor = null }, width, height
             }
         }
         ctx.globalAlpha = 1;
-        big('HAPPY NEW YEAR!', height * 0.64, unit * 0.1, '#ffffff');
-        big(String(year), height * 0.76, unit * 0.27, '#ffd76a');
+        big('Happy New Year!', height * 0.71, unit * 0.105, '#ffffff');
+        big(String(year), height * 0.81, unit * 0.25, '#ffe066');
     }
     ctx.restore();
 }

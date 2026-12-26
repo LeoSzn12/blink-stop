@@ -3,6 +3,7 @@
 // memory during a round and dropped after it; the video is made on the device and only
 // leaves it if the player chooses Share Clip. Nothing is uploaded.
 import { SKINS, drawBrandLockup, brandBanner, brandFooter } from './skins.mjs';
+import { INK, EMOJI_FONT, roundedBox } from './look.mjs';
 
 export const CLIP_BEFORE_MS = 2500;
 // Long enough after the blink to catch the reaction (the laugh is the funny part).
@@ -89,7 +90,7 @@ export function createClipBuffer({ makeCanvas, before = CLIP_BEFORE_MS, after = 
 }
 
 // One frame of the finished clip: the Blink Stop logo, holiday frame, the camera view,
-// a ticking time, and a BLINK! stamp from the blink onwards.
+// a ticking time, and a Blink! stamp from the blink onwards.
 export function drawClipFrame(ctx, frame, { skinId, seconds, blinked, stamp, caption, logo = null, width = CLIP_WIDTH, height = CLIP_HEIGHT }) {
     const skin = SKINS[skinId] || SKINS.CLASSIC, c = skin.colors;
     const gradient = ctx.createLinearGradient(0, 0, width, height);
@@ -99,19 +100,19 @@ export function drawClipFrame(ctx, frame, { skinId, seconds, blinked, stamp, cap
 
     const px = 30, py = 120, pw = width - 60, ph = Math.round((width - 60) * 4 / 3);
     ctx.save();
-    ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+    roundedBox(ctx, px, py, pw, ph, 34); ctx.clip();
     ctx.fillStyle = '#000'; ctx.fillRect(px, py, pw, ph);
     if (frame && frame.width > 0 && frame.height > 0) {
         const scale = Math.max(pw / frame.width, ph / frame.height);
         const cw = pw / scale, ch = ph / scale;
         ctx.drawImage(frame, (frame.width - cw) / 2, (frame.height - ch) / 2, cw, ch, px, py, pw, ph);
     }
-    if (blinked) { ctx.fillStyle = 'rgba(255, 0, 0, 0.18)'; ctx.fillRect(px, py, pw, ph); }
+    if (blinked) { ctx.fillStyle = 'rgba(43, 17, 85, 0.22)'; ctx.fillRect(px, py, pw, ph); }
     ctx.restore();
-    ctx.lineWidth = 6; ctx.strokeStyle = c.primary; ctx.strokeRect(px, py, pw, ph);
+    ctx.lineWidth = 6; ctx.strokeStyle = '#ffffff'; roundedBox(ctx, px, py, pw, ph, 34); ctx.stroke();
 
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const font = size => `bold ${size}px system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"`;
+    const font = size => `900 ${size}px ${EMOJI_FONT}`;
     drawBrandLockup(ctx, logo, { x: width / 2, y: 40, size: 50, color: c.text });
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = c.primary; ctx.font = font(24);
@@ -120,10 +121,10 @@ export function drawClipFrame(ctx, frame, { skinId, seconds, blinked, stamp, cap
     // Ticking round time over the top of the picture.
     if (Number.isFinite(seconds)) {
         ctx.font = font(48);
-        ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+        ctx.lineWidth = 11; ctx.lineJoin = 'round'; ctx.strokeStyle = INK;
         const label = caption?.timeLabel ? caption.timeLabel(seconds) : `${Math.max(0, seconds).toFixed(2)}s`;
         ctx.strokeText(label, width / 2, py + 44);
-        ctx.fillStyle = blinked ? '#ff4d4d' : '#ffffff';
+        ctx.fillStyle = blinked ? '#ff9aa3' : '#ffffff';
         ctx.fillText(label, width / 2, py + 44);
     }
     if (blinked) {
@@ -132,16 +133,16 @@ export function drawClipFrame(ctx, frame, { skinId, seconds, blinked, stamp, cap
         ctx.rotate(-0.08);
         ctx.scale(stamp ? 1.1 : 1, stamp ? 1.1 : 1);
         ctx.font = font(96);
-        ctx.lineWidth = 12; ctx.strokeStyle = '#000';
-        const stampText = caption?.stamp || 'BLINK!';
+        ctx.lineWidth = 20; ctx.lineJoin = 'round'; ctx.strokeStyle = INK;
+        const stampText = caption?.stamp || 'Blink!';
         ctx.strokeText(stampText, 0, 0, width - 60);
-        ctx.fillStyle = c.secondary; ctx.fillText(stampText, 0, 0, width - 60);
+        ctx.fillStyle = '#ffe066'; ctx.fillText(stampText, 0, 0, width - 60);
         ctx.restore();
     }
 
     const below = py + ph;
     ctx.fillStyle = c.text; ctx.font = font(40);
-    ctx.fillText(blinked ? (caption?.headline || 'CAUGHT BLINKING!') : (caption?.before || "DON'T BLINK..."), width / 2, below + 56, width - 40);
+    ctx.fillText(blinked ? (caption?.headline || 'Caught blinking!') : (caption?.before || "Don't blink…"), width / 2, below + 56, width - 40);
     ctx.fillStyle = c.muted; ctx.font = font(24);
     if (blinked && caption?.detail) ctx.fillText(caption.detail, width / 2, below + 104, width - 40);
     ctx.fillStyle = c.secondary; ctx.font = font(22);

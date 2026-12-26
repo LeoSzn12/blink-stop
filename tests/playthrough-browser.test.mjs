@@ -14,7 +14,7 @@ import { serveBuiltWeb } from './helpers/web-server.mjs';
 const shots = process.env.LAYOUT_SCREENSHOTS ? path.join(process.env.LAYOUT_SCREENSHOTS, 'play') : null;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test('every game plays through in every skin on a phone screen', { timeout: 780000 }, async () => {
+test('every game plays through in every skin on a phone screen', { timeout: 900000 }, async () => {
     const server = await serveBuiltWeb();
     if (shots) await mkdir(shots, { recursive: true });
     let browser;
@@ -47,6 +47,9 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
                         // Face outline so the skins draw their hats: forehead, chin, sides.
                         points[10] = { x: .35 + dx, y: .14, z: 0 }; points[152] = { x: .35 + dx, y: .66, z: 0 };
                         points[234] = { x: .18 + dx, y: .38, z: 0 }; points[454] = { x: .52 + dx, y: .38, z: 0 };
+                        // Sides and nose, for aiming: testYaw and testPitch turn the head, in degrees.
+                        [93, 127].forEach(i => { points[i] = points[234]; }); [323, 356].forEach(i => { points[i] = points[454]; });
+                        [1, 4, 5, 45, 275].forEach(i => { points[i] = { x: .35 + dx + (window.testYaw || 0) * .0058, y: .42 + (window.testPitch || 0) * .005, z: 0 }; });
                         [[33,160,158,133,153,144], [362,385,387,263,373,380]].forEach((eye, side) => {
                             const x0 = side ? .37 : .23;
                             const coords = [[0,.3],[.02,.285],[.08,.285],[.1,.3],[.08,.315],[.02,.315]];
@@ -110,13 +113,13 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await page.waitForFunction(() => {
                 const s = document.querySelector('#calibration-status')?.innerText || '';
                 const playing = !document.querySelector('#game-hud').classList.contains('hidden') || !document.querySelector('#endurance-screen')?.classList.contains('hidden');
-                return s.includes('BLINK ONCE') || playing;
+                return /blink once/i.test(s) || playing;
             }, null, { timeout: 15000 });
-            if ((await page.locator('#calibration-status').innerText()).includes('BLINK ONCE')) {
+            if (/blink once/i.test(await page.locator('#calibration-status').innerText())) {
                 await shot(`${name}-2-blink-check`);
                 await sleep(400);
                 await blink(200);
-                await page.waitForFunction(() => document.querySelector('#calibration-status').innerText.includes('GOT IT'), null, { timeout: 4000 });
+                await page.waitForFunction(() => document.querySelector('#calibration-status').innerText.match(/got it/i), null, { timeout: 4000 });
                 await shot(`${name}-3-blink-seen`);
             }
             await page.locator('#game-hud').waitFor({ state: 'visible', timeout: 8000 });
@@ -383,6 +386,61 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await page.locator('#party-end-btn').click();
         });
 
+        // ---------- Sharpeye and Blink Slice ----------
+        // Plays from the tracked face alone: the head turns toward a target and the eyes blink.
+        async function openMore(mode, skin) {
+            await page.goto(`${server.url}#debug`);
+            await page.reload();
+            await sleep(500);
+            await page.locator('[data-mode="OLYMPICS"]').click();
+            await sleep(600);
+            await page.locator(`[data-mode="${mode}"]`).click();
+            await pickAndCalibrate(skin, mode.toLowerCase());
+        }
+        await step('sharpeye', async () => {
+            await openMore('SHARPEYE', 'PARTY');
+            await set({ testYaw: 0, testPitch: 0 });
+            let yaw = 0, pitch = 0, best = 0, pictured = false;
+            for (const end = Date.now() + 30000; Date.now() < end && best < 12;) {
+                const now = await page.evaluate(() => window.blinkGameState?.());
+                if (!now) break;
+                best = now.score;
+                const target = now.targets?.sort((a, b) => b.age - a.age)[0];
+                if (target && now.aim) {
+                    yaw = Math.max(-15, Math.min(15, yaw + (now.aim.x - target.x) * 9)); pitch = Math.max(-13, Math.min(13, pitch + (target.y - now.aim.y) * 9));
+                    await set({ testYaw: yaw, testPitch: pitch });
+                    if (now.on && target.age > 300) { if (!pictured && best > 3) { pictured = true; await shot('sharpeye-1-play'); } await blink(170); }
+                }
+                await sleep(60);
+            }
+            assert.ok(best >= 12, `aiming by head and firing by blink scored only ${best}`);
+            await set({ testYaw: 0, testPitch: 0 });
+            await gameOver(60000); // the clock runs out by itself
+            await sleep(900);
+            await shot('sharpeye-2-result');
+            assert.match(await page.locator('#final-score-sub').innerText(), /hits? · \d+ dead center/);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /Race a friend/);
+            notes.push(`Sharpeye: ${await page.locator('#final-score-val').innerText()} points`);
+        });
+        await step('blink-slice', async () => {
+            await openMore('NINJA', 'CLASSIC');
+            let best = 0; const seen = new Set();
+            for (const end = Date.now() + 60000; Date.now() < end && best < 14;) {
+                const now = await page.evaluate(() => window.blinkGameState?.());
+                if (!now) break;
+                best = now.score;
+                if (now.signal === 'BOMB' && !seen.has('BOMB')) { seen.add('BOMB'); await shot('ninja-1-bomb'); }
+                if (now.signal === 'GO' && now.up === now.fruit) { if (now.up > 1 && !seen.has('MANY')) { seen.add('MANY'); await shot('ninja-2-many'); } await blink(170); }
+                await sleep(15);
+            }
+            assert.ok(best >= 14 && seen.has('BOMB'), `slicing by blinks scored ${best}`);
+            await gameOver(90000); // no more blinks: the fruit falls and the lives run out
+            await sleep(900);
+            await shot('ninja-3-result');
+            assert.match(await page.locator('#final-score-sub').innerText(), /fruit sliced/);
+            notes.push(`Blink Slice: ${await page.locator('#final-score-val').innerText()} points`);
+        });
+
         // ---------- Blink Rush, races and the New Year countdown ----------
         // Plays Blink Rush by reading what the page shows (the hint line names the game), so it
         // goes through the camera loop, the blink detector and the game like a person would.
@@ -419,7 +477,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await shot('rush-9-result');
             assert.ok(Number(await page.locator('#final-score-val').innerText()) >= 7, `final ${score}`);
             assert.match(await page.locator('#final-score-sub').innerText(), /🎈/u);
-            assert.match(await page.locator('#dare-friend-btn').innerText(), /RACE A FRIEND/);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /Race a friend/);
             await page.evaluate(() => { window.dared = null; navigator.share = async data => { window.dared = data; }; });
             await page.locator('#dare-friend-btn').click();
             const dared = await page.evaluate(() => window.dared);
@@ -435,7 +493,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await shot('rush-link-1-banner');
             await page.locator('#challenge-banner-play').click();
             await calibrate('rush-link');
-            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'TO BEAT');
+            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'To beat');
             await set({ testFaces: 0 });
             await gameOver(20000);
             await set({ testFaces: 1 });
@@ -466,13 +524,13 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
             await shot('race-2-banner');
             await page.locator('#challenge-banner-play').click();
             await calibrate('race-friend');
-            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'FRIEND');
+            assert.equal(await page.locator('#challenge-hud-label').innerText(), 'Friend');
             // Not blinking: the friend's score must climb by itself.
             await page.waitForFunction(() => Number(document.querySelector('#challenge-hud-value').innerText) > 0, null, { timeout: 20000 });
             await shot('race-3-playing');
             await gameOver(60000);
             await sleep(400);
-            assert.match(await page.locator('#dare-friend-btn').innerText(), /SEND IT BACK/);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /Send it back/);
             await shot('race-4-friend-result');
             notes.push(`Race: first player ${first}, outcome line "${await page.locator('#challenge-outcome').innerText()}"`);
             // Friend's Turn on the same phone races the last run too.
@@ -501,7 +559,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 7800
                 await sleep(300);
                 await shot(wins ? 'midnight-4-win' : 'midnight-5-missed');
                 const title = await page.locator('#game-over-title').innerText();
-                assert.match(title, wins ? /HAPPY NEW YEAR/ : /YOU MISSED \d{4}/);
+                assert.match(title, wins ? /Happy New Year/ : /You missed \d{4}/);
                 notes.push(`New Year countdown: ${title} / ${await page.locator('#final-score-val').innerText()}`);
                 if (wins) {
                     await page.locator('#clip-preview').waitFor({ state: 'visible', timeout: 25000 }).then(() => shot('midnight-6-clip')).catch(() => notes.push('New Year clip: not made here'));

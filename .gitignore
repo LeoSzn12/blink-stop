@@ -6,4 +6,5 @@ node_modules/
 build/
 vendor/
 www/vendor/
+www/v/
 __pycache__/

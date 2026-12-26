@@ -93,11 +93,11 @@ test('balloon results share, challenge and caption as counts, not seconds', () =
     const code = challengeCode(r);
     assert.equal(code, 'BS1-B-0-7000');
     assert.deepEqual(parseChallenge(code), { mode: 'BALLOON', score: 7, target: 0 });
-    assert.match(challengeOutcome({ mode: 'BALLOON', score: 9 }, { mode: 'BALLOON', score: 7 }), /BEATEN/);
+    assert.match(challengeOutcome({ mode: 'BALLOON', score: 9 }, { mode: 'BALLOON', score: 7 }), /beaten/);
     assert.match(inviteLine({ mode: 'BALLOON', score: 7, elapsed: 41 }), /^I popped 7 balloons just by blinking/);
     assert.match(inviteLine({ mode: 'CLASSIC', score: 12.3, elapsed: 12.3 }), /12\.30s/);
     assert.match(inviteLine(null), /beat me/);
-    assert.equal(selfieCaption({ mode: 'BALLOON', score: 1 }).headline, '1 BALLOON POPPED!');
+    assert.equal(selfieCaption({ mode: 'BALLOON', score: 1 }).headline, '1 balloon popped!');
 });
 
 test('the first five pops stay at the easy pace, levels go up every five, and a 15 streak wins a life back', async () => {

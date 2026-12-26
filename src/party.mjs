@@ -3,6 +3,8 @@
 // this device's storage (see savePartySnapshot) so a reload mid-party can pick up where it
 // left off; they are deleted when the party ends and ignored after PARTY_KEEP_MS.
 
+import { POINT_MODES } from './pointGames.mjs';
+
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
 export const MAX_NAME = 12;
@@ -22,11 +24,11 @@ export function parseNames(text) {
     return names;
 }
 
-export const PARTY_GAMES = ['BALLOON', 'CLASSIC', 'DISTRACT', 'RUSH'];
+export const PARTY_GAMES = ['BALLOON', 'CLASSIC', 'DISTRACT', 'RUSH', ...POINT_MODES];
 
 // Everyone takes a solo turn; the top two meet in a head-to-head final.
 // game: what each turn plays. Balloon Pop (popped count), CLASSIC (longest stare),
-// DISTRACT (longest stare while the table reads jokes) or RUSH (tiny games won).
+// DISTRACT (longest stare while the table reads jokes), RUSH (tiny games won) or a game scored in points.
 export function createParty(names, { game = 'BALLOON' } = {}, restored = null) {
     if (!Array.isArray(names) || names.length < MIN_PLAYERS) throw new Error(`Add at least ${MIN_PLAYERS} players.`);
     if (names.length > MAX_PLAYERS) throw new Error(`Up to ${MAX_PLAYERS} players.`);

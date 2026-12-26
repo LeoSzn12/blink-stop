@@ -35,11 +35,12 @@ test('game-over actions remain reachable on narrow and enlarged-text screens', a
           }
           document.querySelector('#menu-screen').classList.add('hidden');
           document.querySelector('#game-over-screen').classList.remove('hidden');
+          document.querySelector('#game-over-screen').classList.add('active');
           document.querySelector('#social-result').classList.remove('hidden');
           // One-tap share under the photo and clip, with its longest label.
           document.querySelector('#selfie-container').classList.remove('hidden');
           document.querySelector('#quick-share').classList.remove('hidden');
-          document.querySelector('#quick-share-btn').innerText = '🦃 SHARE YOUR PHOTO';
+          document.querySelector('#quick-share-btn').innerText = '🦃 Share your photo';
           document.querySelector('#quick-share-note').innerText = 'Post it to TikTok or Reels: who blinks first at your table?';
         }, scenario);
         for (const selector of ['#restart-btn', '#share-open-btn', '#friend-turn-btn', '#menu-btn', '#quick-share-btn']) {
@@ -59,6 +60,7 @@ test('game-over actions remain reachable on narrow and enlarged-text screens', a
         }
         // The share sheet's options all fit on screen (scrolling inside the sheet if needed).
         await page.evaluate(() => document.querySelector('#share-sheet').classList.remove('hidden'));
+        await page.waitForTimeout(500); // it slides up
         for (const selector of ['#selfie-btn', '#share-btn', '#share-card-btn', '#save-card-btn', '#share-close-btn']) {
           await page.locator(selector).evaluate(el => el.scrollIntoView({ block: 'center' }));
           const box = await page.locator(selector).boundingBox();
@@ -190,23 +192,23 @@ test('in-game HUD keeps the middle clear and nothing overlaps', async () => {
             $('#face-status').classList.remove('hidden');
             if (mode === 'balloon') {
               hud.classList.add('balloon-mode', 'tap-mode');
-              $('#hud-label').innerText = 'POPPED'; $('#score').innerText = '17';
+              $('#hud-label').innerText = 'Popped'; $('#score').innerText = '17';
               const lives = $('#lives-display'); lives.classList.remove('hidden');
               lives.innerHTML = '<span class="life">🎈</span><span class="life">🎈</span><span class="life lost">🎈</span>';
               $('#challenge-hud').classList.remove('hidden'); $('#challenge-hud-value').innerText = '52 balloons';
               $('#face-status-text').innerText = 'One got away! 2 lives left';
             } else if (mode === 'endurance') {
-              $('#hud-label').innerText = 'TIME'; $('#score').innerText = '128.40s';
+              $('#hud-label').innerText = 'Time'; $('#score').innerText = '128.40s';
               $('#world-record-display').classList.remove('hidden'); $('#wr-value').innerText = '131.20s';
               $('#challenge-hud').classList.remove('hidden'); $('#challenge-hud-value').innerText = '120.00s';
               $('#face-status-text').innerText = 'Keep your eyes open!';
             } else if (mode === 'precision') {
-              $('#hud-label').innerText = 'TIME'; $('#score').innerText = '04.20s';
+              $('#hud-label').innerText = 'Time'; $('#score').innerText = '04.20s';
               $('#target-display').classList.remove('hidden');
               $('#face-status-text').innerText = 'Blink at exactly 10 seconds';
             } else {
               hud.classList.add('tap-mode');
-              $('#hud-label').innerText = 'TRY'; $('#score').innerText = '3/5';
+              $('#hud-label').innerText = 'Try'; $('#score').innerText = '3/5';
               $('#face-status-text').innerText = 'Blink the moment it turns green';
             }
           }, { scenario, mode });

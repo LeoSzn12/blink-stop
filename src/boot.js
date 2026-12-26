@@ -31,4 +31,11 @@
     document.addEventListener('click', function (event) {
         if (event.target && event.target.id === 'boot-reload') location.reload();
     });
+    // A newer version arriving while the game is stuck is the way out: take it without being asked.
+    if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+            var box = problem();
+            if (!root.dataset.ready && box && !box.classList.contains('hidden')) location.reload();
+        });
+    }
 })();

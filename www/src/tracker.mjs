@@ -94,3 +94,52 @@ export function createFreezeCheck({ quietMs = 600 } = {}) {
         },
     };
 }
+
+// The tracker never says how much of its download has arrived. Two files are nearly all of it, so
+// while a first visit loads they are counted as they come in: onArrived gets 0 to 1. The engine
+// itself is fetched here and handed over whole, so nothing is downloaded twice, and if that
+// fails the tracker's own way of fetching takes over. The answer puts everything back.
+export const TRACKER_FILES = { '_wasm_bin.wasm': 6161697, '_packed_assets.data': 3986256 };
+export function countDownload(win, onArrived, files = TRACKER_FILES) {
+    const ends = Object.keys(files), total = ends.reduce((sum, end) => sum + files[end], 0), arrived = {}, saved = new Map();
+    const fileOf = url => { const path = String(url?.url || url).split('?')[0]; return path.includes('vendor/face_mesh/') ? ends.find(end => path.endsWith(end)) : undefined; };
+    const Request = win.XMLHttpRequest, ownFetch = win.fetch;
+    if (typeof Request !== 'function' || typeof ownFetch !== 'function' || typeof win.Response !== 'function') return () => {};
+    const ownOpen = Request.prototype.open;
+    const note = (end, bytes) => {
+        arrived[end] = Math.max(arrived[end] || 0, Math.min(bytes, files[end]));
+        onArrived(ends.reduce((sum, name) => sum + (arrived[name] || 0), 0) / total);
+    };
+    const open = function (method, url, ...rest) {
+        const end = fileOf(url);
+        if (end) {
+            this.addEventListener('progress', event => note(end, event.loaded));
+            this.addEventListener('load', () => { if (this.status < 400) note(end, files[end]); });
+        }
+        return ownOpen.call(this, method, url, ...rest);
+    };
+    const download = url => new Promise((resolve, reject) => {
+        const request = new Request();
+        request.open('GET', url, true);
+        request.responseType = 'arraybuffer';
+        request.onload = () => (request.status === 200 && request.response ? resolve(request.response) : reject(new Error(`Status ${request.status}`)));
+        request.onerror = () => reject(new Error('Download failed'));
+        request.send();
+    });
+    const fetch = function (input, init) {
+        if (!fileOf(input)?.endsWith('.wasm')) return ownFetch.call(win, input, init);
+        const url = String(input?.url || input);
+        if (!saved.has(url)) saved.set(url, download(url));
+        return saved.get(url).then(
+            data => new win.Response(data, { status: 200, headers: { 'Content-Type': 'application/wasm' } }),
+            () => ownFetch.call(win, input, init));
+    };
+    Request.prototype.open = open;
+    win.fetch = fetch;
+    onArrived(0);
+    return () => {
+        saved.clear();
+        if (Request.prototype.open === open) Request.prototype.open = ownOpen;
+        if (win.fetch === fetch) win.fetch = ownFetch;
+    };
+}
