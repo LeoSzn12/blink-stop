@@ -1,7 +1,7 @@
 name: Phone try
 on:
   push:
-    branches: [claude/iphone-loading-try]
+    branches: [claude/rush-laser-safari-try]
 permissions:
   contents: read
 jobs:
@@ -12,9 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { where: mac, chains: "live" }
-          - { where: mac, chains: "fixed-live" }
-          - { where: mac, chains: "dec24-new-live" }
+          - { where: mac, chains: "now-mine" }
+          - { where: mac, chains: "dec24-now-mine" }
+          - { where: mac, chains: "dec18-mine" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -26,7 +26,7 @@ jobs:
           cache: npm
       - run: |
           npm ci
-          for v in dec18:dbec1984 dec23:49180eaa dec24:0aadf4ffbe7915813710d26d09f8efa5f2d58443 new:21c62c862f21a6e93b5881e0d86b7bb86dc599bd fixed:7ca77da1eb9f0ae3668c83591588c665f3be26ad note:0d86e28dd6e14586bc5360643d25e1fb87c7ae4a; do
+          for v in dec18:dbec1984 dec24:0aadf4ffbe7915813710d26d09f8efa5f2d58443 now:2dc6ae615c152961b21278a1fefc5ee37b63bbda mine:3e46b3b8ec290464aee9a9e3ee2ec3eaaf8940ee; do
             d=${v%%:*}; case "${{ matrix.chains }}" in *$d*) ;; *) continue;; esac
             git worktree add $d ${v##*:} >/dev/null; ln -s "$PWD/node_modules" $d/node_modules
             if [ $d = next ]; then echo 'export const brandNew = 1;' >> next/src/tracker.mjs; (echo "import { brandNew } from './tracker.mjs';"; cat next/src/main.js; echo "window.brandNew = brandNew;") > m && mv m next/src/main.js; fi
@@ -36,8 +36,6 @@ jobs:
       - if: matrix.where == 'phone'
         run: |
           id=$(xcrun simctl list devices available | grep -i "iphone 1[67] (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -1
-      - run: |
-          for i in $(seq 1 60); do curl -s https://www.playblinkstop.com/ | grep -v 25ce7516a76e | grep -oE 'v/[0-9a-f]{12}/src/main.js' && break; sleep 5; done
       - if: matrix.chains == 'live'
         run: node try/phone.mjs mac live
       - if: matrix.chains != 'live'
