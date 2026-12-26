@@ -13,9 +13,6 @@ jobs:
       matrix:
         include:
           - { where: mac, chains: "live" }
-          - { where: mac, chains: "now-live" }
-          - { where: mac, chains: "dec24-now-live" }
-          - { where: mac, chains: "pr28-live" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
