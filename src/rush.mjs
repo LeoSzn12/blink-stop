@@ -1,5 +1,6 @@
 // Blink Rush: a run of tiny games, a few seconds each, all played with a blink. Shoot past the
-// keeper, sink the free throw, catch the toast, hold a stare. Three lives, and it speeds up.
+// keeper, sink the free throw, catch the toast, hold a stare. Three lives, and every level is
+// faster and harder than the one before.
 // Pure game logic plus canvas drawing (no DOM, no camera), so it can be tested on its own.
 import { seededRandom } from './daily.mjs';
 import { INK, READY, GOOD, BAD, SUN, CORAL, SMOKE_DEEP, bigText, smallText, tab, paintBalloon, roundedBox, shade, disc, block, line, shine, drawBuddy, stripBox, glassPath, glassStrip, glassRim } from './look.mjs';
@@ -16,16 +17,19 @@ export const RUSH_GAMES = {
     STARE: { icon: '👁️', prompt: "Don't blink!", hint: 'Hold it…' },
 };
 const KINDS = Object.keys(RUSH_GAMES);
-export const GAMES_PER_LEVEL = 5;
-export const TOP_SPEED = 1.7;
+export const GAMES_PER_LEVEL = 4;
+export const TOP_SPEED = 2.6;
 export const LIFE_BACK_EVERY = 10; // wins in a row that give a life back
-const SHOW_MS = 1150, SHOW_MIN_MS = 750, RESULT_MS = 750;
+const SHOW_MS = 1150, SHOW_MIN_MS = 600, RESULT_MS = 750, RESULT_MIN_MS = 520;
 const SETTLE_MS = 350;   // a blink left over from reading the prompt never counts
 const LAG_MS = 130;      // the camera sees a blink a moment after you do it: judge that moment too
 const LEAD_MS = 70;      // and a hair early is a good blink, not a miss
 const COOLDOWN_MS = 180;
 
-export function rushSpeed(level) { return Math.min(TOP_SPEED, 1 + Math.max(0, level) * 0.12); }
+// Quick steps up to double speed, then smaller ones: it never stops getting faster on the way to
+// the top (level 14 on screen). Two games are at their limit sooner, because past it nobody could
+// blink in time; makeGame keeps every game at a third of a second or more to blink in.
+export function rushSpeed(level) { const l = Math.max(0, level); return Math.min(TOP_SPEED, 1 + Math.min(l, 5) * 0.2 + Math.max(0, l - 5) * 0.075); }
 
 // Game number n of a run: the same for everyone with the same seed, whatever their score.
 // Each set of eight holds every game once, and no game comes twice in a row.
@@ -54,7 +58,8 @@ export function makeGame(kind, a, b, level, speed) {
     const g = { kind, level, speed, a, b, count: 1, onEarly: 'MISS', ...RUSH_GAMES[kind] };
     if (kind === 'POP') {
         const rise = 0.3 * speed; // field heights per second
-        g.zone = { top: 0.28, bottom: 0.62 };
+        const trim = Math.min(0.05, level * 0.008); // the zone narrows
+        g.zone = { top: 0.28 + trim, bottom: 0.62 - trim };
         g.x = 0.25 + a * 0.5;
         g.at = t => 1.08 - rise * t;
         g.good = t => { const y = g.at(t); return y <= g.zone.bottom && y >= g.zone.top; };
@@ -64,38 +69,45 @@ export function makeGame(kind, a, b, level, speed) {
         g.side = a < 0.5 ? -1 : 1; // the corner the ball will go to
         const w = 1.9 * speed;
         g.at = t => g.side * Math.cos(w * t); // the keeper starts right in the way
-        g.good = t => g.at(t) * g.side < 0.15;
+        const gap = Math.max(-0.2, 0.15 - level * 0.04); // the keeper has to be further away
+        g.good = t => g.at(t) * g.side < gap;
         g.ms = 4600 / Math.sqrt(speed);
     } else if (kind === 'HOOP') {
-        g.center = 0.55 + a * 0.3; g.half = Math.max(0.11, 0.16 - level * 0.008);
-        g.at = t => triangle(t * 0.62 * speed);
+        g.center = 0.55 + a * 0.3; g.half = Math.max(0.13, 0.16 - level * 0.006);
+        const pace = 0.62 * Math.min(2, speed);
+        g.at = t => triangle(t * pace);
         g.good = t => Math.abs(g.at(t) - g.center) <= g.half;
         g.ms = 4900 / Math.sqrt(speed);
     } else if (kind === 'PUTT') {
         g.hole = (a < 0.5 ? -1 : 1) * (0.15 + b * 0.4); g.half = 0.2; // radians from straight ahead
-        g.at = t => -Math.sign(g.hole) * 0.85 * Math.cos(1.45 * speed * t);
+        const swing = 1.45 * Math.min(1.7, speed);
+        g.at = t => -Math.sign(g.hole) * 0.85 * Math.cos(swing * t);
         g.good = t => Math.abs(g.at(t) - g.hole) <= g.half;
         g.ms = 4900 / Math.sqrt(speed);
     } else if (kind === 'TOAST') {
         const burn = 3.4 / speed * (0.85 + a * 0.4); // seconds until it burns
+        g.golden = Math.min(0.74, 0.66 + level * 0.012); // golden for a shorter while
         g.at = t => t / burn;
-        g.good = t => g.at(t) >= 0.66 && g.at(t) <= 1;
+        g.good = t => g.at(t) >= g.golden && g.at(t) <= 1;
         g.ms = burn * 1000 + LAG_MS;
         g.onEarly = 'FREE';
     } else if (kind === 'GREEN') {
         g.greenAt = 1 + a * 1.5; g.window = 1.25 / Math.sqrt(speed);
+        // From level 3 the amber light comes on first, and it is not green.
+        g.amberAt = level < 2 ? Infinity : g.greenAt - (0.3 + b * 0.5);
+        g.amber = t => t >= g.amberAt && t < g.greenAt;
         g.at = t => (t >= g.greenAt ? 1 : 0);
         g.good = t => t >= g.greenAt;
         g.ms = (g.greenAt + g.window) * 1000;
     } else if (kind === 'TWICE') {
-        g.count = level < 2 ? 2 : level < 5 ? 3 : 4;
+        g.count = level < 1 ? 2 : level < 3 ? 3 : level < 7 ? 4 : 5;
         g.prompt = `Blink ${g.count} times!`;
         if (g.count === 2) g.prompt = 'Blink twice!';
         g.at = () => 0; g.good = () => true;
         g.ms = (g.count * 850 + 900) / Math.sqrt(speed);
     } else {
         g.at = t => t; g.good = () => false;
-        g.ms = Math.min(4200, 2600 + level * 250);
+        g.ms = Math.min(4600, 2600 + level * 300); // the one that gets longer
     }
     return g;
 }
@@ -105,7 +117,7 @@ export function createRushRound({ seed = 1 } = {}) {
     let score = 0, misses = 0, streak = 0, over = false, freeLeft = 1, blinks = 0, lastBlink = -Infinity, result = null;
     const log = []; // { icon, won } for every game played, for the results and the share line
 
-    const showMs = () => Math.max(SHOW_MIN_MS, SHOW_MS / game.speed);
+    const showMs = () => Math.max(SHOW_MIN_MS, SHOW_MS / game.speed), resultMs = () => Math.max(RESULT_MIN_MS, RESULT_MS / game.speed);
     function finish(won, why, now) {
         log.push({ icon: game.icon, kind: game.kind, won });
         let lifeBack = false;
@@ -123,7 +135,7 @@ export function createRushRound({ seed = 1 } = {}) {
 
     return {
         get score() { return score; }, get streak() { return streak; }, get over() { return over; },
-        get phase() { return phase; }, get game() { return game; }, get number() { return n; },
+        get phase() { return phase; }, get game() { return game; }, get number() { return n; }, get level() { return game.level + 1; }, // as players count: from 1
         get result() { return result; }, get blinks() { return blinks; }, get log() { return log; }, get seed() { return seed; },
         livesLeft: () => Math.max(0, RUSH_LIVES - misses),
         phaseTime: now => (phaseAt === null ? 0 : Math.max(0, now - phaseAt)),
@@ -134,9 +146,9 @@ export function createRushRound({ seed = 1 } = {}) {
             if (over) return null;
             if (phase === 'SHOW' && now - phaseAt >= showMs()) { phase = 'PLAY'; phaseAt = now; blinks = 0; freeLeft = 1; return { kind: 'PLAY', game }; }
             if (phase === 'PLAY' && now - phaseAt >= game.ms) return finish(game.kind === 'STARE', 'TIME', now);
-            if (phase === 'RESULT' && now - phaseAt >= RESULT_MS) {
+            if (phase === 'RESULT' && now - phaseAt >= resultMs()) {
                 n++; game = rushGame(seed, n); phase = 'SHOW'; phaseAt = now; result = null;
-                return { kind: 'NEXT', game, faster: n % GAMES_PER_LEVEL === 0 };
+                return { kind: 'NEXT', game, faster: n % GAMES_PER_LEVEL === 0, level: game.level + 1 };
             }
             return null;
         },
@@ -244,7 +256,7 @@ const DRAW = {
     },
     TOAST(ctx, g, t, u) {
         const v = g.at(t), cx = u / 2, ready = g.good(t), pop = ready ? 0.05 : 0;
-        const color = v < 0.35 ? '#fbeccb' : v < 0.66 ? '#f3cf92' : v <= 1 ? '#e79a3c' : '#3a231c';
+        const color = v < 0.35 ? '#fbeccb' : v < g.golden ? '#f3cf92' : v <= 1 ? '#e79a3c' : '#3a231c';
         block(ctx, cx - 0.27, 0.09 - pop, 0.54, 0.5, 0.13, shade(color, -0.25));
         block(ctx, cx - 0.235, 0.125 - pop, 0.47, 0.46, 0.1, color);
         block(ctx, cx - 0.43, 0.4, 0.86, 0.48, 0.13, '#8fd0ff');
@@ -252,15 +264,15 @@ const DRAW = {
         block(ctx, cx - 0.32, 0.4, 0.64, 0.05, 0.02, INK);
         const w = 0.68, x0 = cx - w / 2, y = 0.66;
         block(ctx, x0, y, w, 0.1, 0.05, 'rgba(43, 17, 85, .55)');
-        block(ctx, x0 + w * 0.66 / 1.1, y, w * 0.34 / 1.1, 0.1, 0.03, ready ? READY : GOOD);
+        block(ctx, x0 + w * g.golden / 1.1, y, w * (1 - g.golden) / 1.1, 0.1, 0.03, ready ? READY : GOOD);
         block(ctx, x0 + w * Math.min(1, v / 1.1) - 0.02, y - 0.04, 0.04, 0.18, 0.02, '#fff');
     },
     GREEN(ctx, g, t, u) {
-        const on = g.at(t) === 1, cx = u / 2, gap = Math.min(0.46, (u - 0.2) / 3);
+        const on = g.at(t) === 1, amber = g.amber(t), cx = u / 2, gap = Math.min(0.46, (u - 0.2) / 3);
         block(ctx, cx - gap * 1.55, 0.14, gap * 3.1, 0.72, 0.3, INK);
-        [[on ? '#5a2140' : CORAL, !on], ['#5a4433', false], [on ? READY : '#1c4a4a', on]].forEach(([color, lit], i) => {
+        [[on || amber ? '#5a2140' : CORAL, !on && !amber], [amber ? SUN : '#5a4433', amber], [on ? READY : '#1c4a4a', on]].forEach(([color, lit], i) => {
             const x = cx + (i - 1) * gap;
-            if (lit) disc(ctx, x, 0.5, 0.235, on ? 'rgba(93, 242, 168, .35)' : 'rgba(255, 89, 100, .35)');
+            if (lit) disc(ctx, x, 0.5, 0.235, on ? 'rgba(93, 242, 168, .35)' : amber ? 'rgba(255, 181, 32, .35)' : 'rgba(255, 89, 100, .35)');
             disc(ctx, x, 0.5, 0.19, color); shine(ctx, x, 0.5, 0.19);
         });
     },

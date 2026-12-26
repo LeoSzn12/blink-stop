@@ -5,9 +5,9 @@ import { serveBuiltWeb } from './helpers/web-server.mjs';
 import { SKINS } from '../src/skins.mjs';
 
 // The New Year sky is dark and the others are light, so text that sits straight on the sky has to
-// take the sky's own text colour (--on-sky). This opens the results and party screens in every
+// take the sky's own text colour (--on-sky). This opens the home, results and party screens in every
 // look, shows every line they can show, and measures each one that has nothing behind it.
-test('every line on the results and party screens can be read against the sky, in every look', { timeout: 60000 }, async () => {
+test('every line on the home, results and party screens can be read against the sky, in every look', { timeout: 60000 }, async () => {
     const server = await serveBuiltWeb();
     const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
     try {
@@ -16,7 +16,7 @@ test('every line on the results and party screens can be read against the sky, i
         await page.goto(server.url, { waitUntil: 'domcontentloaded' });
         const faint = [];
         let measured = 0;
-        for (const id of Object.keys(SKINS)) for (const screen of ['game-over-screen', 'party-screen']) {
+        for (const id of Object.keys(SKINS)) for (const screen of ['game-over-screen', 'party-screen', 'menu-screen']) {
             const lines = await page.evaluate(({ id, screen }) => {
                 document.body.className = `skin-${id.toLowerCase()}`;
                 for (const el of document.querySelectorAll('.screen')) { el.classList.toggle('hidden', el.id !== screen); el.classList.toggle('active', el.id === screen); }

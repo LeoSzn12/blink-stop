@@ -1,23 +1,23 @@
-// Sharpeye: a carnival shooting gallery. Your head moves the scope, a blink fires a cork.
-// The clock starts at 30 seconds and every hit adds a little; the better you are, the less
-// it adds. A blink that hits nothing costs nothing.
+// Sharpeye: a shooting gallery. Your head moves the scope, a blink fires. One minute, the same
+// for everyone; every five hits in a row are worth a few points more. A blink that hits nothing
+// costs only that streak. Two looks, one game: the carnival fires a cork from below, the laser
+// gallery fires light from your own eyes.
 // Pure game logic plus canvas drawing (no DOM, no camera), so it can be tested on its own.
 // Places are fractions: x of the play field's width, y of the screen's height, 0 at the top.
 import { seededRandom } from './daily.mjs';
 import { INK, READY, ROUND_FONT, bigText, disc, isWide, roundedBox, smallText } from './look.mjs';
 
-export const SHARP_START_S = 30;
-export const SHARP_MAX_S = 40;
+export const SHARP_S = 60;
+export const SHARP_LOOKS = ['CARNIVAL', 'LASER'];
 export const HITS_PER_LEVEL = 6;
-export const STREAK_BONUS = 5;       // hits in a row that add a little more time
-export const streakSeconds = level => Math.max(0.5, 2 - level * 0.2);
+export const STREAK_BONUS = 5;       // every this many hits in a row...
+export const STREAK_POINTS = 3;      // ...are worth this many points more
 const COOLDOWN_MS = 220, OVER_MS = 900, UP_MS = 220;
 export const SHELF = { top: 0.245, bottom: 0.79 };
 export const TARGETS = {
     CAN: { points: 1, r: 0.082 }, DUCK: { points: 2, r: 0.082 }, BULL: { points: 3, r: 0.085 }, STAR: { points: 5, r: 0.07 },
 };
 export const sharpLevel = hits => Math.floor(Math.max(0, hits) / HITS_PER_LEVEL);
-export const hitBonus = level => Math.max(0.45, 2.6 - level * 0.27);
 export const staySeconds = level => Math.max(2.4, 5 - level * 0.3);
 export const atOnce = hits => (hits < 4 ? 1 : hits < 16 ? 2 : 3);
 export const glide = level => Math.min(0.34, 0.12 + level * 0.025); // field widths a second
@@ -56,7 +56,7 @@ export function targetAt(target, now) {
 
 export function createSharpRound({ seed = 1 } = {}) {
     let hits = 0, score = 0, streak = 0, best = 0, shots = 0, bulls = 0, over = false, overAt = null;
-    let started = null, last = null, left = SHARP_START_S, lastShot = -Infinity, nextAt = 0, across = 1, tall = 2, targets = [], effects = [];
+    let started = null, last = null, left = SHARP_S, lastShot = -Infinity, nextAt = 0, across = 1, tall = 2, targets = [], effects = [];
     const gone = t => t.hitAt || t.leftAt;
     const live = () => targets.filter(t => !gone(t));
     const draw = createTargetDraw(seed);
@@ -118,11 +118,10 @@ export function createSharpRound({ seed = 1 } = {}) {
             hits++; streak++; best = Math.max(best, streak);
             if (centre) bulls++;
             const points = target.points + (centre ? 1 : 0), hot = streak % STREAK_BONUS === 0;
-            const seconds = hitBonus(level) + (hot ? streakSeconds(level) : 0);
-            score += points; left = Math.min(SHARP_MAX_S, left + seconds);
+            score += points + (hot ? STREAK_POINTS : 0);
             nextAt = Math.min(nextAt, now + 160);
             effects.push({ kind: 'HIT', at: now, x: place.x, y: place.y, points, centre, target: target.kind });
-            return { kind: 'HIT', target, points, centre, hot, seconds, score, streak, levelUp: sharpLevel(hits) > level };
+            return { kind: 'HIT', target, points, centre, hot, score, streak, levelUp: sharpLevel(hits) > level };
         },
     };
 }
@@ -135,7 +134,7 @@ export function sharpField(width, height) {
     return { x: (width - w) / 2, w, unit: Math.min(width, height * 0.62), height };
 }
 function rings(ctx, x, y, r) { disc(ctx, x, y, r, '#ffffff'); disc(ctx, x, y, r * 0.78, '#ff4b57'); disc(ctx, x, y, r * 0.52, '#ffffff'); disc(ctx, x, y, r * 0.27, '#ff4b57'); }
-const PAINT = {
+const TIN = {
     CAN(ctx, r) {
         const w = r * 1.6, h = r * 2.05, side = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
         side.addColorStop(0, '#1d6fc4'); side.addColorStop(0.3, '#7cc4ff'); side.addColorStop(0.6, '#2f95f5'); side.addColorStop(1, '#13508f');
@@ -158,12 +157,47 @@ const PAINT = {
         ctx.fillStyle = '#7a4a00'; ctx.font = `900 ${Math.round(r * 0.75)}px ${ROUND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('5', 0, r * 0.08);
     },
 };
+
+// The laser gallery: the same targets as neon signs. Dark glass behind each keeps them clear over
+// a bright room, and the glow is painted into the stamp once, so it costs nothing while you play.
+const CYAN = '#5ff4ff', PINK = '#ff3fd0', GOLD = '#ffe14d', GLASS = 'rgba(20, 8, 46, .8)';
+function neon(ctx, color, width, trace) {
+    ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = color;
+    for (const [wide, clear] of [[5, 0.14], [2.8, 0.28], [1.25, 1]]) { ctx.globalAlpha = clear; ctx.lineWidth = width * wide; trace(); ctx.stroke(); }
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = width * 0.42; trace(); ctx.stroke(); ctx.globalAlpha = 1;
+}
+const ring = (ctx, x, y, r) => () => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); };
+const NEON = {
+    CAN(ctx, r) {
+        const w = r * 1.5, h = r * 1.95, body = () => roundedBox(ctx, -w / 2, -h / 2, w, h, r * 0.24);
+        body(); ctx.fillStyle = GLASS; ctx.fill(); neon(ctx, CYAN, r * 0.07, body);
+        for (const y of [-0.34, 0.34]) neon(ctx, CYAN, r * 0.04, () => { ctx.beginPath(); ctx.moveTo(-w * 0.34, h * y); ctx.lineTo(w * 0.34, h * y); });
+        neon(ctx, PINK, r * 0.06, ring(ctx, 0, 0, r * 0.36)); disc(ctx, 0, 0, r * 0.13, '#ffffff');
+    },
+    DUCK(ctx, r) { // facing right, like the tin one
+        const body = () => { ctx.beginPath(); ctx.moveTo(-r * 1.1, -r * 0.3); ctx.quadraticCurveTo(-r * 0.8, -r * 0.1, -r * 0.3, -r * 0.16); ctx.quadraticCurveTo(r * 0.2, -r * 0.2, r * 0.25, -r * 0.5); ctx.arc(r * 0.6, -r * 0.55, r * 0.38, Math.PI, Math.PI * 0.55); ctx.quadraticCurveTo(r * 1.1, r * 0.2, r * 0.7, r * 0.6); ctx.quadraticCurveTo(0, r * 0.92, -r * 0.75, r * 0.55); ctx.quadraticCurveTo(-r * 1.15, r * 0.2, -r * 1.1, -r * 0.3); ctx.closePath(); };
+        body(); ctx.fillStyle = GLASS; ctx.fill(); neon(ctx, GOLD, r * 0.07, body);
+        neon(ctx, '#ff9a3d', r * 0.06, () => { ctx.beginPath(); ctx.moveTo(r * 1, -r * 0.62); ctx.lineTo(r * 1.3, -r * 0.5); ctx.lineTo(r * 0.98, -r * 0.42); });
+        disc(ctx, r * 0.66, -r * 0.6, r * 0.1, '#ffffff');
+        neon(ctx, PINK, r * 0.055, ring(ctx, -r * 0.08, r * 0.24, r * 0.3)); disc(ctx, -r * 0.08, r * 0.24, r * 0.11, '#ffffff');
+    },
+    BULL(ctx, r) {
+        disc(ctx, 0, 0, r, GLASS); neon(ctx, PINK, r * 0.07, ring(ctx, 0, 0, r * 0.94)); neon(ctx, CYAN, r * 0.055, ring(ctx, 0, 0, r * 0.62));
+        neon(ctx, PINK, r * 0.055, ring(ctx, 0, 0, r * 0.32)); disc(ctx, 0, 0, r * 0.13, '#ffffff');
+    },
+    STAR(ctx, r) {
+        const star = () => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.55 : r * 1.12; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); } ctx.closePath(); };
+        star(); ctx.fillStyle = GLASS; ctx.fill(); neon(ctx, GOLD, r * 0.075, star);
+        ctx.fillStyle = '#ffffff'; ctx.font = `900 ${Math.round(r * 0.78)}px ${ROUND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('5', 0, r * 0.08);
+    },
+};
+const LASER_SPARKS = [CYAN, PINK, '#ffffff', GOLD, READY];
 const stamps = new Map();
-function stamp(ctx, kind, r, makeCanvas) {
-    const size = Math.max(2, Math.round(r)), id = `${kind}|${size}`;
+function stamp(ctx, kind, r, makeCanvas, laser) {
+    const size = Math.max(2, Math.round(r)), id = `${laser ? 'L' : 'C'}${kind}|${size}`, PAINT = laser ? NEON : TIN;
     let picture = stamps.get(id);
     if (!picture && makeCanvas) {
-        if (stamps.size > 16) stamps.clear();
+        if (stamps.size > 24) stamps.clear();
         picture = makeCanvas(); picture.width = picture.height = Math.ceil(size * 3);
         const own = picture.getContext('2d'); own.translate(picture.width / 2, picture.height / 2); PAINT[kind](own, size); stamps.set(id, picture);
     }
@@ -177,30 +211,55 @@ function shelf(ctx, x, y, w, h) {
     ctx.fillStyle = '#ff5964'; const step = h * 2.2; for (let i = -1; i * step < w + h; i++) { ctx.beginPath(); const s = x + i * step; ctx.moveTo(s, y + h); ctx.lineTo(s + h, y); ctx.lineTo(s + h + step / 2, y); ctx.lineTo(s + step / 2, y + h); ctx.closePath(); ctx.fill(); }
     ctx.restore();
 }
+// The laser gallery's shelf: a rail of light.
+function rail(ctx, x, y, w, h) {
+    roundedBox(ctx, x, y, w, h, h / 2); ctx.fillStyle = 'rgba(20, 8, 46, .72)'; ctx.fill();
+    neon(ctx, CYAN, h * 0.16, () => { ctx.beginPath(); ctx.moveTo(x + h, y + h / 2); ctx.lineTo(x + w - h, y + h / 2); });
+}
+export const BEAM_S = 0.24;
+// Two beams from the player's eyes (or one from below, when the eyes are out of view), meeting at
+// x, y. They reach it within a few frames and fade: thin, short and never a flash of the screen.
+function beams(ctx, eyes, x, y, age, unit, height, width) {
+    if (age >= BEAM_S) return;
+    const reach = Math.min(1, 0.35 + age / 0.05), fade = age < 0.09 ? 1 : 1 - (age - 0.09) / (BEAM_S - 0.09);
+    ctx.save(); ctx.lineCap = 'round';
+    for (const from of eyes || [{ x: width / 2, y: height * 1.02 }]) {
+        const tx = from.x + (x - from.x) * reach, ty = from.y + (y - from.y) * reach;
+        for (const [wide, clear, color] of [[0.05, 0.22, PINK], [0.026, 0.55, PINK], [0.009, 1, '#ffffff']]) { ctx.globalAlpha = clear * fade; ctx.strokeStyle = color; ctx.lineWidth = unit * wide; ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(tx, ty); ctx.stroke(); }
+        if (eyes) { ctx.globalAlpha = 0.4 * fade; disc(ctx, from.x, from.y, unit * 0.04, PINK); ctx.globalAlpha = 0.9 * fade; disc(ctx, from.x, from.y, unit * 0.014, '#ffffff'); }
+    }
+    ctx.restore();
+}
 
 // aim: { x, y } where the scope is, or null while the game finds your face.
-export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion = false, settling = 0, makeCanvas = pageCanvas() } = {}) {
+// eyes: where the player's eyes are on this canvas, [{ x, y }, { x, y }], for the laser.
+export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion = false, settling = 0, look = 'CARNIVAL', eyes = null, makeCanvas = pageCanvas() } = {}) {
+    const laser = look === 'LASER', plank = laser ? rail : shelf;
     ctx.clearRect(0, 0, width, height);
     const field = sharpField(width, height), unit = field.unit, X = x => field.x + x * field.w, Y = y => y * height;
     const thick = unit * 0.022, stand = unit * 0.082;
     ctx.save();
-    shelf(ctx, field.x + unit * 0.03, Y(SHELF.top) + stand, field.w - unit * 0.06, thick);
-    shelf(ctx, field.x + unit * 0.03, Y(SHELF.bottom) + stand, field.w - unit * 0.06, thick);
+    plank(ctx, field.x + unit * 0.03, Y(SHELF.top) + stand, field.w - unit * 0.06, thick);
+    plank(ctx, field.x + unit * 0.03, Y(SHELF.bottom) + stand, field.w - unit * 0.06, thick);
     const locked = round.onTarget(aim, now);
 
     for (const t of round.targets) {
         const r = t.r * unit, place = targetAt(t, t.hitAt || now), grown = Math.min(1, (now - t.bornAt) / UP_MS);
         const x = X(place.x), y = Y(place.y);
         ctx.save();
+        if (t.hitAt && laser) {
+            // Zapped: it swells and is gone.
+            const p = Math.min(1, (now - t.hitAt) / 260); ctx.globalAlpha = 1 - p; ctx.translate(x, y); ctx.scale(1 + (reducedMotion ? 0 : p * 0.45), 1 + (reducedMotion ? 0 : p * 0.45)); if (p < 1) stamp(ctx, t.kind, r, makeCanvas, laser); ctx.restore(); continue;
+        }
         if (t.hitAt) {
             // Knocked back: it spins off behind the shelf.
             const p = (now - t.hitAt) / 700; ctx.globalAlpha = Math.max(0, 1 - p * p); ctx.translate(x, y - Math.sin(Math.min(1, p * 1.6) * Math.PI) * unit * 0.1 + p * p * unit * 0.34);
-            ctx.rotate(reducedMotion ? 0 : p * 7); ctx.scale(1 - p * 0.45, 1 - p * 0.45); stamp(ctx, t.kind, r, makeCanvas); ctx.restore(); continue;
+            ctx.rotate(reducedMotion ? 0 : p * 7); ctx.scale(1 - p * 0.45, 1 - p * 0.45); stamp(ctx, t.kind, r, makeCanvas, laser); ctx.restore(); continue;
         }
         const leaving = t.leftAt ? Math.min(1, (now - t.leftAt) / 260) : 0, show = grown * (1 - leaving), pop = reducedMotion ? show : show < 1 && !leaving ? show * (1.25 - 0.25 * show) : show;
         if (t.kind === 'BULL') { // on an arm that swings in from the side
             const from = t.zone === 'LEFT' ? field.x : field.x + field.w, out = (1 - show) * unit * 0.25 * (t.zone === 'LEFT' ? -1 : 1);
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = unit * 0.022; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(from, y); ctx.lineTo(x + out, y); ctx.stroke();
+            ctx.strokeStyle = laser ? CYAN : '#ffffff'; ctx.lineWidth = unit * (laser ? 0.012 : 0.022); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(from, y); ctx.lineTo(x + out, y); ctx.stroke();
             ctx.translate(x + out, y);
         } else { ctx.translate(x, y + (1 - pop) * r * 1.2); ctx.scale(1, Math.max(0.02, pop)); }
         ctx.globalAlpha = show;
@@ -208,7 +267,7 @@ export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion =
         const life = Math.max(0, 1 - (now - t.bornAt) / (t.stay * 1000));
         if (!leaving && life < 0.45) { ctx.strokeStyle = life < 0.2 ? '#ff5964' : '#ffd23f'; ctx.lineWidth = unit * 0.01; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, r * 1.38, -Math.PI / 2, -Math.PI / 2 + TAU * life / 0.45); ctx.stroke(); }
         if (t.kind === 'DUCK') { const t0 = (now - t.bornAt) / 1000, ahead = targetAt(t, now + 30).x >= place.x; if (!ahead) ctx.scale(-1, 1); ctx.rotate(reducedMotion ? 0 : Math.sin(t0 * 5) * 0.06); }
-        stamp(ctx, t.kind, r, makeCanvas);
+        stamp(ctx, t.kind, r, makeCanvas, laser);
         ctx.restore();
     }
 
@@ -216,16 +275,17 @@ export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion =
         const age = (now - e.at) / 1000, x = X(e.x), y = Y(e.y);
         ctx.save();
         // The cork's streak, from the bottom of the screen to where it landed.
-        if (age < 0.13) { const p = age / 0.13, sx = width / 2, sy = height * 1.02; ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = unit * 0.02 * (1 - p); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + (x - sx) * Math.min(1, p + 0.2), sy + (y - sy) * Math.min(1, p + 0.2)); ctx.lineTo(x, y); ctx.stroke(); }
+        if (laser) beams(ctx, eyes, x, y, age, unit, height, width);
+        else if (age < 0.13) { const p = age / 0.13, sx = width / 2, sy = height * 1.02; ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = unit * 0.02 * (1 - p); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + (x - sx) * Math.min(1, p + 0.2), sy + (y - sy) * Math.min(1, p + 0.2)); ctx.lineTo(x, y); ctx.stroke(); }
         const p = Math.min(1, age / 0.5), out = 1 - (1 - p) ** 3;
         if (e.kind === 'PUFF') { ctx.globalAlpha = (1 - p) * 0.8; ctx.strokeStyle = '#fff'; ctx.lineWidth = unit * 0.008; ctx.beginPath(); ctx.arc(x, y, unit * (0.02 + out * 0.06), 0, TAU); ctx.stroke(); ctx.restore(); continue; }
         ctx.globalAlpha = 1 - p; ctx.strokeStyle = e.centre ? '#ffd23f' : '#fff'; ctx.lineWidth = unit * 0.018 * (1 - p); ctx.beginPath(); ctx.arc(x, y, unit * (0.07 + out * 0.13), 0, TAU); ctx.stroke();
-        const colors = ['#ff5964', '#ffd23f', '#ffffff', '#5df2a8', '#4aa8ff'];
+        const colors = laser ? LASER_SPARKS : ['#ff5964', '#ffd23f', '#ffffff', '#5df2a8', '#4aa8ff'];
         for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + e.at, d = unit * (0.05 + out * (0.13 + (i % 4) * 0.035)); ctx.save(); ctx.translate(x + Math.cos(a) * d, y + Math.sin(a) * d + age * age * unit * 0.5); ctx.rotate(a + age * 9); ctx.fillStyle = colors[i % 5]; ctx.fillRect(-unit * 0.012, -unit * 0.007, unit * 0.024, unit * 0.014); ctx.restore(); }
         ctx.restore();
     }
 
-    if (aim) drawScope(ctx, X(aim.x), Y(aim.y), unit, now, { locked: !!locked, shot: round.effects.length ? now - round.effects[round.effects.length - 1].at : Infinity, reducedMotion, settling });
+    if (aim) drawScope(ctx, X(aim.x), Y(aim.y), unit, now, { locked: !!locked, idle: laser ? CYAN : '#ffffff', shot: round.effects.length ? now - round.effects[round.effects.length - 1].at : Infinity, reducedMotion, settling });
     // The points go on top of everything, clear of the scope.
     for (const e of round.effects) {
         if (e.kind !== 'HIT') continue;
@@ -239,8 +299,8 @@ export function drawSharp(ctx, round, aim, width, height, now, { reducedMotion =
 }
 
 // The scope: a clear lens with four ticks and a dot. Green means a blink will hit.
-export function drawScope(ctx, x, y, unit, now, { locked = false, shot = Infinity, reducedMotion = false, settling = 0 } = {}) {
-    const kick = reducedMotion || shot > 220 ? 0 : 1 - shot / 220, R = unit * (locked ? 0.118 : 0.13) * (1 + kick * 0.3), color = locked ? READY : '#ffffff';
+export function drawScope(ctx, x, y, unit, now, { locked = false, idle = '#ffffff', shot = Infinity, reducedMotion = false, settling = 0 } = {}) {
+    const kick = reducedMotion || shot > 220 ? 0 : 1 - shot / 220, R = unit * (locked ? 0.118 : 0.13) * (1 + kick * 0.3), color = locked ? READY : idle;
     ctx.save(); ctx.translate(x, y - kick * unit * 0.03);
     ctx.fillStyle = locked ? 'rgba(93, 242, 168, .14)' : 'rgba(255, 255, 255, .06)'; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
     for (const [w, c] of [[unit * 0.03, 'rgba(24, 12, 48, .6)'], [unit * 0.014, color]]) {

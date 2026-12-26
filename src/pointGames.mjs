@@ -3,7 +3,7 @@
 export const POINT_GAMES = {
     SHARPEYE: {
         code: 'A', name: 'Sharpeye', tint: 'sun', picture: 'scope', icon: '🎯',
-        tip: 'Turn your head to aim. Blink to fire. Hits add time!',
+        tip: 'Turn your head to aim. Blink to fire. You have one minute!',
         did: 'aiming with my head and blinking', detail: 'Aimed by head, fired by blink',
         turn: 'Turn your head to aim, blink to fire.', wonBy: 'was the sharpest shot', before: 'Take aim…',
         titles: [[80, 'Eagle eyes!'], [25, 'Nice aim!'], [0, 'Good try!']],
