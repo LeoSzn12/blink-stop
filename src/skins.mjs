@@ -1,6 +1,6 @@
 import { pumpDollars, pumpMiss, formatDollars } from './pump.mjs';
 import { ROUND_FONT, EMOJI_FONT } from './look.mjs';
-import { POINT_GAMES, pointsText } from './pointGames.mjs';
+import { POINT_GAMES, gameScoreText } from './pointGames.mjs';
 // Holiday and party skins. Everything here draws on canvases the game already owns:
 // the on-screen camera canvas (display only, never sent to blink detection) and the
 // selfie the player chooses to share. No images are fetched and nothing is uploaded.
@@ -16,20 +16,30 @@ export const SKINS = {
         colors: { primary: '#ffd76a', secondary: '#7ab8ff', text: '#ffffff', muted: '#d5def5', bgTop: '#070b24', bgBottom: '#2a1a55' } },
     PARTY: { id: 'PARTY', name: 'Party', icon: '🎉', greeting: "Don't blink!", menuLine: 'Party hats on. Let\'s go!',
         colors: { primary: '#ffd23f', secondary: '#ff5fd2', text: '#ffffff', muted: '#e6dcff', bgTop: '#1a0b3d', bgBottom: '#0b3d5c' } },
+    VALENTINE: { id: 'VALENTINE', name: 'Valentine', icon: '💘', greeting: "Happy Valentine's Day", menuLine: "Cupid's halo on. Happy Valentine's Day!",
+        colors: { primary: '#ff8fb8', secondary: '#ffd76a', text: '#ffffff', muted: '#ffdce8', bgTop: '#4a0d33', bgBottom: '#b3205f' } },
 };
-export const SKIN_ORDER = ['CLASSIC', 'THANKSGIVING', 'CHRISTMAS', 'NEWYEAR', 'PARTY'];
+export const SKIN_ORDER = ['CLASSIC', 'THANKSGIVING', 'CHRISTMAS', 'NEWYEAR', 'PARTY', 'VALENTINE'];
 export const SKIN_STORAGE_KEY = 'blink_skin';
 
 const monthKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
 // November defaults to Thanksgiving, December to Christmas until the 25th, then New Year
-// through January 6, otherwise Classic.
+// through January 6, Valentine's from February 1 to 14, otherwise Classic.
 export function seasonalSkin(date = new Date()) {
     const month = date.getMonth(), day = date.getDate();
     if (month === 10) return 'THANKSGIVING';
     if (month === 11) return day <= 25 ? 'CHRISTMAS' : 'NEWYEAR';
     if (month === 0 && day <= 6) return 'NEWYEAR';
+    if (month === 1 && day <= 14) return 'VALENTINE';
     return 'CLASSIC';
+}
+// The looks to choose from today. A holiday's look goes away with the holiday and comes back
+// with it next year; Classic and Party are always there.
+export function skinsNow(date = new Date()) {
+    const month = date.getMonth(), day = date.getDate();
+    const on = { THANKSGIVING: month === 10, CHRISTMAS: month === 11, NEWYEAR: (month === 11 && day >= 26) || (month === 0 && day <= 6), VALENTINE: month === 1 && day <= 14 };
+    return SKIN_ORDER.filter(id => on[id] ?? true);
 }
 // The year being welcomed: next year in December, this year from January on.
 export function newYear(date = new Date()) { return date.getFullYear() + (date.getMonth() >= 10 ? 1 : 0); }
@@ -149,7 +159,24 @@ function partyHat(ctx, f) {
     ctx.restore();
 }
 
-const HEADWEAR = { THANKSGIVING: pilgrimHat, CHRISTMAS: santaHat, NEWYEAR: newYearHat, PARTY: partyHat };
+// Cupid: a gold halo floating over a band with two bobbing hearts.
+function cupidHalo(ctx, f) {
+    const y = -f.topOffset + 0.02;
+    ctx.lineCap = 'round';
+    for (const [w, color] of [[0.075, '#e09a00'], [0.045, '#ffe27a']]) { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(0, y - 0.52, 0.4, 0.1, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = '#ff4f8b'; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.moveTo(-0.44, y + 0.2); ctx.quadraticCurveTo(0, y - 0.24, 0.44, y + 0.2); ctx.stroke();
+    for (const side of [-1, 1]) {
+        ctx.strokeStyle = '#ff9ec4'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(side * 0.25, y + 0.02); ctx.quadraticCurveTo(side * 0.3, y - 0.2, side * 0.46, y - 0.27); ctx.stroke();
+        ctx.save(); ctx.translate(side * 0.48, y - 0.34); ctx.rotate(side * 0.25);
+        const r = 0.13;
+        ctx.beginPath(); ctx.moveTo(0, r); ctx.bezierCurveTo(-r * 1.55, r * 0.05, -r * 0.95, -r * 1.2, 0, -r * 0.48); ctx.bezierCurveTo(r * 0.95, -r * 1.2, r * 1.55, r * 0.05, 0, r); ctx.closePath();
+        ctx.fillStyle = '#ff4b6e'; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-r * 0.45, -r * 0.4, r * 0.14, r * 0.24, 0.6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 255, 255, .8)'; ctx.fill();
+        ctx.restore();
+    }
+}
+
+const HEADWEAR = { THANKSGIVING: pilgrimHat, CHRISTMAS: santaHat, NEWYEAR: newYearHat, PARTY: partyHat, VALENTINE: cupidHalo };
 
 export function drawHeadwear(ctx, skinId, landmarks, width, height) {
     const draw = HEADWEAR[skinId];
@@ -172,6 +199,7 @@ const PARTICLES = {
     CHRISTMAS: { count: 36, colors: ['#ffffff'], speed: 0.07, shape: 'snow' },
     NEWYEAR: { count: 30, colors: ['#ffd76a', '#ffffff', '#7ab8ff', '#ffe9b0'], speed: 0.08, shape: 'confetti' },
     PARTY: { count: 30, colors: ['#ffd23f', '#ff5fd2', '#30f2d5', '#7b5cff'], speed: 0.09, shape: 'confetti' },
+    VALENTINE: { count: 20, colors: ['#ff4f8b', '#ff9ec4', '#ffffff', '#ff4b6e'], speed: 0.05, shape: 'heart' },
 };
 
 export function drawAmbient(ctx, skinId, width, height, timeMs = 0, area = null) {
@@ -193,6 +221,7 @@ export function drawAmbient(ctx, skinId, width, height, timeMs = 0, area = null)
         ctx.beginPath();
         if (p.shape === 'snow') ctx.arc(0, 0, size * 0.6, 0, Math.PI * 2);
         else if (p.shape === 'leaf') ctx.ellipse(0, 0, size * 1.3, size * 0.6, 0, 0, Math.PI * 2);
+        else if (p.shape === 'heart') { ctx.moveTo(0, size); ctx.bezierCurveTo(-size * 1.55, 0, -size * 0.95, -size * 1.2, 0, -size * 0.48); ctx.bezierCurveTo(size * 0.95, -size * 1.2, size * 1.55, 0, 0, size); }
         else ctx.rect(-size * 0.7, -size * 0.35, size * 1.4, size * 0.7);
         ctx.fill();
         ctx.restore();
@@ -231,7 +260,7 @@ export function selfieCaption({ reason, mode, elapsed, target, score }) {
         const n = Number.isFinite(score) ? score : 0;
         return { headline: `${n} note${n === 1 ? '' : 's'} hit!`, detail: 'Hit the beat just by blinking. Your turn?' };
     }
-    if (POINT_GAMES[mode]) return { headline: `${pointsText(Number.isFinite(score) ? score : 0)} in ${POINT_GAMES[mode].name}!`, detail: `${POINT_GAMES[mode].detail}. Your turn?` };
+    if (POINT_GAMES[mode]) return { headline: POINT_GAMES[mode].photo?.(Number.isFinite(score) ? score : 0) || `${gameScoreText(mode, Number.isFinite(score) ? score : 0)} in ${POINT_GAMES[mode].name}!`, detail: `${POINT_GAMES[mode].detail}. Your turn?` };
     if (mode === 'RUSH') {
         const n = Number.isFinite(score) ? score : 0;
         return { headline: `${n} won in Blink Rush!`, detail: 'Tiny games, all played by blinking. Your turn?' };

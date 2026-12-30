@@ -134,7 +134,7 @@ export function createBeatRound({ random = Math.random } = {}) {
 // The track runs along the bottom of the screen, under your chin: notes slide in from the
 // right to a ring on the left. Your face stays clear above it.
 const RING_AT = 0.17; // how far along the track the ring sits
-const COLORS = { CLASSIC: '#ffd23f', THANKSGIVING: '#ffb347', CHRISTMAS: '#ff7d86', NEWYEAR: '#ffd76a', PARTY: '#ff8fdc' };
+const COLORS = { CLASSIC: '#ffd23f', THANKSGIVING: '#ffb347', CHRISTMAS: '#ff7d86', NEWYEAR: '#ffd76a', PARTY: '#ff8fdc', VALENTINE: '#ff9ec4' };
 
 // pulseAt: when the last beat played. The target ring fills briefly on every beat so the
 // rhythm is visible with the sound off (a muted phone at a loud table). At most about two

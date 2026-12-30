@@ -28,6 +28,7 @@ const PALETTES = {
     CHRISTMAS: ['#e03a3e', '#1f9d55', '#f2b63c', '#eef3f8'],
     NEWYEAR: ['#ffc94d', '#5aa2ff', '#f3f5fb', '#a97bff'],
     PARTY: ['#ff4fa3', '#3d8bff', '#ffc22e', '#9b5de5'],
+    VALENTINE: ['#ff4f8b', '#ff8a5c', '#a97bff', '#ffc2d8'],
 };
 export function balloonColors(skinId) {
     return PALETTES[skinId] || PALETTES.CLASSIC;

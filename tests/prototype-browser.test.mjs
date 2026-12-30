@@ -68,6 +68,8 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         await page.locator('#surprise-start-btn').click();
         // Pick your look over the live camera, right before the round.
         await page.locator('#skin-pick-screen').waitFor({ state: 'visible' });
+        // Out of season the look is put away; this checks picking it, whatever today is.
+        await page.locator('#skin-pick-screen [data-skin="CHRISTMAS"]').evaluate(b => b.classList.remove('hidden'));
         await page.locator('#skin-pick-screen [data-skin="CHRISTMAS"]').click();
         assert.equal(await page.evaluate(() => document.body.classList.contains('skin-christmas')), true);
         assert.equal(await page.locator('#skin-pick-screen [data-skin="CHRISTMAS"]').getAttribute('aria-checked'), 'true');

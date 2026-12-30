@@ -69,6 +69,8 @@ const ASSETS_TO_CACHE = [
     './src/aim.mjs',
     './src/sharpeye.mjs',
     './src/ninja.mjs',
+    './src/duo.mjs',
+    './src/safe.mjs',
     './src/midnight.mjs',
     './src/feedback.mjs',
     './src/appBanner.mjs',
