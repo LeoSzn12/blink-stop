@@ -39,6 +39,7 @@ body.skin-thanksgiving { --sky-1: #ffb765; --sky-2: #ffdca6; --sky-3: #ffc9a3; -
 body.skin-christmas { --sky-1: #3f9fc4; --sky-2: #b5e4ec; --sky-3: #ffe3df; --glow-2: #ffb3ad; --glow-3: #b8f0cf; --sun-1: #ff9b86; --sun-2: #ff6f6a; }
 body.skin-newyear { --sky-1: #191a5c; --sky-2: #40309a; --sky-3: #8a2f86; --on-sky: #ffffff; --glow-1: #4f5bd8; --glow-2: #a03a94; --glow-3: #6d3cc0; --glass: rgba(255, 255, 255, .84); --ink-soft: #46326c; }
 body.skin-party { --sky-1: #ff8fcb; --sky-2: #ffc6ea; --sky-3: #fff0b0; --glow-2: #9fd8ff; --glow-3: #ffe27a; }
+body.skin-valentine { --sky-1: #ff9dbd; --sky-2: #ffd0de; --sky-3: #fff0d8; --glow-2: #ffb3c9; --glow-3: #ffe0a8; --sun-1: #ff9b9b; --sun-2: #ff6f9a; }
 body.theme-purple { --glow-3: #b57bff; }
 body.theme-demo { --sky-1: #f5b657; --sky-2: #ffe0a6; }
 
@@ -340,6 +341,12 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 .look-btn { display: flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 1.050rem; border-radius: 999px; font-size: .95rem; font-weight: 800; color: #fff; transition: background-color .2s, color .2s; }
 .look-btn i { font-style: normal; font-size: 1.150rem; }
 .look-btn[aria-checked="true"] { background: #fff; color: var(--ink); }
+/* Safecracker: step through the safes you have reached. */
+.safe-pick { align-items: center; }
+.safe-step { min-width: 44px; min-height: 44px; border-radius: 50%; font-size: 1.700rem; line-height: 1; font-weight: 800; color: #fff; }
+.safe-step:disabled { opacity: .35; }
+.safe-label { display: grid; justify-items: center; min-width: 11.500rem; font-size: .95rem; font-weight: 800; line-height: 1.25; }
+.safe-stars { color: #ffd23f; letter-spacing: .12em; }
 /* On a short phone it moves up under the tip, so the panel stays clear of the player's face. */
 @media (max-height: 700px) and (orientation: portrait) {
     .look-picker { position: absolute; top: calc(7.500rem + var(--safe-top)); left: 50%; transform: translateX(-50%); }

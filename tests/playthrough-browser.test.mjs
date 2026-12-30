@@ -42,14 +42,14 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
                 setOptions() {} onResults(fn) { this.result = fn; } close() {}
                 async send({ image }) {
                     window.testSends++;
-                    const face = (dx, open) => {
+                    const face = (dx, open, yaw = window.testYaw, pitch = window.testPitch) => {
                         const points = Array.from({ length: 468 }, () => ({ x: .35 + dx, y: .4, z: 0 }));
                         // Face outline so the skins draw their hats: forehead, chin, sides.
                         points[10] = { x: .35 + dx, y: .14, z: 0 }; points[152] = { x: .35 + dx, y: .66, z: 0 };
                         points[234] = { x: .18 + dx, y: .38, z: 0 }; points[454] = { x: .52 + dx, y: .38, z: 0 };
                         // Sides and nose, for aiming: testYaw and testPitch turn the head, in degrees.
                         [93, 127].forEach(i => { points[i] = points[234]; }); [323, 356].forEach(i => { points[i] = points[454]; });
-                        [1, 4, 5, 45, 275].forEach(i => { points[i] = { x: .35 + dx + (window.testYaw || 0) * .0058, y: .42 + (window.testPitch || 0) * .005, z: 0 }; });
+                        [1, 4, 5, 45, 275].forEach(i => { points[i] = { x: .35 + dx + (yaw || 0) * .0058, y: .42 + (pitch || 0) * .005, z: 0 }; });
                         [[33,160,158,133,153,144], [362,385,387,263,373,380]].forEach((eye, side) => {
                             const x0 = side ? .37 : .23;
                             const coords = [[0,.3],[.02,.285],[.08,.285],[.1,.3],[.08,.315],[.02,.315]];
@@ -57,7 +57,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
                         });
                         return points;
                     };
-                    const faces = window.testFaces === 0 ? [] : window.testFaces === 2 ? [face(-.17, window.testEye), face(.3, window.testEye2)] : [face(0, window.testEye)];
+                    const faces = window.testFaces === 0 ? [] : window.testFaces === 2 ? [face(-.17, window.testEye), face(.3, window.testEye2, window.testYaw2 ?? window.testYaw, window.testPitch2 ?? window.testPitch)] : [face(0, window.testEye)];
                     this.result({ image, multiFaceLandmarks: faces });
                 }
             };` }));
@@ -78,7 +78,10 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
             await set({ [key]: 1 });
             await sleep(120);
         }
+        // PLAY_ONLY=safe runs just the steps whose name matches; each of them starts from home.
+        const only = process.env.PLAY_ONLY && new RegExp(process.env.PLAY_ONLY);
         async function step(name, fn) {
+            if (only && !only.test(name)) return;
             const before = errors.length;
             try {
                 await fn();
@@ -103,6 +106,8 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
         // Pick your look, then calibrate. The very first round also asks for one blink.
         async function pickAndCalibrate(skin, name) {
             await page.locator('#skin-pick-screen').waitFor({ state: 'visible' });
+            // Every look is played, in season or not.
+            await page.locator(`#skin-pick-screen [data-skin="${skin}"]`).evaluate(b => b.classList.remove('hidden'));
             await page.locator(`#skin-pick-screen [data-skin="${skin}"]`).click();
             await sleep(300);
             await shot(`${name}-1-pick-${skin.toLowerCase()}`);
@@ -247,7 +252,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
             assert.match(await page.locator('#leaderboard-list').innerText(), /TESTER/);
             await home();
             // Pass the Phone is the second game, right under Balloon Pop and its Daily strip.
-            const order = await page.evaluate(() => [...document.querySelectorAll('.mode-selection button')].map(b => b.dataset.mode || b.id));
+            const order = await page.evaluate(() => [...document.querySelectorAll('.mode-selection button')].map(b => b.dataset.mode || b.id).filter(id => id !== 'MIDNIGHT')); // the New Year card sits on top for a week
             assert.deepEqual(order.slice(0, 3), ['BALLOON', 'DAILY_POP', 'PARTY'], `menu order ${order.join(',')}`);
             await page.locator('#scoreboard-btn').click();
             await page.locator('#scoreboard-options').waitFor({ state: 'visible' });
@@ -447,6 +452,134 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
             await shot('ninja-3-result');
             assert.match(await page.locator('#final-score-sub').innerText(), /fruit sliced/);
             notes.push(`Blink Slice: ${await page.locator('#final-score-val').innerText()} points`);
+        });
+
+        // ---------- Safecracker and Two Heads ----------
+        const game = () => page.evaluate(() => window.blinkGameState?.());
+        // Cracks safes by blinking when the needle is on the notch, until `until` says stop.
+        async function crackSafes(until, seconds, pictures = {}) {
+            const pictured = new Set(); let now = null, last = null;
+            for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
+                now = await game();
+                if (!now || until(now)) break;
+                last = now;
+                if (now.phase === 'OPEN' && pictures.open && !pictured.has('open')) { pictured.add('open'); await sleep(350); await shot(pictures.open); }
+                if (now.phase === 'PLAY' && now.clicks === 1 && pictures.play && !pictured.has('play')) { pictured.add('play'); await shot(pictures.play); }
+                if (now.good) { await blink(150); await sleep(120); }
+                await sleep(12);
+            }
+            return now || last;
+        }
+        await step('safecracker', async () => {
+            await openMore('SAFE', 'VALENTINE', async () => {
+                assert.equal(await page.locator('#safe-name').innerText(), 'Safe 1 · Piggy bank');
+                assert.equal(await page.locator('#safe-back').isDisabled() && await page.locator('#safe-on').isDisabled(), true, 'nothing else to pick yet');
+            });
+            assert.equal(await page.locator('#hud-label').innerText().then(t => t.toLowerCase()), 'safe');
+            const at = await crackSafes(now => now.number >= 3, 60, { play: 'safe-1-play', open: 'safe-2-open' });
+            assert.equal(at?.number, 3, `blinking on green got to ${JSON.stringify(at)}`);
+            await gameOver(40000); // no more blinks: three misses and the alarm goes
+            await sleep(900);
+            await shot('safe-3-result');
+            assert.equal(await page.locator('#final-score-val').innerText(), '2');
+            assert.match(await page.locator('#final-score-sub').innerText(), /2 safes opened this time · safe 3/i);
+            assert.match(await page.locator('#restart-btn').innerText(), /Try safe 3 again/);
+            assert.match(await page.evaluate(() => localStorage.getItem('blink_safe')), /^"[1-3]{2}"$/);
+            await page.evaluate(() => { window.dared = null; navigator.share = async data => { window.dared = data; }; });
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /Dare a friend/);
+            await page.locator('#dare-friend-btn').click();
+            notes.push(`Safecracker dare: ${JSON.stringify(await page.evaluate(() => window.dared.text))} ${await page.evaluate(() => window.dared.url)}`);
+            // Play again carries on with the safe that beat you.
+            await page.locator('#restart-btn').click();
+            await page.locator('#game-hud').waitFor({ state: 'visible' });
+            await page.waitForFunction(() => window.blinkGameState?.()?.number === 3);
+            await home();
+            await page.locator('[data-mode="OLYMPICS"]').click();
+            await sleep(500);
+            assert.match(await page.locator('#safe-tile').innerText(), /^Safe 3 is next · [2-6] of 180 ★$/);
+            await shot('safe-4-more-games');
+            // Later safes: fog, moving notches, red traps.
+            for (const [stars, number] of [[25, 26], [45, 46], [57, 58]]) {
+                await page.evaluate(n => localStorage.setItem('blink_safe', JSON.stringify('2'.repeat(n))), stars);
+                await openMore('SAFE', 'CLASSIC', async () => {
+                    assert.match(await page.locator('#safe-name').innerText(), new RegExp(`^Safe ${number} `));
+                    await page.locator('#safe-back').click();
+                    assert.match(await page.locator('#safe-name').innerText(), new RegExp(`^Safe ${stars} `));
+                    assert.equal(await page.locator('#safe-stars').innerText(), '★★☆');
+                    await page.locator('#safe-on').click();
+                    if (number === 26) await shot('safe-5-pick');
+                });
+                await page.waitForFunction(() => window.blinkGameState?.()?.phase === 'PLAY');
+                await sleep(900);
+                await shot(`safe-6-number-${number}`);
+            }
+        });
+        await step('safecracker-from-a-link', async () => {
+            // A friend cracked safe 2: you start on it, and Play again goes on from the safe that beat you.
+            await page.goto('about:blank');
+            await page.goto(`${server.url}?friend#debug`);
+            await page.evaluate(() => localStorage.removeItem('blink_safe'));
+            await page.goto('about:blank');
+            await page.goto(`${server.url}#challenge=BS1-K-0-2000&skin=valentine&debug`);
+            await page.locator('#challenge-banner').waitFor({ state: 'visible' });
+            assert.match(await page.locator('#challenge-banner').innerText(), /Crack safe 2/);
+            await shot('safe-7-banner');
+            await page.locator('#challenge-banner-play').click();
+            await calibrate('safe-link');
+            assert.equal(await page.locator('#score').innerText(), '2');
+            for (const end = Date.now() + 45000; Date.now() < end && (await page.locator('#score').innerText().catch(() => '3')) === '2';) { if (await page.evaluate(() => window.blinkGameState?.()?.good)) await blink(150); await sleep(12); }
+            await gameOver(40000);
+            await sleep(900);
+            const label = await page.locator('#restart-btn').innerText(), beat = await page.evaluate(() => document.querySelector('#challenge-outcome').textContent);
+            notes.push(`Safecracker link: ${label}; ${beat}`);
+            const next = label.match(/Try safe (\d+) again/)?.[1];
+            assert.equal(next, '3', label);
+            await page.locator('#restart-btn').click();
+            await page.locator('#game-hud').waitFor({ state: 'visible' });
+            assert.equal(await page.locator('#score').innerText(), next);
+        });
+        for (const look of ['HEARTS', 'LASER']) await step(`two-heads-${look.toLowerCase()}`, async () => {
+            await set({ testFaces: 2 });
+            await page.evaluate(() => { window.testFaces = 2; });
+            await openMore('DUO', 'VALENTINE', async () => {
+                await set({ testFaces: 2 });
+                assert.equal(await page.locator('.look-btn:visible').count(), 3);
+                await page.locator(`.look-btn[data-look="${look}"]`).click();
+                assert.equal(await page.evaluate(() => localStorage.getItem('blink_duo_look')), look);
+                await shot(`duo-${look.toLowerCase()}-0-pick`);
+            });
+            // The camera's picture is a mirror: face 2 is the player on the left of the screen.
+            const turn = { LEFT: [0, 0], RIGHT: [0, 0] }, keys = { LEFT: ['testYaw2', 'testPitch2', 'testEye2'], RIGHT: ['testYaw', 'testPitch', 'testEye'] };
+            let best = 0, atSwap = null, pictured = 0, blinks = 0, last = null;
+            for (const end = Date.now() + 75000; Date.now() < end;) {
+                const now = await game();
+                if (!now) break;
+                last = now;
+                if (now.swapping) { if (atSwap === null) { atSwap = now.score; await sleep(700); await shot(`duo-${look.toLowerCase()}-2-swap`); } turn.LEFT = [0, 0]; turn.RIGHT = [0, 0]; await set({ testYaw: 0, testPitch: 0, testYaw2: 0, testPitch2: 0 }); await sleep(60); continue; }
+                if (atSwap !== null && now.score >= atSwap + 8) { best = now.score; break; }
+                best = now.score;
+                const target = now.targets?.sort((a, b) => b.age - a.age)[0], me = turn[now.aimer], other = now.aimer === 'LEFT' ? 'RIGHT' : 'LEFT';
+                if (target && now.aim) {
+                    me[0] = Math.max(-15, Math.min(15, me[0] + (now.aim.x - target.x) * 9)); me[1] = Math.max(-13, Math.min(13, me[1] + (target.y - now.aim.y) * 9));
+                    await set({ [keys[now.aimer][0]]: me[0], [keys[now.aimer][1]]: me[1] });
+                    if (now.on && target.age > 300) { blinks++; await blink(170, keys[other][2]); if (pictured < 1 && best > 3) { pictured++; await shot(`duo-${look.toLowerCase()}-1-play`); } }
+                }
+                await sleep(50);
+            }
+            assert.ok(atSwap >= 8, `the first half scored ${atSwap} with ${blinks} blinks: ${JSON.stringify(last)}`);
+            assert.ok(best >= atSwap + 8, `after the swap ${best - atSwap}`);
+            // One player leaves: the game waits and says so.
+            await set({ testFaces: 1 });
+            await page.waitForFunction(() => /both faces/i.test(document.querySelector('#face-status-text').innerText));
+            await shot(`duo-${look.toLowerCase()}-3-one-left`);
+            await set({ testFaces: 2, testYaw: 0, testPitch: 0, testYaw2: 0, testPitch2: 0 });
+            await gameOver(70000);
+            await sleep(900);
+            await shot(`duo-${look.toLowerCase()}-4-result`);
+            assert.match(await page.locator('#final-score-sub').innerText(), /hits together · \d+ before the swap, \d+ after/);
+            assert.match(await page.locator('#dare-friend-btn').innerText(), /Race a friend/);
+            notes.push(`Two Heads (${look}): ${await page.locator('#final-score-val').innerText()} points, ${atSwap} before the swap`);
+            await set({ testFaces: 1, testYaw2: undefined, testPitch2: undefined });
         });
 
         // ---------- Blink Rush, races and the New Year countdown ----------

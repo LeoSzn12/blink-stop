@@ -3,7 +3,7 @@
 // this device's storage (see savePartySnapshot) so a reload mid-party can pick up where it
 // left off; they are deleted when the party ends and ignored after PARTY_KEEP_MS.
 
-import { POINT_MODES } from './pointGames.mjs';
+import { PARTY_POINT_MODES } from './pointGames.mjs';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
@@ -24,7 +24,7 @@ export function parseNames(text) {
     return names;
 }
 
-export const PARTY_GAMES = ['BALLOON', 'CLASSIC', 'DISTRACT', 'RUSH', ...POINT_MODES];
+export const PARTY_GAMES = ['BALLOON', 'CLASSIC', 'DISTRACT', 'RUSH', ...PARTY_POINT_MODES];
 
 // Everyone takes a solo turn; the top two meet in a head-to-head final.
 // game: what each turn plays. Balloon Pop (popped count), CLASSIC (longest stare),
@@ -160,6 +160,12 @@ const DARES = {
         'Do your best firework, with sound effects.',
         'Say goodbye to the old year like the end of a sad movie.',
     ],
+    VALENTINE: [
+        'Say something kind about every player, in a movie-trailer voice.',
+        'Make a heart with your hands and hold it until the next round.',
+        'Read out a love letter to your favorite snack. Make it up.',
+        'Be Cupid: fire three invisible arrows, with sound effects.',
+    ],
     PARTY: [
         'Dance for 10 seconds, no music needed.',
         'Lead the group in a cheer for the winner.',
@@ -253,6 +259,12 @@ const JOKES = {
         'I was going to quit all my bad habits, but nobody likes a quitter.',
         'What did the calendar say at midnight? My days are numbered.',
         'Blink and you\'ll miss the whole year.',
+    ],
+    VALENTINE: [
+        'What did one volcano say to the other? I lava you.',
+        'What did the stamp say to the envelope? I\'m stuck on you.',
+        'Why did the skeleton break up? His heart wasn\'t in it.',
+        'What do you call two birds holding hands? A tweet couple.',
     ],
     PARTY: [
         'Why did the balloon go to the party? It was invited to pop in.',

@@ -280,8 +280,9 @@ test('the laser leaves the eyes the player sees, and both looks play the same ga
 });
 
 test('points travel: results, codes, race links, party and photo know both games', () => {
-    assert.deepEqual(POINT_MODES, ['SHARPEYE', 'NINJA']);
-    for (const mode of POINT_MODES) {
+    // Two Heads and Safecracker have their own: safeAndDuo.test.mjs.
+    assert.deepEqual(POINT_MODES, ['SHARPEYE', 'NINJA', 'DUO', 'SAFE']);
+    for (const mode of ['SHARPEYE', 'NINJA']) {
         const result = { mode, score: 37, elapsed: 60, race: '5k' }, code = challengeCode(result);
         assert.match(code, /^BS1-[AN]-0-37000$/); assert.equal(parseChallenge(code).mode, mode);
         const link = parseChallengeLink(new URL(challengeUrl(result, 'CLASSIC')).hash);
