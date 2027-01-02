@@ -56,7 +56,7 @@ test('home leads with Balloon Pop, then the Daily and Pass the Phone, with one c
     assert.match(games, /id="midnight-card" class="[^"]*\bhidden\b/, 'the New Year countdown stays hidden until its days');
     for (const mode of ['RUSH', 'CLASSIC', 'OLYMPICS']) assert.match(games, new RegExp(`secondary-mode[^"]*" data-mode="${mode}"`));
     assert.match(menu, /class="camera-promise"/);
-    assert.match(html, /Ages 13\+\. Blink normally and stop if uncomfortable\./);
+    assert.match(html, /Under 13\? Play with a grown-up\. Blink normally and stop if uncomfortable\./);
     assert.doesNotMatch(html, /Camera frames stay on your device/);
     assert.ok(html.includes('href="privacy.html"'));
 });
