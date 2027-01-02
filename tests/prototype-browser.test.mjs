@@ -21,6 +21,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         page.on('request', request => requests.push(request.url()));
         await page.addInitScript(() => {
             const dateNow = Date.now.bind(Date);
+            try { localStorage.setItem('blink_share', 'on'); } catch { /* about:blank */ } // the question has its own test
             window.testTimeOffset = 0;
             window.testBlink = false;
             Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
@@ -153,11 +154,16 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
             await page.screenshot({ path: `${process.env.PROTOTYPE_SCREENSHOTS}/social-result.png`, fullPage: true });
         }
         await page.locator('#share-close-btn').click();
-        await page.locator('#friend-turn-btn').click();
-        assert.equal(await page.locator('#surprise-options').isVisible(), true);
+        // Surprise is switched off: handing it to a friend, or opening an old link, plays Don't Blink.
+        await page.goto(`${server.url}#challenge=BS1-S-0-30000`);
+        await page.reload();
+        assert.match(await page.locator('#challenge-banner-line').innerText(), /30\.00s in Don't Blink/);
+        await page.locator('#challenge-banner-play').click();
+        await page.locator('#game-hud').waitFor({ state: 'visible' });
+        assert.equal(await page.locator('#surprise-options').isVisible(), false);
+        page.once('dialog', dialog => dialog.accept());
+        await page.locator('#home-btn').click();
         assert.equal(await page.evaluate(() => document.querySelector('.input_video').srcObject), null);
-        assert.equal(await page.locator('#score-card').getAttribute('src'), null);
-        await page.locator('#surprise-back-btn').click();
         await page.locator('.challenge-entry summary').click();
         await page.locator('#challenge-input').fill('BS1-E-0-99999999');
         await page.locator('#challenge-form button').click();

@@ -2,7 +2,7 @@ import { parseChallenge, parseChallengeLink, challengeCode, challengeFrom, chall
 import { drawScoreCard } from './scoreCard.mjs';
 import { exportNativeCard } from './deviceActions.mjs';
 
-export function createSocialUI(startChallenge, { onLinkedChallenge = () => {} } = {}) {
+export function createSocialUI(startChallenge, { onLinkedChallenge = () => {}, shareGate } = {}) {
     const el = id => document.getElementById(id);
     const panel = el('social-result'), card = el('score-card'), status = el('social-status');
     let result = null, cardUrl = '', cardFile = null, busy = false, skin = 'CLASSIC';
@@ -31,7 +31,7 @@ export function createSocialUI(startChallenge, { onLinkedChallenge = () => {} } 
         if (!result || busy) return;
         startChallenge(challengeFrom(result));
     });
-    el('share-card-btn').addEventListener('click', async () => {
+    el('share-card-btn').addEventListener('click', shareGate.when(async () => {
         if (!result || busy) return;
         busy = true; el('share-card-btn').disabled = true;
         const payload = sharePayload(result, skin), url = cardUrl, file = cardFile;
@@ -43,13 +43,13 @@ export function createSocialUI(startChallenge, { onLinkedChallenge = () => {} } 
         } catch (error) {
             status.textContent = error.name === 'AbortError' ? 'Sharing cancelled. Your card is still here.' : 'Sharing unavailable. Try Save Card and attach it yourself.';
         } finally { busy = false; el('share-card-btn').disabled = false; }
-    });
-    el('save-card-btn').addEventListener('click', async () => {
+    }));
+    el('save-card-btn').addEventListener('click', shareGate.when(async () => {
         if (!result || busy) return;
         if (window.Capacitor?.isNativePlatform?.()) { el('share-card-btn').click(); return; }
         const a = document.createElement('a'); a.href = cardUrl; a.download = 'blink-stop-challenge.png'; a.click();
         status.textContent = 'Download requested. Attach the card in your social app.';
-    });
+    }));
     return {
         reset() { result = null; cardUrl = ''; cardFile = null; panel.classList.add('hidden'); card.removeAttribute('src'); el('challenge-caption').value = ''; status.textContent = ''; el('challenge-outcome').textContent = ''; el('friend-turn-btn').disabled = true; },
         render(value, challenge, skinId) {

@@ -496,6 +496,15 @@ body:has(#skin-pick-screen:not(.hidden)) .home-fab, body:has(#skin-pick-screen:n
 @keyframes sheet-in { from { transform: translateY(100%); } }
 .share-close-btn { position: sticky; bottom: 0; z-index: 2; width: 100%; min-height: 52px; margin-top: .9rem; background: var(--ink); color: #fff; box-shadow: 0 0 0 .7rem #fbf8ff, 0 3rem 0 1.5rem #fbf8ff; }
 .share-sheet-panel h3 { font-size: 1.35rem; margin-bottom: .9rem; }
+/* The birth year question before the first share, and what it turns off. */
+.age-sheet .neon-btn { width: 100%; margin-top: .9rem; }
+.age-sheet .neon-btn-small { margin-top: .7rem; }
+.age-note { color: var(--ink-soft); font-size: 1rem; font-weight: 600; }
+.age-year { display: block; width: 9rem; max-width: 100%; margin: 1rem auto 0; padding: .7rem; border: 0; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px rgba(43, 17, 85, .3); color: var(--ink); font-size: 1.9rem; font-weight: 800; letter-spacing: .08em; text-align: center; }
+form .age-year + .neon-btn-small { margin-top: .8rem; }
+.age-status { min-height: 1.4rem; margin-top: .5rem; color: #b3261e; font-size: .95rem; font-weight: 700; }
+.sharing-off #dare-friend-btn, .sharing-off #share-open-btn, .sharing-off #quick-share, .sharing-off #share-sheet, .sharing-off #daily-share-btn, .sharing-off #party-reel-btn, .sharing-off #party-reel-status { display: none !important; }
+.sharing-locked #selfie-preview, .sharing-locked #clip-preview, .sharing-locked #score-card { pointer-events: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .share-options { display: grid; gap: .6rem; }
 .share-options .neon-btn { background: #fff; }
 .social-result { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }

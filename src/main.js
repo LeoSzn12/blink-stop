@@ -14,6 +14,7 @@ import { createVersusMatch, createFaceLock } from './versus.mjs';
 import { parseNames, createParty, createDeck, forfeitCards, jokeCards, savePartySnapshot, loadPartySnapshot, clearPartySnapshot } from './party.mjs';
 import { dateKey, dailyNumber, dailySeed, seededRandom, readDaily, writeDaily, recordDaily, currentStreak, dailyCardText, dailyShareText, DAILY_URL } from './daily.mjs';
 import { drawReel } from './reel.mjs';
+import { createShareGate } from './shareGate.mjs';
 import { createBalloonRound, drawBalloons, BALLOON_MISSES, balloonColors, balloonLevel } from './balloons.mjs';
 import { newSeed, encodeRace, createGhost } from './race.mjs';
 import { createRushRound, drawRush, rushTrail, RUSH_LIVES } from './rush.mjs';
@@ -34,6 +35,8 @@ import { safeStorage } from './localData.mjs';
 // Scores, streaks and choices. Never touch localStorage directly: a browser that blocks
 // cookies throws on the first touch (see safeStorage).
 const store = safeStorage(() => localStorage);
+// Everything that shares goes through this: see shareGate.mjs.
+const shareGate = createShareGate({ store });
 
 // DOM Elements
 const videoElement = document.getElementsByClassName('input_video')[0];
@@ -425,7 +428,7 @@ async function shareClipFile() {
     return 'downloaded';
 }
 
-clipBtn.addEventListener('click', async () => {
+clipBtn.addEventListener('click', shareGate.when(async () => {
     if (!clipBlob || clipBtn.disabled) return;
     if (window.Capacitor?.isNativePlatform?.()) {
         clipBtn.disabled = true;
@@ -440,7 +443,7 @@ clipBtn.addEventListener('click', async () => {
         return;
     }
     await shareClipFile();
-});
+}));
 const finalScoreSub = document.getElementById('final-score-sub');
 const gameOverWorldRecord = document.getElementById('game-over-world-record');
 
@@ -736,7 +739,7 @@ function showChallengeBanner(challenge, skin) {
 }
 document.getElementById('challenge-banner-play').addEventListener('click', () => { if (linkedChallenge) beginChallenge(linkedChallenge); });
 document.getElementById('challenge-banner-dismiss').addEventListener('click', hideChallengeBanner);
-const social = createSocialUI(beginChallenge, { onLinkedChallenge: showChallengeBanner });
+const social = createSocialUI(beginChallenge, { onLinkedChallenge: showChallengeBanner, shareGate });
 
 // Eye tracking (about 10 MB) gets ready while the player is still on the home screen,
 // so a slow connection is spent here and not inside a round's calibration time.
@@ -1421,7 +1424,7 @@ function updateDareButton() {
     dareBtn.classList.toggle('hidden', !lastResult || dailyRun);
     dareBtn.innerText = dareLabel();
 }
-dareBtn?.addEventListener('click', async () => {
+dareBtn?.addEventListener('click', shareGate.when(async () => {
     if (!lastResult) return;
     const dare = dareMessage(lastResult, currentSkin, { trail: lastResult.mode === 'RUSH' ? rushEnd?.trail : '' });
     if (window.Capacitor?.isNativePlatform?.()) {
@@ -1440,7 +1443,7 @@ dareBtn?.addEventListener('click', async () => {
         dareBtn.innerText = 'Copied! Paste it in a chat';
     } catch { dareBtn.innerText = 'Could not copy. Try again'; }
     setTimeout(updateDareButton, 2500);
-});
+}));
 
 // Share Logic
 // Share sheet: one Share button on the results opens the clip, photo, link and card.
@@ -1459,14 +1462,14 @@ shareSheet.addEventListener('keydown', event => {
     const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
     if (document.activeElement === edge) { event.preventDefault(); (event.shiftKey ? stops[stops.length - 1] : stops[0]).focus(); }
 });
-document.getElementById('share-open-btn').addEventListener('click', () => {
+document.getElementById('share-open-btn').addEventListener('click', shareGate.when(() => {
     flushPhoto();
     shareSheet.classList.remove('hidden');
     document.getElementById('share-close-btn').focus?.({ preventScroll: true }); // open at the top, on the clip and photo
-});
+}));
 document.getElementById('share-close-btn').addEventListener('click', closeShareSheet);
 shareSheet.addEventListener('click', event => { if (event.target === shareSheet) closeShareSheet(); });
-shareBtn.addEventListener('click', async () => {
+shareBtn.addEventListener('click', shareGate.when(async () => {
     if (lastScore === null || !lastResult) return;
     const payload = sharePayload(lastResult, currentSkin);
 
@@ -1498,7 +1501,7 @@ shareBtn.addEventListener('click', async () => {
             shareBtn.innerText = 'Clipboard unavailable. Copy your score manually';
         }
     }
-});
+}));
 
 function clearSelfie() {
     cancelPhoto();
@@ -1519,7 +1522,7 @@ async function sharePhotoFile() {
     return shareJpegOnWeb(selfiePreview.src, selfieFile, 'blink-stop-photo');
 }
 
-quickShareBtn?.addEventListener('click', async () => {
+quickShareBtn?.addEventListener('click', shareGate.when(async () => {
     if (quickShareBtn.disabled) return;
     const useClip = !!clipBlob;
     if (!useClip && !selfiePreview.src) return;
@@ -1535,9 +1538,9 @@ quickShareBtn?.addEventListener('click', async () => {
     } finally {
         if (native) quickShareBtn.disabled = false;
     }
-});
+}));
 
-selfieBtn.addEventListener('click', async () => {
+selfieBtn.addEventListener('click', shareGate.when(async () => {
     if (!selfiePreview.src || selfieBtn.disabled) return;
     if (window.Capacitor?.isNativePlatform?.()) {
         selfieBtn.disabled = true;
@@ -1552,7 +1555,7 @@ selfieBtn.addEventListener('click', async () => {
         return;
     }
     await sharePhotoFile();
-});
+}));
 
 // Web: share sheet with the prepared file where supported, otherwise a download.
 async function shareJpegOnWeb(dataUrl, file, baseName) {
@@ -1743,7 +1746,7 @@ function showDailyResult(score) {
     dailyShareBtn.innerText = "Share today's score";
     gameOverTitle.innerText = outcome.isNewBest ? 'New daily best!' : `Daily #${dailyNumber(dailyDay)}`;
 }
-dailyShareBtn?.addEventListener('click', async () => {
+dailyShareBtn?.addEventListener('click', shareGate.when(async () => {
     if (!dailyShare) return;
     const text = `${dailyShare.text}\n${dailyShare.url}`;
     if (window.Capacitor?.isNativePlatform?.()) {
@@ -1765,7 +1768,7 @@ dailyShareBtn?.addEventListener('click', async () => {
     } catch {
         dailyShareBtn.innerText = 'Could not copy. Try again';
     }
-});
+}));
 
 function startBalloonRound() {
     gameState = 'BALLOON';
@@ -2457,7 +2460,7 @@ partySkipBtn.addEventListener('click', () => {
 });
 document.getElementById('party-end-btn').addEventListener('click', () => { endParty(); showMenu(); });
 partyNextBtn.addEventListener('click', () => { if (party) returnToParty(); });
-partyReelBtn.addEventListener('click', async () => {
+partyReelBtn.addEventListener('click', shareGate.when(async () => {
     if (!reelUrl || partyReelBtn.disabled) return;
     if (window.Capacitor?.isNativePlatform?.()) {
         partyReelBtn.disabled = true;
@@ -2471,7 +2474,7 @@ partyReelBtn.addEventListener('click', async () => {
     }
     const result = await shareJpegOnWeb(reelUrl, reelFile, 'blink-stop-reel');
     if (result === 'cancelled') partyReelStatus.textContent = 'Sharing cancelled. Your reel is still here.';
-});
+}));
 
 // ---------- Resume a party after a reload ----------
 // iOS can reload the page to free memory, Safari can drop a background tab, and someone can

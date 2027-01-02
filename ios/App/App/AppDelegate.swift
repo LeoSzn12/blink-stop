@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import DeclaredAgeRange
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -53,6 +54,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 class GameViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(KeepAwakePlugin())
+        bridge?.registerPluginInstance(AgeRangePlugin())
     }
 }
 
@@ -69,6 +71,37 @@ public class KeepAwakePlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             UIApplication.shared.isIdleTimerDisabled = on
             call.resolve()
+        }
+    }
+}
+
+// Where the iPhone is set up to tell apps a person's age range, asks whether they are 13 or older.
+// Answers "over", "under" or "none"; on "none" the game asks by itself when somebody first shares.
+// Nothing is saved. See src/shareGate.mjs.
+@objc(AgeRangePlugin)
+public class AgeRangePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AgeRangePlugin"
+    public let jsName = "AgeRange"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "check", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func check(_ call: CAPPluginCall) {
+        guard #available(iOS 26.2, *) else { call.resolve(["range": "none"]); return }
+        Task { @MainActor [weak self] in
+            call.resolve(["range": await self?.range() ?? "none"])
+        }
+    }
+
+    @available(iOS 26.2, *)
+    @MainActor private func range() async -> String {
+        guard let screen = bridge?.viewController else { return "none" }
+        do {
+            guard try await AgeRangeService.shared.isEligibleForAgeFeatures else { return "none" }
+            guard case let .sharing(age) = try await AgeRangeService.shared.requestAgeRange(ageGates: 13, in: screen) else { return "none" }
+            return (age.lowerBound ?? 0) >= 13 ? "over" : "under"
+        } catch {
+            return "none"
         }
     }
 }

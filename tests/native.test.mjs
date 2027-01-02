@@ -46,6 +46,16 @@ test('the iPhone app stays upright, keeps light status bar text, and both build 
     assert.equal(new Set(versions).size, 1);
 });
 
+test('the iPhone app can answer the age range question, and still opens on iPhones without it', () => {
+    const swift = readFileSync(new URL('../ios/App/App/AppDelegate.swift', import.meta.url), 'utf8');
+    const project = readFileSync(new URL('../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
+    assert.match(swift, /registerPluginInstance\(AgeRangePlugin\(\)\)/);
+    assert.match(swift, /guard #available\(iOS 26\.2, \*\)/);
+    assert.equal(project.match(/CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/g).length, 2);
+    assert.equal(project.match(/"-weak_framework",\s*DeclaredAgeRange,/g).length, 2, 'older iPhones don\'t have this part of iOS');
+    assert.match(readFileSync(new URL('../ios/App/App/App.entitlements', import.meta.url), 'utf8'), /com\.apple\.developer\.declared-age-range<\/key><true\/>/);
+});
+
 test('the help and policy pages keep their Back link clear of the clock in the app', () => {
     for (const page of ['privacy', 'support', 'tos', 'notices', 'how-to-play']) {
         const html = readFileSync(new URL(`../${page}.html`, import.meta.url), 'utf8');

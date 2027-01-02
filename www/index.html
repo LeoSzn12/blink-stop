@@ -42,6 +42,7 @@
     <link rel="modulepreload" href="src/cameraHelp.mjs">
     <link rel="modulepreload" href="src/roundLifecycle.mjs">
     <link rel="modulepreload" href="src/share.mjs">
+    <link rel="modulepreload" href="src/shareGate.mjs">
     <link rel="modulepreload" href="src/surprise.mjs">
     <link rel="modulepreload" href="src/social.mjs">
     <link rel="modulepreload" href="src/skins.mjs">
@@ -303,7 +304,7 @@
                         <form id="challenge-form">
                             <label for="challenge-input">Paste a friend's code or challenge caption</label>
                             <textarea id="challenge-input" maxlength="2000" rows="2" placeholder="BS1-C-0-12340" spellcheck="false"></textarea>
-                            <p class="social-note">Friendly, reported scores. No accounts or online ranking. Surprise challenges show a warning first.</p>
+                            <p class="social-note">Friendly, reported scores. No accounts or online ranking.</p>
                             <button class="neon-btn-small" type="submit">Accept challenge</button>
                         </form>
                     </details>
@@ -311,7 +312,7 @@
 
                     <!-- SEO About Text -->
                     <div class="about-text">
-                        Ages 13+. Blink normally and stop if uncomfortable.
+                        Under 13? Play with a grown-up. Blink normally and stop if uncomfortable.
                     </div>
 
                     <p class="loading-text" id="loading-msg" style="display:none" role="status">Starting the camera…</p>
@@ -594,6 +595,25 @@
 
 
     <button id="home-fab" class="home-fab hidden" type="button" aria-label="Home">Home</button>
+
+    <!-- Asked once, before anything is first shared (shareGate.mjs). The year is not kept. -->
+    <div id="age-sheet" class="share-sheet age-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="age-title">
+        <div class="share-sheet-panel">
+            <form id="age-form" novalidate>
+                <h3 id="age-title">What year were you born?</h3>
+                <p id="age-note" class="age-note">Answer for the person who's sharing. We don't keep the year.</p>
+                <input id="age-year" class="age-year" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Year" aria-labelledby="age-title" aria-describedby="age-note age-status">
+                <p id="age-status" class="age-status" role="alert"></p>
+                <button id="age-continue-btn" class="neon-btn" type="submit">Continue</button>
+                <button id="age-cancel-btn" class="neon-btn-small" type="button">Not now</button>
+            </form>
+            <div id="age-done" class="hidden" role="status">
+                <h3>You're ready to play</h3>
+                <p class="age-note">Every game is open. Sharing is off on this device.</p>
+                <button id="age-done-btn" class="neon-btn" type="button">Back to the game</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Footer -->
     <footer class="footer">

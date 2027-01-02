@@ -1,4 +1,5 @@
-import { clearStoredGameData } from './localData.mjs';
+import { clearStoredGameData, safeStorage } from './localData.mjs';
+import { SHARE_KEY } from './shareGate.mjs';
 
 const button = document.getElementById('clear-local-data');
 const status = document.getElementById('clear-status');
@@ -21,4 +22,24 @@ button.addEventListener('click', async () => {
     } finally {
         button.disabled = false;
     }
+});
+
+// A grown-up can have the birth year asked again, for example after a child answered it on a
+// shared phone. A sum keeps small hands from doing it by accident.
+const form = document.getElementById('ask-again-form'), answer = document.getElementById('ask-again-answer');
+const sum = document.getElementById('ask-again-sum'), again = document.getElementById('ask-again-status');
+let product = 0;
+function newSum() {
+    const a = 12 + Math.floor(Math.random() * 8), b = 6 + Math.floor(Math.random() * 4);
+    product = a * b;
+    sum.textContent = `${a} × ${b}`;
+    answer.value = '';
+}
+newSum();
+form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (Number(answer.value.trim()) !== product) { again.textContent = 'Not quite. Here is a new one.'; newSum(); return; }
+    try { safeStorage().removeItem(SHARE_KEY); } catch { /* nothing was saved */ }
+    again.textContent = 'Done. The game asks the next time someone shares.';
+    newSum();
 });
