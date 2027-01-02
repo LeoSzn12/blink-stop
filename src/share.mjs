@@ -5,6 +5,9 @@ const eachPointGame = make => Object.fromEntries(POINT_MODES.map(mode => make(mo
 
 export const modes = { CLASSIC: "Don't Blink", PRECISION: 'Precision', PUMP: 'Gas Pump', ENDURANCE: '30 Seconds', DAILY: 'Daily', SURPRISE: 'Surprise', DISTRACT: 'Jokes', BALLOON: 'Balloon Pop', FLASH: 'Flash', BEAT: 'Blink Beat', RUSH: 'Blink Rush', MIDNIGHT: 'Midnight', ...eachPointGame((mode, game) => [mode, game.name]) };
 const codes = { C: 'CLASSIC', P: 'PRECISION', E: 'ENDURANCE', S: 'SURPRISE', J: 'DISTRACT', B: 'BALLOON', F: 'FLASH', R: 'BEAT', G: 'PUMP', X: 'RUSH', ...eachPointGame((mode, game) => [game.code, mode]) };
+// Surprise (a sudden face) is switched off, not removed: true brings it back. Meanwhile a friend's
+// old Surprise link opens Don't Blink with the same time to beat.
+export const SURPRISE_ON = false;
 // Modes where a smaller score wins.
 export const LOWER_WINS = ['PRECISION', 'FLASH', 'PUMP'];
 export const PUBLIC_PLAY_URL = 'https://www.playblinkstop.com/';
@@ -65,7 +68,7 @@ export function parseChallenge(text) {
     const matches = [...new Map(found.map(match => [match[0], match])).values()];
     if (matches.length !== 1) throw new Error('Paste one valid Blink Stop challenge code.');
     const [, key, target, value] = matches[0];
-    const mode = codes[key], score = Number(value) / 1000;
+    const mode = codes[key] === 'SURPRISE' && !SURPRISE_ON ? 'CLASSIC' : codes[key], score = Number(value) / 1000;
     if ((mode === 'PRECISION') !== (Number(target) !== 0)) throw new Error('Invalid challenge target.');
     const r = resultDetails({ mode, score, target: Number(target), elapsed: Number(target) + score });
     // A pasted link brings its race along; one that doesn't fit is a plain challenge.

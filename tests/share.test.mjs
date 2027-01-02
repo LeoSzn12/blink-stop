@@ -34,6 +34,7 @@ test('codes reject invalid targets, over-limit scores, ambiguous and oversized i
 test('a repeated code in a caption and link is one challenge, while distinct challenges are rejected', () => {
     assert.equal(parseChallenge('BS1-C-0-12340 https://www.playblinkstop.com/#challenge=BS1-C-0-12340').score, 12.34);
     assert.throws(() => parseChallenge('BS1-C-0-12340 https://www.playblinkstop.com/#challenge=BS1-C-0-56780'));
+    assert.equal(parseChallenge('BS1-S-0-12000').mode, 'CLASSIC', 'Surprise is switched off');
     const daily = sharePayload({ mode: 'DAILY', score: 5, elapsed: 5 });
     assert.equal(daily.url, 'https://www.playblinkstop.com/');
 });
