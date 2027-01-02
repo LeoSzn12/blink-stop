@@ -62,6 +62,7 @@
     p.unplug = () => p.stream.getTracks().forEach(track => { track.stop(); track.dispatchEvent(new Event('ended')); });
 
     // Nothing the check does may leave the page: sharing only notes what would have been shared.
+    try { localStorage.setItem('blink_share', 'on'); } catch { /* blocked */ }
     try { navigator.share = async data => { p.shared = data; }; navigator.canShare = () => true; } catch { /* read only here */ }
     window.confirm = () => true;
 
