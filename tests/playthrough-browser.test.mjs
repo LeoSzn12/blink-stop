@@ -30,6 +30,7 @@ test('every game plays through in every skin on a phone screen', { timeout: 9000
         page.on('dialog', dialog => dialog.accept());
         await page.addInitScript(() => {
             const dateNow = Date.now.bind(Date);
+            try { localStorage.setItem('blink_share', 'on'); } catch { /* about:blank */ } // the question has its own test
             window.testTimeOffset = 0;
             window.testEye = 1;      // face 1 openness
             window.testEye2 = 1;     // face 2 openness (Stare-down)

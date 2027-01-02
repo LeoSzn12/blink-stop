@@ -21,6 +21,7 @@ test('Surprise consent, reward demo, portrait export and friend challenge work t
         page.on('request', request => requests.push(request.url()));
         await page.addInitScript(() => {
             const dateNow = Date.now.bind(Date);
+            try { localStorage.setItem('blink_share', 'on'); } catch { /* about:blank */ } // the question has its own test
             window.testTimeOffset = 0;
             window.testBlink = false;
             Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });

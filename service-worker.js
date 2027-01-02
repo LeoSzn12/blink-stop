@@ -51,6 +51,7 @@ const ASSETS_TO_CACHE = [
     './src/cameraHelp.mjs',
     './src/roundLifecycle.mjs',
     './src/share.mjs',
+    './src/shareGate.mjs',
     './src/social.mjs',
     './src/scoreCard.mjs',
     './src/skins.mjs',

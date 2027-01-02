@@ -7,7 +7,7 @@ import { stampVersion, versionedCopy } from '../scripts/stamp-version.mjs';
 
 // Capacitor serves www; browser hosting serves root. Gameplay must not diverge.
 test('web and Capacitor gameplay assets are identical', () => {
-    for (const file of ['index.html', 'privacy.html', 'tos.html', 'how-to-play.html', 'src/main.js', 'src/blinkDetection.js', 'src/gameRules.mjs', 'src/inference.mjs', 'src/leaderboard.mjs', 'src/cameraHelp.mjs', 'src/roundLifecycle.mjs', 'src/share.mjs', 'src/daily.mjs', 'src/party.mjs', 'src/style.css', 'src/tracker.mjs', 'src/wakeLock.mjs', 'src/boot.js']) {
+    for (const file of ['index.html', 'privacy.html', 'tos.html', 'how-to-play.html', 'src/main.js', 'src/blinkDetection.js', 'src/gameRules.mjs', 'src/inference.mjs', 'src/leaderboard.mjs', 'src/cameraHelp.mjs', 'src/roundLifecycle.mjs', 'src/share.mjs', 'src/shareGate.mjs', 'src/daily.mjs', 'src/party.mjs', 'src/style.css', 'src/tracker.mjs', 'src/wakeLock.mjs', 'src/boot.js']) {
         // The build points the pages at this version's own copy of src/ (versionedCopy).
         assert.equal(readFileSync(new URL(`../www/${file}`, import.meta.url), 'utf8').replace(/"v\/[0-9a-f]{12}\//g, '"'),
             readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), file);
