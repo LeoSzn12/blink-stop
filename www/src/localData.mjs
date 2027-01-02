@@ -6,7 +6,7 @@ export const GAME_KEYS = [
     // Blink Rush, Sharpeye (its one-minute rounds and the longer ones before them) and Blink Slice.
     ...['RUSH', 'SHARPEYE', 'SHARPEYE_60', 'NINJA'].flatMap(game => [`blink_lb_${game}`, `blink_best_${game}`]),
     'blink_theme_purple', 'blink_skin', 'blink_sharp_look', 'blink_line', 'blink_lite_tracker', 'blink_haptics', 'blink_sound', 'blink_music', 'blink_app_banner_dismissed',
-    'blink_daily', 'blink_party',
+    'blink_daily', 'blink_party', 'blink_share',
 ];
 
 export function clearStoredGameData(storage) {
