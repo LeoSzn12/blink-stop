@@ -13,8 +13,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: '22', cache: npm }
-      - run: npm ci && npm run build
-      - run: CHROME_PATH="$(command -v google-chrome)" LAYOUT_SCREENSHOTS="$RUNNER_TEMP/s" node --test tests/sharing-browser.test.mjs
+      - run: |
+          npm ci && npm run build
+      - run: |
+          CHROME_PATH="$(command -v google-chrome)" LAYOUT_SCREENSHOTS="$RUNNER_TEMP/s" node --test tests/sharing-browser.test.mjs
       - if: always()
         run: |
           cd "$RUNNER_TEMP/s/sharing" && ls -la
@@ -39,8 +41,10 @@ jobs:
             d=${v%%:*}; git worktree add --detach $d ${v##*:} >/dev/null; ln -s "$PWD/node_modules" $d/node_modules
             (cd $d && npm run build | tail -1)
           done
-      - run: sudo safaridriver --enable
-      - run: node try/chain.mjs mac now-mine dec24-mine | tee out.txt; grep -q "ALL GOOD" out.txt
+      - run: |
+          sudo safaridriver --enable
+      - run: |
+          node try/chain.mjs mac now-mine dec24-mine | tee out.txt; grep -q "ALL GOOD" out.txt
   ios-link:
     runs-on: macos-15
     timeout-minutes: 30
@@ -50,9 +54,12 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: '22', cache: npm }
-      - run: npm ci && npm run build && npx cap sync ios
-      - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/App.xcarchive CODE_SIGNING_ALLOWED=NO archive | grep -E "error|warning: .*AppDelegate|SUCCEEDED|FAILED"
-      - run: otool -l build/App.xcarchive/Products/Applications/App.app/App | grep -B3 DeclaredAgeRange
+      - run: |
+          npm ci && npm run build && npx cap sync ios
+      - run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/App.xcarchive CODE_SIGNING_ALLOWED=NO archive | grep -E "error|warning: .*AppDelegate|SUCCEEDED|FAILED"
+      - run: |
+          otool -l build/App.xcarchive/Products/Applications/App.app/App | grep -B3 DeclaredAgeRange
   self-check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -62,7 +69,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: '22', cache: npm }
-      - run: npm ci && npm run build
-      - run: CHROME_PATH="$(command -v google-chrome)" node .claude/skills/verify/self-check.mjs --target=built --only=rounds,break,counts,real --share=${{ matrix.share }}/6
+      - run: |
+          npm ci && npm run build
+      - run: |
+          CHROME_PATH="$(command -v google-chrome)" node .claude/skills/verify/self-check.mjs --target=built --only=rounds,break,counts,real --share=${{ matrix.share }}/6
       - if: always()
         run: find build/self-check -name "*.json" -o -name "*.md" | head; cat build/self-check/*.md 2>/dev/null | head -150
